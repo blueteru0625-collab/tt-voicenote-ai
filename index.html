@@ -10,16 +10,19 @@
 
     <style>
         :root {
-            --primary-color: #e65100;
+            --primary-color: #d84315;
             --accent-color: #ff5722;
-            --bg-color: #f5f5f5;
+            --soft-orange: #fff3e0;
+            --soft-yellow: #fffde7;
+            --bg-color: #f7f5f3;
             --card-bg: #ffffff;
-            --text-primary: #333333;
+            --text-primary: #2c2c2c;
             --text-secondary: #666666;
-            --border-color: #e0e0e0;
-            --shadow: 0 2px 6px rgba(0,0,0,0.1);
-            --header-height: 60px;
-            --footer-height: 80px;
+            --border-color: #e6dfd8;
+            --shadow: 0 2px 8px rgba(0,0,0,0.08);
+            --header-height: 58px;
+            --tab-height: 44px;
+            --footer-height: 78px;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -44,43 +47,64 @@
             box-shadow: var(--shadow);
         }
         header h1 { font-size: 1.1rem; color: var(--primary-color); font-weight: 700; }
-        .header-icons { display: flex; gap: 10px; align-items: center; }
+        .header-icons { display: flex; gap: 8px; align-items: center; }
         .header-icon {
-            background: #fff3e0;
+            background: var(--soft-orange);
             border: 1px solid #ffcc80;
             border-radius: 8px;
             color: var(--primary-color);
-            font-size: 1.1rem;
-            width: 38px;
-            height: 38px;
+            font-size: 1.05rem;
+            width: 36px;
+            height: 36px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
         }
-        .header-icon:active { transform: scale(0.96); }
 
         .status-bar {
-            height: 42px;
-            background: #212121;
-            color: white;
+            height: 38px;
+            background: #232323;
+            color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: space-between;
             padding: 0 16px;
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             gap: 10px;
         }
         #statusText { font-weight: 600; white-space: nowrap; }
         #timeDisplay { font-family: monospace; white-space: nowrap; }
-        #audioLevelCanvas { width: 72px; height: 22px; background: transparent; }
+        #audioLevelCanvas { width: 72px; height: 20px; }
+
+        .tab-bar {
+            height: var(--tab-height);
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+        }
+        .tab-btn {
+            flex: 1;
+            border: none;
+            background: transparent;
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+        }
+        .tab-btn.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--accent-color);
+            background: var(--soft-yellow);
+        }
 
         .notice-bar {
             background: #fff8e1;
             color: #5d4037;
             border-bottom: 1px solid #ffe082;
             padding: 8px 16px;
-            font-size: 0.85rem;
+            font-size: 0.84rem;
             display: none;
         }
         .notice-bar.show { display: block; }
@@ -94,36 +118,81 @@
             flex: 1;
             overflow-y: auto;
             padding: 16px;
-            padding-bottom: calc(var(--footer-height) + 20px);
+            padding-bottom: calc(var(--footer-height) + 24px);
         }
+        .panel { display: none; }
+        .panel.active { display: block; }
+
         .transcript-container { display: flex; flex-direction: column; gap: 12px; }
         .transcript-card {
             background: var(--card-bg);
-            border-radius: 8px;
-            padding: 12px;
+            border-radius: 10px;
+            padding: 12px 14px;
             box-shadow: var(--shadow);
-            border-left: 4px solid #ffcc80;
+            border-left: 4px solid #ffb74d;
         }
-        .transcript-card.active { border-left-color: var(--accent-color); }
+        .transcript-card.active {
+            border-left-color: var(--accent-color);
+            background: #fffdf7;
+        }
         .card-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
             font-size: 0.8rem;
             color: var(--text-secondary);
         }
         .speaker-tag {
-            font-weight: 600;
-            color: var(--accent-color);
+            font-weight: 700;
+            color: var(--primary-color);
             cursor: pointer;
             padding: 2px 8px;
-            border-radius: 4px;
-            background: #fff3e0;
+            border-radius: 6px;
+            background: var(--soft-orange);
         }
         .timestamp { font-family: monospace; }
-        .card-content { font-size: 1rem; line-height: 1.5; outline: none; }
-        .card-content:focus { background-color: #fff9c4; border-radius: 4px; }
+        .card-content {
+            font-size: 0.98rem;
+            line-height: 1.55;
+            outline: none;
+            min-height: 1.4em;
+        }
+        .card-content:focus {
+            background-color: var(--soft-yellow);
+            border-radius: 4px;
+            padding: 2px 4px;
+        }
+
+        /* Minutes / AI Summary Panel */
+        .minutes-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+        .template-badge {
+            font-size: 0.82rem;
+            color: var(--primary-color);
+            background: var(--soft-orange);
+            padding: 5px 10px;
+            border-radius: 999px;
+            font-weight: 600;
+        }
+        .minutes-actions { display: flex; gap: 8px; }
+        .minutes-box {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 14px;
+            box-shadow: var(--shadow);
+            white-space: pre-wrap;
+            line-height: 1.65;
+            font-size: 0.94rem;
+            min-height: 220px;
+        }
 
         footer {
             height: var(--footer-height);
@@ -141,25 +210,25 @@
         }
         .control-btn {
             flex: 1;
-            height: 54px;
-            border-radius: 27px;
+            height: 52px;
+            border-radius: 26px;
             border: none;
-            font-size: 0.95rem;
-            font-weight: 600;
+            font-size: 0.92rem;
+            font-weight: 700;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 6px;
             cursor: pointer;
-            margin: 0 5px;
+            margin: 0 4px;
         }
         .control-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-        #startBtn { background-color: #ff5722; color: white; }
+        #startBtn { background-color: #ff5722; color: #ffffff; }
         #startBtn.recording { background-color: #c62828; }
-        #pauseBtn { background-color: #fff3e0; color: var(--accent-color); border: 2px solid var(--accent-color); }
+        #pauseBtn { background-color: var(--soft-orange); color: var(--primary-color); border: 2px solid var(--accent-color); }
         #copyBtn { background-color: #eeeeee; color: var(--text-primary); }
 
-        /* Settings Modal */
+        /* Modal */
         .modal-backdrop {
             position: fixed;
             inset: 0;
@@ -167,7 +236,7 @@
             display: none;
             align-items: center;
             justify-content: center;
-            padding: 16px;
+            padding: 14px;
             z-index: 30;
         }
         .modal-backdrop.open { display: flex; }
@@ -175,40 +244,73 @@
             background: var(--card-bg);
             border-radius: 12px;
             width: 100%;
-            max-width: 440px;
+            max-width: 480px;
+            max-height: 88vh;
+            overflow-y: auto;
             padding: 20px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+            box-shadow: 0 10px 28px rgba(0,0,0,0.22);
         }
         .modal h2 { font-size: 1.1rem; margin-bottom: 12px; color: var(--primary-color); }
-        .modal label { display: block; font-size: 0.85rem; margin-bottom: 6px; color: var(--text-secondary); }
-        .modal input {
+        .section-block { margin-bottom: 14px; }
+        .modal label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 5px; color: var(--text-secondary); }
+        .modal input, .modal select, .modal textarea {
             width: 100%;
-            padding: 10px;
-            border: 1px solid var(--border-color);
+            padding: 9px 10px;
+            border: 1px solid #d7ccc8;
             border-radius: 8px;
-            font-size: 0.95rem;
-            margin-bottom: 14px;
+            font-size: 0.9rem;
+            font-family: inherit;
         }
-        .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+        .speaker-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .helper-note {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            line-height: 1.45;
+        }
+        .modal-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: flex-end;
+            margin-top: 14px;
+        }
         .btn-sub {
-            padding: 9px 14px;
+            padding: 8px 12px;
             border-radius: 8px;
-            border: 1px solid var(--border-color);
+            border: 1px solid #d7ccc8;
             background: #f5f5f5;
             color: var(--text-primary);
             font-weight: 600;
             cursor: pointer;
+            font-size: 0.86rem;
         }
         .btn-primary {
-            padding: 9px 16px;
+            padding: 8px 16px;
             border-radius: 8px;
             border: none;
             background: var(--accent-color);
-            color: white;
-            font-weight: 600;
+            color: #ffffff;
+            font-weight: 700;
             cursor: pointer;
+            font-size: 0.86rem;
         }
         #fileInput { display: none; }
+
+        @media (min-width: 860px) {
+            .desktop-split {
+                display: grid;
+                grid-template-columns: 1.15fr 0.85fr;
+                gap: 16px;
+                align-items: start;
+            }
+            .desktop-split .panel { display: block; }
+            .tab-bar { display: none; }
+        }
     </style>
 </head>
 <body>
@@ -216,26 +318,44 @@
     <header>
         <h1>TT_VoiceNote AI</h1>
         <div class="header-icons">
-            <button id="importAudioBtn" class="header-icon" title="音声ファイルを読み込む" type="button">
-                📁
+            <button id="importAudioBtn" class="header-icon" title="音声ファイルを読み込む" type="button">📁
                 <input type="file" id="fileInput" accept="audio/*">
             </button>
-            <button id="settingsBtn" class="header-icon" title="設定" type="button">
-                ⚙
-            </button>
+            <button id="settingsBtn" class="header-icon" title="設定" type="button">⚙</button>
         </div>
     </header>
 
     <div class="status-bar">
         <span id="statusText">停止中</span>
-        <canvas id="audioLevelCanvas" width="72" height="22"></canvas>
+        <canvas id="audioLevelCanvas" width="72" height="20"></canvas>
         <span id="timeDisplay">00:00:00</span>
+    </div>
+
+    <div class="tab-bar">
+        <button id="tabTranscriptBtn" class="tab-btn active" type="button">文字起こし</button>
+        <button id="tabMinutesBtn" class="tab-btn" type="button">AI議事録整理</button>
     </div>
 
     <div id="noticeBar" class="notice-bar"></div>
 
     <main>
-        <div id="transcriptArea" class="transcript-container"></div>
+        <div class="desktop-split">
+            <section id="transcriptPanel" class="panel active">
+                <div id="transcriptArea" class="transcript-container"></div>
+            </section>
+
+            <section id="minutesPanel" class="panel">
+                <div class="minutes-toolbar">
+                    <span id="activeTemplateBadge" class="template-badge">テンプレート: 標準</span>
+                    <div class="minutes-actions">
+                        <button id="generateMinutesBtn" class="btn-primary" type="button">AI議事録を生成</button>
+                        <button id="copyMinutesBtn" class="btn-sub" type="button">議事録コピー</button>
+                    </div>
+                </div>
+                <div id="minutesOutput" class="minutes-box">文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。
+右上の「⚙」からGemini APIキーを設定するとAI生成が使えます（未設定でも簡易整理を試せます）。</div>
+            </section>
+        </div>
     </main>
 
     <footer>
@@ -247,8 +367,38 @@
     <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal">
             <h2 id="modalTitle">設定</h2>
-            <label for="apiKeyInput">Gemini API キー（任意・ブラウザ内に保存）</label>
-            <input id="apiKeyInput" type="password" placeholder="AIza...">
+
+            <div class="section-block">
+                <label for="apiKeyInput">Gemini API キー（ブラウザ内に保存）</label>
+                <input id="apiKeyInput" type="password" placeholder="AIza...">
+            </div>
+
+            <div class="section-block">
+                <label for="templateSelect">議事録テンプレート</label>
+                <select id="templateSelect">
+                    <option value="standard">標準（要約・決定事項・ネクストアクション）</option>
+                    <option value="weekly">社内定例向け（進捗共有・課題・決定事項・次回アクション）</option>
+                    <option value="meeting_memo">打ち合わせメモ向け（要点・合意事項・確認事項・ToDo）</option>
+                </select>
+            </div>
+
+            <div class="section-block">
+                <label>話者タグ名のカスタマイズ</label>
+                <div class="speaker-grid">
+                    <input id="speaker0Input" type="text" placeholder="話者A">
+                    <input id="speaker1Input" type="text" placeholder="話者B">
+                    <input id="speaker2Input" type="text" placeholder="話者C">
+                    <input id="speaker3Input" type="text" placeholder="自分">
+                </div>
+                <p class="helper-note">発言カードの「話者」バッジをタップすると順番に切り替わります。</p>
+            </div>
+
+            <div class="section-block">
+                <label for="customWordsInput">よく話すワード・専門用語（カンマまたは改行区切り）</label>
+                <textarea id="customWordsInput" rows="3" placeholder="例: TT_VoiceNote AI, 渋谷駅街区, ネクストアクション"></textarea>
+                <p class="helper-note">リアルタイム文字起こしの表記補正と、Gemini APIによる議事録生成時の用語統一に活用します。</p>
+            </div>
+
             <div class="modal-actions">
                 <button id="sampleBtn" class="btn-sub" type="button">サンプル追加</button>
                 <button id="clearBtn" class="btn-sub" type="button">履歴クリア</button>
@@ -259,6 +409,20 @@
     </div>
 
     <script>
+        const STORAGE_KEYS = {
+            apiKey: 'tt_voicenote_api_key',
+            template: 'tt_voicenote_template',
+            speakers: 'tt_voicenote_speakers',
+            customWords: 'tt_voicenote_custom_words'
+        };
+
+        const DEFAULT_SPEAKERS = ['話者A', '話者B', '話者C', '自分'];
+        const TEMPLATE_LABELS = {
+            standard: '標準',
+            weekly: '社内定例向け',
+            meeting_memo: '打ち合わせメモ向け'
+        };
+
         const startBtn = document.getElementById('startBtn');
         const pauseBtn = document.getElementById('pauseBtn');
         const copyBtn = document.getElementById('copyBtn');
@@ -269,6 +433,24 @@
         const sampleBtn = document.getElementById('sampleBtn');
         const clearBtn = document.getElementById('clearBtn');
         const apiKeyInput = document.getElementById('apiKeyInput');
+        const templateSelect = document.getElementById('templateSelect');
+        const speakerInputs = [
+            document.getElementById('speaker0Input'),
+            document.getElementById('speaker1Input'),
+            document.getElementById('speaker2Input'),
+            document.getElementById('speaker3Input')
+        ];
+        const customWordsInput = document.getElementById('customWordsInput');
+        const activeTemplateBadge = document.getElementById('activeTemplateBadge');
+
+        const tabTranscriptBtn = document.getElementById('tabTranscriptBtn');
+        const tabMinutesBtn = document.getElementById('tabMinutesBtn');
+        const transcriptPanel = document.getElementById('transcriptPanel');
+        const minutesPanel = document.getElementById('minutesPanel');
+        const generateMinutesBtn = document.getElementById('generateMinutesBtn');
+        const copyMinutesBtn = document.getElementById('copyMinutesBtn');
+        const minutesOutput = document.getElementById('minutesOutput');
+
         const transcriptArea = document.getElementById('transcriptArea');
         const statusText = document.getElementById('statusText');
         const timeDisplay = document.getElementById('timeDisplay');
@@ -286,341 +468,41 @@
         let elapsedBeforePause = 0;
         let timerInterval = null;
         let currentInterimCard = null;
-
         let audioContext = null;
         let analyser = null;
         let animationFrameId = null;
 
-        const speakers = ['話者A', '話者B', '話者C', '自分'];
+        let speakers = [...DEFAULT_SPEAKERS];
         let currentSpeakerIndex = 0;
 
-        function showNotice(message, isError = false) {
-            noticeBar.textContent = message;
-            noticeBar.classList.add('show');
-            noticeBar.classList.toggle('error', isError);
-        }
-
-        function hideNotice() {
-            noticeBar.textContent = '';
-            noticeBar.classList.remove('show', 'error');
-        }
-
-        function init() {
-            apiKeyInput.value = localStorage.getItem('tt_voicenote_api_key') || '';
-
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (SpeechRecognition) {
-                recognition = new SpeechRecognition();
-                recognition.continuous = true;
-                recognition.interimResults = true;
-                recognition.lang = 'ja-JP';
-
-                recognition.onresult = (event) => {
-                    let interimTranscript = '';
-                    for (let i = event.resultIndex; i < event.results.length; ++i) {
-                        const transcript = event.results[i][0].transcript;
-                        if (event.results[i].isFinal) {
-                            addTranscriptCard(transcript);
-                        } else {
-                            interimTranscript += transcript;
-                        }
-                    }
-                    if (interimTranscript) {
-                        updateInterimCard(interimTranscript);
-                    }
-                };
-
-                recognition.onend = () => {
-                    if (isRecording && !isPaused) {
-                        try {
-                            recognition.start();
-                        } catch (e) {
-                            console.warn('Recognition restart skipped:', e);
-                        }
-                    }
-                };
-
-                recognition.onerror = (event) => {
-                    console.error('Speech recognition error:', event.error);
-                    if (event.error === 'not-allowed') {
-                        showNotice('マイクの権限が拒否されています。ブラウザのサイト設定でマイクを「許可」にしてください。', true);
-                        stopRecording();
-                    } else if (event.error === 'network') {
-                        showNotice('音声認識サーバーとの通信でネットワークエラーが発生しました。', true);
-                    } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
-                        showNotice('音声認識エラー: ' + event.error, true);
-                    }
-                };
-            } else {
-                showNotice('このブラウザはリアルタイム音声認識（Web Speech API）に未対応です。マイク録音や音声読込は利用できます。', false);
+        function loadSettings() {
+            const savedSpeakers = JSON.parse(localStorage.getItem(STORAGE_KEYS.speakers) || 'null');
+            if (Array.isArray(savedSpeakers) && savedSpeakers.length === 4) {
+                speakers = savedSpeakers.map((s, idx) => (s && s.trim()) ? s.trim() : DEFAULT_SPEAKERS[idx]);
             }
+            const tpl = localStorage.getItem(STORAGE_KEYS.template) || 'standard';
+            activeTemplateBadge.textContent = `テンプレート: ${TEMPLATE_LABELS[tpl] || '標準'}`;
+        }
 
-            startBtn.addEventListener('click', toggleRecording);
-            pauseBtn.addEventListener('click', togglePause);
-            copyBtn.addEventListener('click', copyTranscript);
-            importBtn.addEventListener('click', () => fileInput.click());
-            fileInput.addEventListener('change', handleFileImport);
-
-            settingsBtn.addEventListener('click', () => {
-                apiKeyInput.value = localStorage.getItem('tt_voicenote_api_key') || '';
-                settingsModal.classList.add('open');
+        function populateSettingsModal() {
+            apiKeyInput.value = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
+            templateSelect.value = localStorage.getItem(STORAGE_KEYS.template) || 'standard';
+            speakerInputs.forEach((input, idx) => {
+                input.value = speakers[idx] || DEFAULT_SPEAKERS[idx];
             });
-            closeModalBtn.addEventListener('click', () => settingsModal.classList.remove('open'));
-            settingsModal.addEventListener('click', (e) => {
-                if (e.target === settingsModal) settingsModal.classList.remove('open');
-            });
-            saveSettingsBtn.addEventListener('click', () => {
-                localStorage.setItem('tt_voicenote_api_key', apiKeyInput.value.trim());
-                settingsModal.classList.remove('open');
-                showNotice('設定を保存しました。', false);
-            });
-            sampleBtn.addEventListener('click', () => {
-                addTranscriptCard('本日の定例会議を始めます。来月のスケジュールを確認しましょう。');
-                addTranscriptCard('設計レビューは来週火曜日までに完了する予定です。');
-                settingsModal.classList.remove('open');
-                hideNotice();
-            });
-            clearBtn.addEventListener('click', () => {
-                transcriptArea.innerHTML = '';
-                currentInterimCard = null;
-                elapsedBeforePause = 0;
-                timeDisplay.textContent = '00:00:00';
-                settingsModal.classList.remove('open');
-                hideNotice();
-            });
+            customWordsInput.value = localStorage.getItem(STORAGE_KEYS.customWords) || '';
         }
 
-        async function toggleRecording() {
-            if (!isRecording) {
-                await startRecording();
-            } else {
-                stopRecording();
-            }
+        function getCustomWordsList() {
+            const raw = localStorage.getItem(STORAGE_KEYS.customWords) || '';
+            return raw
+                .split(/[\n,、]+/)
+                .map(w => w.trim())
+                .filter(Boolean);
         }
 
-        async function startRecording() {
-            hideNotice();
-            try {
-                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    throw new Error('この環境ではマイク入力（getUserMedia）を利用できません。HTTPSで開いているか確認してください。');
-                }
-
-                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                setupAudioVisualization(micStream);
-
-                if (recognition) {
-                    try {
-                        recognition.start();
-                    } catch (e) {
-                        console.warn('SpeechRecognition start warning:', e);
-                    }
-                }
-
-                isRecording = true;
-                isPaused = false;
-                elapsedBeforePause = 0;
-                startTime = Date.now();
-                timerInterval = setInterval(updateTimer, 500);
-
-                startBtn.textContent = '■ 録音停止';
-                startBtn.classList.add('recording');
-                pauseBtn.disabled = false;
-                pauseBtn.textContent = '一時停止';
-                statusText.textContent = '録音・認識中...';
-            } catch (error) {
-                console.error('Error starting recording:', error);
-                showNotice('録音を開始できませんでした: ' + (error.message || 'マイク権限を確認してください。'), true);
-            }
-        }
-
-        function stopRecording() {
-            isRecording = false;
-            isPaused = false;
-
-            if (recognition) {
-                try {
-                    recognition.stop();
-                } catch (e) {}
-            }
-
-            if (micStream) {
-                micStream.getTracks().forEach(track => track.stop());
-                micStream = null;
-            }
-
-            stopAudioVisualization();
-            clearInterval(timerInterval);
-            timerInterval = null;
-            elapsedBeforePause = 0;
-            currentInterimCard = null;
-
-            startBtn.textContent = '● 録音開始';
-            startBtn.classList.remove('recording');
-            pauseBtn.disabled = true;
-            pauseBtn.textContent = '一時停止';
-            statusText.textContent = '停止中';
-        }
-
-        function togglePause() {
-            if (!isRecording) return;
-
-            if (!isPaused) {
-                isPaused = true;
-                elapsedBeforePause += Date.now() - startTime;
-                clearInterval(timerInterval);
-                if (recognition) {
-                    try { recognition.stop(); } catch (e) {}
-                }
-                pauseBtn.textContent = '再開';
-                statusText.textContent = '一時停止中';
-            } else {
-                isPaused = false;
-                startTime = Date.now();
-                timerInterval = setInterval(updateTimer, 500);
-                if (recognition) {
-                    try { recognition.start(); } catch (e) {}
-                }
-                pauseBtn.textContent = '一時停止';
-                statusText.textContent = '録音・認識中...';
-            }
-        }
-
-        function setupAudioVisualization(stream) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return;
-            if (audioContext && audioContext.state !== 'closed') {
-                audioContext.close().catch(() => {});
-            }
-            audioContext = new AudioCtx();
-            analyser = audioContext.createAnalyser();
-            analyser.fftSize = 256;
-            const source = audioContext.createMediaStreamSource(stream);
-            source.connect(analyser);
-
-            const bufferLength = analyser.frequencyBinCount;
-            const dataArray = new Uint8Array(bufferLength);
-
-            const draw = () => {
-                animationFrameId = requestAnimationFrame(draw);
-                analyser.getByteFrequencyData(dataArray);
-                canvasCtx.clearRect(0, 0, audioLevelCanvas.width, audioLevelCanvas.height);
-
-                const barWidth = (audioLevelCanvas.width / bufferLength) * 2.5;
-                let x = 0;
-                for (let i = 0; i < bufferLength; i++) {
-                    const barHeight = (dataArray[i] / 255) * audioLevelCanvas.height;
-                    canvasCtx.fillStyle = '#ff7043';
-                    canvasCtx.fillRect(x, audioLevelCanvas.height - barHeight, Math.max(2, barWidth - 1), barHeight);
-                    x += barWidth + 1;
-                }
-            };
-            draw();
-        }
-
-        function stopAudioVisualization() {
-            if (animationFrameId) {
-                cancelAnimationFrame(animationFrameId);
-                animationFrameId = null;
-            }
-            canvasCtx.clearRect(0, 0, audioLevelCanvas.width, audioLevelCanvas.height);
-            if (audioContext && audioContext.state !== 'closed') {
-                audioContext.close().catch(() => {});
-                audioContext = null;
-            }
-        }
-
-        function updateTimer() {
-            const totalMs = elapsedBeforePause + (isPaused ? 0 : (Date.now() - startTime));
-            const totalSeconds = Math.floor(totalMs / 1000);
-            const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
-            const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
-            const seconds = String(totalSeconds % 60).padStart(2, '0');
-            timeDisplay.textContent = `${hours}:${minutes}:${seconds}`;
-        }
-
-        function addTranscriptCard(text) {
-            if (currentInterimCard) {
-                currentInterimCard.remove();
-                currentInterimCard = null;
-            }
-            const card = document.createElement('div');
-            card.className = 'transcript-card';
-            const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-            const speaker = speakers[currentSpeakerIndex];
-
-            card.innerHTML = `
-                <div class="card-header">
-                    <span class="speaker-tag">${speaker}</span>
-                    <span class="timestamp">${timestamp}</span>
-                </div>
-                <div class="card-content" contenteditable="true">${escapeHtml(text)}</div>
-            `;
-
-            const tag = card.querySelector('.speaker-tag');
-            tag.addEventListener('click', () => {
-                const idx = speakers.indexOf(tag.textContent);
-                tag.textContent = speakers[(idx + 1) % speakers.length];
-            });
-
-            transcriptArea.appendChild(card);
-            transcriptArea.parentElement.scrollTop = transcriptArea.parentElement.scrollHeight;
-            currentSpeakerIndex = (currentSpeakerIndex + 1) % speakers.length;
-        }
-
-        function updateInterimCard(text) {
-            if (!currentInterimCard) {
-                currentInterimCard = document.createElement('div');
-                currentInterimCard.className = 'transcript-card active';
-                const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-                currentInterimCard.innerHTML = `
-                    <div class="card-header">
-                        <span class="speaker-tag">${speakers[currentSpeakerIndex]}</span>
-                        <span class="timestamp">${timestamp}</span>
-                    </div>
-                    <div class="card-content" contenteditable="true"></div>
-                `;
-                transcriptArea.appendChild(currentInterimCard);
-            }
-            currentInterimCard.querySelector('.card-content').textContent = text;
-            transcriptArea.parentElement.scrollTop = transcriptArea.parentElement.scrollHeight;
-        }
-
-        function escapeHtml(str) {
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
-
-        function copyTranscript() {
-            const lines = Array.from(transcriptArea.querySelectorAll('.transcript-card')).map(card => {
-                const speaker = card.querySelector('.speaker-tag')?.textContent || '';
-                const time = card.querySelector('.timestamp')?.textContent || '';
-                const body = card.querySelector('.card-content')?.textContent || '';
-                return `[${time}] ${speaker}: ${body}`;
-            });
-            if (!lines.length) {
-                showNotice('コピーする文字起こしデータがありません。', false);
-                return;
-            }
-            navigator.clipboard.writeText(lines.join('\n')).then(() => {
-                copyBtn.textContent = 'コピー済！';
-                setTimeout(() => { copyBtn.textContent = 'コピー'; }, 2000);
-            }).catch(() => {
-                showNotice('クリップボードへのコピーに失敗しました。', true);
-            });
-        }
-
-        function handleFileImport(event) {
-            const file = event.target.files[0];
-            if (file) {
-                showNotice(`音声ファイル「${file.name}」を選択しました。`, false);
-                fileInput.value = '';
-            }
-        }
-
-        init();
-    </script>
-</body>
-</html>
+        function applyCustomWordsCorrection(text) {
+            let result = text;
+            const words = getCustomWordsList();
+            words.forEach(word => {
+                // 英数字を含む単語や固有名詞のひらがな/
