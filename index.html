@@ -34,7 +34,6 @@
             flex-direction: column;
             overflow: hidden;
         }
-
         header {
             height: var(--header-height);
             background: var(--card-bg);
@@ -61,7 +60,6 @@
             justify-content: center;
             cursor: pointer;
         }
-
         .status-bar {
             height: 38px;
             background: #232323;
@@ -164,7 +162,6 @@
             padding: 2px 4px;
         }
 
-        /* Minutes / AI Summary Panel */
         .minutes-toolbar {
             display: flex;
             flex-wrap: wrap;
@@ -228,7 +225,6 @@
         #pauseBtn { background-color: var(--soft-orange); color: var(--primary-color); border: 2px solid var(--accent-color); }
         #copyBtn { background-color: #eeeeee; color: var(--text-primary); }
 
-        /* Modal */
         .modal-backdrop {
             position: fixed;
             inset: 0;
@@ -395,7 +391,7 @@
 
             <div class="section-block">
                 <label for="customWordsInput">よく話すワード・専門用語（カンマまたは改行区切り）</label>
-                <textarea id="customWordsInput" rows="3" placeholder="例: TT_VoiceNote AI, 渋谷駅街区, ネクストアクション"></textarea>
+                <textarea id="customWordsInput" rows="3" placeholder="例: TT_VoiceNote AI, ネクストアクション"></textarea>
                 <p class="helper-note">リアルタイム文字起こしの表記補正と、Gemini APIによる議事録生成時の用語統一に活用します。</p>
             </div>
 
@@ -472,22 +468,45 @@
         let analyser = null;
         let animationFrameId = null;
 
-        let speakers = [...DEFAULT_SPEAKERS];
+        let speakers = DEFAULT_SPEAKERS.slice();
         let currentSpeakerIndex = 0;
 
-        function loadSettings() {
-            const savedSpeakers = JSON.parse(localStorage.getItem(STORAGE_KEYS.speakers) || 'null');
-            if (Array.isArray(savedSpeakers) && savedSpeakers.length === 4) {
-                speakers = savedSpeakers.map((s, idx) => (s && s.trim()) ? s.trim() : DEFAULT_SPEAKERS[idx]);
+        function showNotice(message, isError) {
+            noticeBar.textContent = message;
+            noticeBar.classList.add('show');
+            if (isError) {
+                noticeBar.classList.add('error');
+            } else {
+                noticeBar.classList.remove('error');
             }
+        }
+
+        function hideNotice() {
+            noticeBar.textContent = '';
+            noticeBar.classList.remove('show', 'error');
+        }
+
+        function loadSettings() {
+            try {
+                const rawSpeakers = localStorage.getItem(STORAGE_KEYS.speakers);
+                if (rawSpeakers) {
+                    const parsed = JSON.parse(rawSpeakers);
+                    if (Array.isArray(parsed) && parsed.length === 4) {
+                        speakers = parsed.map(function (s, idx) {
+                            return (s && String(s).trim()) ? String(s).trim() : DEFAULT_SPEAKERS[idx];
+                        });
+                    }
+                }
+            } catch (e) {}
+
             const tpl = localStorage.getItem(STORAGE_KEYS.template) || 'standard';
-            activeTemplateBadge.textContent = `テンプレート: ${TEMPLATE_LABELS[tpl] || '標準'}`;
+            activeTemplateBadge.textContent = 'テンプレート: ' + (TEMPLATE_LABELS[tpl] || '標準');
         }
 
         function populateSettingsModal() {
             apiKeyInput.value = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
             templateSelect.value = localStorage.getItem(STORAGE_KEYS.template) || 'standard';
-            speakerInputs.forEach((input, idx) => {
+            speakerInputs.forEach(function (input, idx) {
                 input.value = speakers[idx] || DEFAULT_SPEAKERS[idx];
             });
             customWordsInput.value = localStorage.getItem(STORAGE_KEYS.customWords) || '';
@@ -497,12 +516,442 @@
             const raw = localStorage.getItem(STORAGE_KEYS.customWords) || '';
             return raw
                 .split(/[\n,、]+/)
-                .map(w => w.trim())
+                .map(function (w) { return w.trim(); })
                 .filter(Boolean);
         }
 
         function applyCustomWordsCorrection(text) {
             let result = text;
             const words = getCustomWordsList();
-            words.forEach(word => {
-                // 英数字を含む単語や固有名詞のひらがな/
+            words.forEach(function (word) {
+                if (/^[A-Za-z0-9_ -]+$/.test(word)) {
+                    const escaped = word.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    result = result.replace(new RegExp(escaped, 'gi'), word);
+                }
+            });
+            return result;
+        }
+
+        function switchTab(mode) {
+            if (mode === 'minutes') {
+                tabMinutesBtn.classList.add('active');
+                tabTranscriptBtn.classList.remove('active');
+                minutesPanel.classList.add('active');
+                transcriptPanel.classList.remove('active');
+            } else {
+                tabTranscriptBtn.classList.add('active');
+                tabMinutesBtn.classList.remove('active');
+                transcriptPanel.classList.add('active');
+                minutesPanel.classList.remove('active');
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function addTranscriptCard(text) {
+            if (currentInterimCard) {
+                currentInterimCard.remove();
+                currentInterimCard = null;
+            }
+            const card = document.createElement('div');
+            card.className = 'transcript-card';
+            const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+            const speaker = speakers[currentSpeakerIndex] || DEFAULT_SPEAKERS[currentSpeakerIndex];
+
+            card.innerHTML =
+                '<div class="card-header">' +
+                    '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                    '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
+                '</div>' +
+                '<div class="card-content" contenteditable="true">' + escapeHtml(text) + '</div>';
+
+            const tag = card.querySelector('.speaker-tag');
+            tag.addEventListener('click', function () {
+                const idx = speakers.indexOf(tag.textContent);
+                const nextIdx = (idx + 1) % speakers.length;
+                tag.textContent = speakers[nextIdx];
+            });
+
+            transcriptArea.appendChild(card);
+            transcriptPanel.scrollTop = transcriptPanel.scrollHeight;
+            currentSpeakerIndex = (currentSpeakerIndex + 1) % speakers.length;
+        }
+
+        function updateInterimCard(text) {
+            if (!currentInterimCard) {
+                currentInterimCard = document.createElement('div');
+                currentInterimCard.className = 'transcript-card active';
+                const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                const speaker = speakers[currentSpeakerIndex] || DEFAULT_SPEAKERS[currentSpeakerIndex];
+                currentInterimCard.innerHTML =
+                    '<div class="card-header">' +
+                        '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                        '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
+                    '</div>' +
+                    '<div class="card-content" contenteditable="true"></div>';
+                transcriptArea.appendChild(currentInterimCard);
+            }
+            currentInterimCard.querySelector('.card-content').textContent = text;
+            transcriptPanel.scrollTop = transcriptPanel.scrollHeight;
+        }
+
+        function getTranscriptText() {
+            return Array.from(transcriptArea.querySelectorAll('.transcript-card')).map(function (card) {
+                const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent : '';
+                const time = card.querySelector('.timestamp') ? card.querySelector('.timestamp').textContent : '';
+                const body = card.querySelector('.card-content') ? card.querySelector('.card-content').textContent.trim() : '';
+                return body ? '[' + time + '] ' + speaker + ': ' + body : '';
+            }).filter(Boolean).join('\n');
+        }
+
+        function copyTranscript() {
+            const text = getTranscriptText();
+            if (!text) {
+                showNotice('コピーする文字起こしデータがありません。', false);
+                return;
+            }
+            navigator.clipboard.writeText(text).then(function () {
+                copyBtn.textContent = 'コピー済！';
+                setTimeout(function () { copyBtn.textContent = 'コピー'; }, 2000);
+            }).catch(function () {
+                showNotice('クリップボードへのコピーに失敗しました。', true);
+            });
+        }
+
+        function handleFileImport(event) {
+            const file = event.target.files && event.target.files[0];
+            if (file) {
+                showNotice('音声ファイル「' + file.name + '」を選択しました。', false);
+                fileInput.value = '';
+            }
+        }
+
+        function setupAudioVisualization(stream) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            if (audioContext && audioContext.state !== 'closed') {
+                audioContext.close().catch(function () {});
+            }
+            audioContext = new AudioCtx();
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 256;
+            const source = audioContext.createMediaStreamSource(stream);
+            source.connect(analyser);
+
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+
+            function draw() {
+                animationFrameId = requestAnimationFrame(draw);
+                analyser.getByteFrequencyData(dataArray);
+                canvasCtx.clearRect(0, 0, audioLevelCanvas.width, audioLevelCanvas.height);
+
+                const barWidth = (audioLevelCanvas.width / bufferLength) * 2.5;
+                let x = 0;
+                for (let i = 0; i < bufferLength; i++) {
+                    const barHeight = (dataArray[i] / 255) * audioLevelCanvas.height;
+                    canvasCtx.fillStyle = '#ff7043';
+                    canvasCtx.fillRect(x, audioLevelCanvas.height - barHeight, Math.max(2, barWidth - 1), barHeight);
+                    x += barWidth + 1;
+                }
+            }
+            draw();
+        }
+
+        function stopAudioVisualization() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+            canvasCtx.clearRect(0, 0, audioLevelCanvas.width, audioLevelCanvas.height);
+            if (audioContext && audioContext.state !== 'closed') {
+                audioContext.close().catch(function () {});
+                audioContext = null;
+            }
+        }
+
+        function updateTimer() {
+            const totalMs = elapsedBeforePause + (isPaused ? 0 : (Date.now() - startTime));
+            const totalSeconds = Math.floor(totalMs / 1000);
+            const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+            const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+            const seconds = String(totalSeconds % 60).padStart(2, '0');
+            timeDisplay.textContent = hours + ':' + minutes + ':' + seconds;
+        }
+
+        async function startRecording() {
+            hideNotice();
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error('マイク入力を利用できません。HTTPS環境かブラウザ権限を確認してください。');
+                }
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                setupAudioVisualization(micStream);
+
+                if (recognition) {
+                    try { recognition.start(); } catch (e) {}
+                }
+
+                isRecording = true;
+                isPaused = false;
+                elapsedBeforePause = 0;
+                startTime = Date.now();
+                timerInterval = setInterval(updateTimer, 500);
+
+                startBtn.textContent = '■ 録音停止';
+                startBtn.classList.add('recording');
+                pauseBtn.disabled = false;
+                pauseBtn.textContent = '一時停止';
+                statusText.textContent = '録音・認識中...';
+            } catch (error) {
+                showNotice('録音を開始できませんでした: ' + (error && error.message ? error.message : 'マイク権限を確認してください。'), true);
+            }
+        }
+
+        function stopRecording() {
+            isRecording = false;
+            isPaused = false;
+
+            if (recognition) {
+                try { recognition.stop(); } catch (e) {}
+            }
+            if (micStream) {
+                micStream.getTracks().forEach(function (track) { track.stop(); });
+                micStream = null;
+            }
+            stopAudioVisualization();
+            clearInterval(timerInterval);
+            timerInterval = null;
+            elapsedBeforePause = 0;
+            currentInterimCard = null;
+
+            startBtn.textContent = '● 録音開始';
+            startBtn.classList.remove('recording');
+            pauseBtn.disabled = true;
+            pauseBtn.textContent = '一時停止';
+            statusText.textContent = '停止中';
+        }
+
+        function toggleRecording() {
+            if (!isRecording) {
+                startRecording();
+            } else {
+                stopRecording();
+            }
+        }
+
+        function togglePause() {
+            if (!isRecording) return;
+            if (!isPaused) {
+                isPaused = true;
+                elapsedBeforePause += Date.now() - startTime;
+                clearInterval(timerInterval);
+                if (recognition) {
+                    try { recognition.stop(); } catch (e) {}
+                }
+                pauseBtn.textContent = '再開';
+                statusText.textContent = '一時停止中';
+            } else {
+                isPaused = false;
+                startTime = Date.now();
+                timerInterval = setInterval(updateTimer, 500);
+                if (recognition) {
+                    try { recognition.start(); } catch (e) {}
+                }
+                pauseBtn.textContent = '一時停止';
+                statusText.textContent = '録音・認識中...';
+            }
+        }
+
+        function buildTemplateInstruction(tpl) {
+            if (tpl === 'weekly') {
+                return '社内定例会議の議事録として「## 進捗共有」「## 課題・懸念」「## 決定事項」「## 次回アクション（担当者・期限）」の構成で整理してください。';
+            }
+            if (tpl === 'meeting_memo') {
+                return '打ち合わせメモとして「## 要点まとめ」「## 合意事項」「## 確認事項」「## ネクストアクション」の構成で簡潔に整理してください。';
+            }
+            return '会議議事録として「## 要約」「## 決定事項」「## ネクストアクション」の構成で整理してください。';
+        }
+
+        async function generateMinutes() {
+            const transcript = getTranscriptText();
+            if (!transcript) {
+                showNotice('議事録を作成する文字起こしテキストがありません。先に録音またはサンプル追加を行ってください。', true);
+                return;
+            }
+
+            const apiKey = (localStorage.getItem(STORAGE_KEYS.apiKey) || '').trim();
+            const tpl = localStorage.getItem(STORAGE_KEYS.template) || 'standard';
+            const words = getCustomWordsList();
+
+            if (!apiKey) {
+                minutesOutput.textContent = [
+                    '## 要約（APIキー未設定のため簡易抽出）',
+                    transcript.split('\n').slice(0, 2).join('\n'),
+                    '',
+                    '## 決定事項',
+                    '・文字起こし内容から合意・決定された事項を確認してください。',
+                    '',
+                    '## ネクストアクション',
+                    '・右上の「⚙」からGemini APIキーを設定すると、AIによる自動整理が実行されます。'
+                ].join('\n');
+                showNotice('Gemini APIキーが未設定のため簡易表示を表示しました。設定からAPIキーを保存するとAI生成が有効になります。', false);
+                return;
+            }
+
+            generateMinutesBtn.disabled = true;
+            generateMinutesBtn.textContent = '生成中...';
+            hideNotice();
+
+            const prompt = [
+                'あなたは優秀な会議アシスタントです。以下の文字起こしをもとに議事録を作成してください。',
+                buildTemplateInstruction(tpl),
+                words.length ? ('登録されている重要ワード・固有名詞: ' + words.join(', ')) : '',
+                '',
+                '--- 文字起こし ---',
+                transcript
+            ].filter(Boolean).join('\n');
+
+            try {
+                const response = await fetch(
+                    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey),
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }]
+                        })
+                    }
+                );
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error((data.error && data.error.message) || ('APIエラー (' + response.status + ')'));
+                }
+                const generatedText = (data.candidates &&
+                    data.candidates[0] &&
+                    data.candidates[0].content &&
+                    data.candidates[0].content.parts &&
+                    data.candidates[0].content.parts[0] &&
+                    data.candidates[0].content.parts[0].text) || '議事録を生成できませんでした。';
+                minutesOutput.textContent = generatedText;
+                showNotice('AI議事録を生成しました。', false);
+            } catch (err) {
+                showNotice('AI議事録の生成に失敗しました: ' + err.message, true);
+            } finally {
+                generateMinutesBtn.disabled = false;
+                generateMinutesBtn.textContent = 'AI議事録を生成';
+            }
+        }
+
+        function init() {
+            loadSettings();
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (SpeechRecognition) {
+                recognition = new SpeechRecognition();
+                recognition.continuous = true;
+                recognition.interimResults = true;
+                recognition.lang = 'ja-JP';
+
+                recognition.onresult = function (event) {
+                    let interimTranscript = '';
+                    for (let i = event.resultIndex; i < event.results.length; ++i) {
+                        const rawText = event.results[i][0].transcript;
+                        const corrected = applyCustomWordsCorrection(rawText);
+                        if (event.results[i].isFinal) {
+                            addTranscriptCard(corrected);
+                        } else {
+                            interimTranscript += corrected;
+                        }
+                    }
+                    if (interimTranscript) {
+                        updateInterimCard(interimTranscript);
+                    }
+                };
+
+                recognition.onend = function () {
+                    if (isRecording && !isPaused) {
+                        try { recognition.start(); } catch (e) {}
+                    }
+                };
+
+                recognition.onerror = function (event) {
+                    if (event.error === 'not-allowed') {
+                        showNotice('マイクの権限が拒否されています。ブラウザの設定でマイクを「許可」にしてください。', true);
+                        stopRecording();
+                    } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+                        showNotice('音声認識エラー: ' + event.error, true);
+                    }
+                };
+            }
+
+            tabTranscriptBtn.addEventListener('click', function () { switchTab('transcript'); });
+            tabMinutesBtn.addEventListener('click', function () { switchTab('minutes'); });
+
+            startBtn.addEventListener('click', toggleRecording);
+            pauseBtn.addEventListener('click', togglePause);
+            copyBtn.addEventListener('click', copyTranscript);
+            importBtn.addEventListener('click', function () { fileInput.click(); });
+            fileInput.addEventListener('change', handleFileImport);
+
+            generateMinutesBtn.addEventListener('click', generateMinutes);
+            copyMinutesBtn.addEventListener('click', function () {
+                const text = minutesOutput.textContent.trim();
+                if (!text) return;
+                navigator.clipboard.writeText(text).then(function () {
+                    copyMinutesBtn.textContent = 'コピー済！';
+                    setTimeout(function () { copyMinutesBtn.textContent = '議事録コピー'; }, 2000);
+                });
+            });
+
+            settingsBtn.addEventListener('click', function () {
+                populateSettingsModal();
+                settingsModal.classList.add('open');
+            });
+            closeModalBtn.addEventListener('click', function () { settingsModal.classList.remove('open'); });
+            settingsModal.addEventListener('click', function (e) {
+                if (e.target === settingsModal) settingsModal.classList.remove('open');
+            });
+
+            saveSettingsBtn.addEventListener('click', function () {
+                localStorage.setItem(STORAGE_KEYS.apiKey, apiKeyInput.value.trim());
+                localStorage.setItem(STORAGE_KEYS.template, templateSelect.value);
+                const nextSpeakers = speakerInputs.map(function (inp, i) {
+                    return (inp.value || '').trim() || DEFAULT_SPEAKERS[i];
+                });
+                localStorage.setItem(STORAGE_KEYS.speakers, JSON.stringify(nextSpeakers));
+                localStorage.setItem(STORAGE_KEYS.customWords, customWordsInput.value.trim());
+
+                loadSettings();
+                settingsModal.classList.remove('open');
+                showNotice('設定を保存しました。', false);
+            });
+
+            sampleBtn.addEventListener('click', function () {
+                addTranscriptCard('本日の定例会議を始めます。来月のスケジュールと優先順位を確認しましょう。');
+                addTranscriptCard('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。');
+                addTranscriptCard('私がサンプルデータの確認と、次回の確認事項の整理を担当します。');
+                settingsModal.classList.remove('open');
+                hideNotice();
+            });
+
+            clearBtn.addEventListener('click', function () {
+                transcriptArea.innerHTML = '';
+                currentInterimCard = null;
+                elapsedBeforePause = 0;
+                timeDisplay.textContent = '00:00:00';
+                settingsModal.classList.remove('open');
+                hideNotice();
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
