@@ -124,7 +124,7 @@
             gap: 8px;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }
         .realtime-toggle {
             display: inline-flex;
@@ -151,6 +151,23 @@
             gap: 8px;
             margin-left: auto;
         }
+
+        .compare-bulk-bar {
+            display: none;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: var(--soft-orange);
+            border: 1px solid #ffcc80;
+            border-radius: 10px;
+            padding: 8px 12px;
+            margin-bottom: 12px;
+            font-size: 0.84rem;
+        }
+        .compare-bulk-bar.show { display: flex; }
+        .compare-bulk-label { font-weight: 700; color: var(--primary-color); }
+        .compare-bulk-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
         .audio-bar {
             background: var(--card-bg);
@@ -185,6 +202,9 @@
             border-left-color: var(--accent-color);
             background: #fffdf7;
         }
+        .transcript-card.compare-card {
+            border-left-color: var(--primary-color);
+        }
         .card-header {
             display: flex;
             justify-content: space-between;
@@ -192,6 +212,7 @@
             margin-bottom: 6px;
             font-size: 0.8rem;
             color: var(--text-secondary);
+            gap: 8px;
         }
         .speaker-tag {
             font-weight: 700;
@@ -212,6 +233,52 @@
             background-color: var(--soft-yellow);
             border-radius: 4px;
             padding: 2px 4px;
+        }
+
+        .compare-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin-top: 6px;
+        }
+        @media (min-width: 600px) {
+            .compare-grid { grid-template-columns: 1fr 1fr; }
+        }
+        .compare-option {
+            border: 1.5px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px 10px;
+            background: #fafafa;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .compare-option.selected {
+            border-color: var(--accent-color);
+            background: #fffaf5;
+        }
+        .compare-option-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+        }
+        .choose-btn {
+            padding: 3px 9px;
+            border-radius: 6px;
+            border: 1px solid var(--accent-color);
+            background: #ffffff;
+            color: var(--primary-color);
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .compare-option.selected .choose-btn {
+            background: var(--accent-color);
+            color: #ffffff;
         }
 
         .minutes-toolbar {
@@ -411,8 +478,17 @@
                         <span>リアルタイム文字起こし</span>
                     </label>
                     <div class="toolbar-buttons">
+                        <button id="copyPlainTextBtn" class="btn-sub" type="button">テキストコピー</button>
                         <button id="driveSaveTranscriptBtn" class="btn-primary" type="button">Driveへ履歴保存</button>
                         <button id="driveLoadTranscriptBtn" class="btn-sub" type="button">Driveから履歴読込</button>
+                    </div>
+                </div>
+
+                <div id="compareBulkBar" class="compare-bulk-bar">
+                    <span class="compare-bulk-label">リアルタイムと後者文字起こしを比較中</span>
+                    <div class="compare-bulk-actions">
+                        <button id="selectAllRealtimeBtn" class="btn-sub" type="button">すべてリアルタイム採用</button>
+                        <button id="selectAllPostBtn" class="btn-primary" type="button">すべて後者採用</button>
                     </div>
                 </div>
 
@@ -540,6 +616,7 @@
             const startBtn = document.getElementById('startBtn');
             const pauseBtn = document.getElementById('pauseBtn');
             const copyBtn = document.getElementById('copyBtn');
+            const copyPlainTextBtn = document.getElementById('copyPlainTextBtn');
             const settingsBtn = document.getElementById('settingsBtn');
             const settingsModal = document.getElementById('settingsModal');
             const closeModalBtn = document.getElementById('closeModalBtn');
@@ -548,6 +625,9 @@
             const clearBtn = document.getElementById('clearBtn');
 
             const realtimeToggle = document.getElementById('realtimeToggle');
+            const compareBulkBar = document.getElementById('compareBulkBar');
+            const selectAllRealtimeBtn = document.getElementById('selectAllRealtimeBtn');
+            const selectAllPostBtn = document.getElementById('selectAllPostBtn');
 
             const gasUrlInput = document.getElementById('gasUrlInput');
             const driveSaveSettingsBtn = document.getElementById('driveSaveSettingsBtn');
@@ -664,6 +744,17 @@
                 }
             }
 
+            function syncCompareBulkBar() {
+                const hasCompare = Boolean(transcriptArea.querySelector('.transcript-card.compare-card'));
+                if (compareBulkBar) {
+                    if (hasCompare) {
+                        compareBulkBar.classList.add('show');
+                    } else {
+                        compareBulkBar.classList.remove('show');
+                    }
+                }
+            }
+
             function getGasUrl() {
                 return ((gasUrlInput && gasUrlInput.value) || localStorage.getItem(STORAGE_KEYS.gasUrl) || '').trim();
             }
@@ -765,14 +856,60 @@
                     .replace(/"/g, '&quot;');
             }
 
+            function setCompareChoice(card, choice) {
+                const rtBox = card.querySelector('.compare-option[data-choice="realtime"]');
+                const postBox = card.querySelector('.compare-option[data-choice="post"]');
+                const rtBtn = rtBox && rtBox.querySelector('.choose-btn');
+                const postBtn = postBox && postBox.querySelector('.choose-btn');
+
+                card.dataset.selectedChoice = choice;
+                if (rtBox) rtBox.classList.toggle('selected', choice === 'realtime');
+                if (postBox) postBox.classList.toggle('selected', choice === 'post');
+                if (rtBtn) rtBtn.textContent = choice === 'realtime' ? '採用中' : 'リアルタイムを採用';
+                if (postBtn) postBtn.textContent = choice === 'post' ? '採用中' : '後者を採用';
+                saveDraftToLocal();
+            }
+
+            function getCardResolvedText(card) {
+                if (card.classList.contains('compare-card')) {
+                    const choice = card.dataset.selectedChoice || 'post';
+                    const targetBox = card.querySelector('.compare-option[data-choice="' + choice + '"]') ||
+                        card.querySelector('.compare-option[data-choice="post"]') ||
+                        card.querySelector('.compare-option[data-choice="realtime"]');
+                    const el = targetBox && targetBox.querySelector('.card-content');
+                    return el ? el.textContent.trim() : '';
+                }
+                const el = card.querySelector('.card-content');
+                return el ? el.textContent.trim() : '';
+            }
+
             function getTranscriptItems() {
                 return Array.from(transcriptArea.querySelectorAll('.transcript-card')).map(function (card) {
+                    const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '';
+                    const timestamp = card.querySelector('.timestamp') ? card.querySelector('.timestamp').textContent.trim() : '';
+                    if (card.classList.contains('compare-card')) {
+                        const rtEl = card.querySelector('.compare-option[data-choice="realtime"] .card-content');
+                        const postEl = card.querySelector('.compare-option[data-choice="post"] .card-content');
+                        const selectedChoice = card.dataset.selectedChoice || 'post';
+                        return {
+                            type: 'compare',
+                            selectedChoice: selectedChoice,
+                            realtimeText: rtEl ? rtEl.textContent.trim() : '',
+                            postText: postEl ? postEl.textContent.trim() : '',
+                            speaker: speaker,
+                            timestamp: timestamp,
+                            text: getCardResolvedText(card)
+                        };
+                    }
                     return {
-                        speaker: card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '',
-                        timestamp: card.querySelector('.timestamp') ? card.querySelector('.timestamp').textContent.trim() : '',
-                        text: card.querySelector('.card-content') ? card.querySelector('.card-content').textContent.trim() : ''
+                        type: 'single',
+                        speaker: speaker,
+                        timestamp: timestamp,
+                        text: getCardResolvedText(card)
                     };
-                }).filter(function (item) { return item.text.length > 0; });
+                }).filter(function (item) {
+                    return item.text.length > 0 || (item.realtimeText && item.realtimeText.length > 0) || (item.postText && item.postText.length > 0);
+                });
             }
 
             function saveDraftToLocal() {
@@ -781,6 +918,24 @@
                     localStorage.setItem(STORAGE_KEYS.draftItems, JSON.stringify(items));
                     localStorage.setItem(STORAGE_KEYS.draftMinutes, minutesOutput.textContent || '');
                 } catch (e) {}
+            }
+
+            function attachSpeakerAndEditListeners(card, speakerTagEl, editableEls) {
+                if (speakerTagEl) {
+                    speakerTagEl.addEventListener('click', function () {
+                        const idx = speakers.indexOf(speakerTagEl.textContent);
+                        const nextIdx = (idx + 1) % speakers.length;
+                        speakerTagEl.textContent = speakers[nextIdx];
+                        saveDraftToLocal();
+                    });
+                }
+                editableEls.forEach(function (el) {
+                    if (el) {
+                        el.addEventListener('input', function () {
+                            saveDraftToLocal();
+                        });
+                    }
+                });
             }
 
             function addTranscriptCard(text, customSpeaker, customTimestamp, skipDraftSave) {
@@ -805,17 +960,8 @@
                     '<div class="card-content" contenteditable="true">' + escapeHtml(cleaned) + '</div>';
 
                 const tag = card.querySelector('.speaker-tag');
-                tag.addEventListener('click', function () {
-                    const idx = speakers.indexOf(tag.textContent);
-                    const nextIdx = (idx + 1) % speakers.length;
-                    tag.textContent = speakers[nextIdx];
-                    saveDraftToLocal();
-                });
-
                 const contentEl = card.querySelector('.card-content');
-                contentEl.addEventListener('input', function () {
-                    saveDraftToLocal();
-                });
+                attachSpeakerAndEditListeners(card, tag, [contentEl]);
 
                 transcriptArea.appendChild(card);
                 transcriptPanel.scrollTop = transcriptPanel.scrollHeight;
@@ -825,6 +971,158 @@
                 if (!skipDraftSave) {
                     saveDraftToLocal();
                 }
+                syncCompareBulkBar();
+            }
+
+            function addCompareCard(realtimeText, postText, customSpeaker, customTimestamp, selectedChoice, skipDraftSave) {
+                const rtCleaned = String(realtimeText || '').trim();
+                const postCleaned = String(postText || '').trim();
+                if (!rtCleaned && !postCleaned) return;
+
+                const card = document.createElement('div');
+                card.className = 'transcript-card compare-card';
+                const timestamp = customTimestamp || new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                const speaker = customSpeaker || '話者A';
+                const initialChoice = selectedChoice === 'realtime' ? 'realtime' : 'post';
+
+                card.innerHTML =
+                    '<div class="card-header">' +
+                        '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                        '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
+                    '</div>' +
+                    '<div class="compare-grid">' +
+                        '<div class="compare-option" data-choice="realtime">' +
+                            '<div class="compare-option-head">' +
+                                '<span>リアルタイム</span>' +
+                                '<button class="choose-btn" type="button">リアルタイムを採用</button>' +
+                            '</div>' +
+                            '<div class="card-content" contenteditable="true">' + escapeHtml(rtCleaned) + '</div>' +
+                        '</div>' +
+                        '<div class="compare-option" data-choice="post">' +
+                            '<div class="compare-option-head">' +
+                                '<span>後から文字起こし</span>' +
+                                '<button class="choose-btn" type="button">後者を採用</button>' +
+                            '</div>' +
+                            '<div class="card-content" contenteditable="true">' + escapeHtml(postCleaned) + '</div>' +
+                        '</div>' +
+                    '</div>';
+
+                const tag = card.querySelector('.speaker-tag');
+                const rtBox = card.querySelector('.compare-option[data-choice="realtime"]');
+                const postBox = card.querySelector('.compare-option[data-choice="post"]');
+                const rtEl = rtBox.querySelector('.card-content');
+                const postEl = postBox.querySelector('.card-content');
+
+                attachSpeakerAndEditListeners(card, tag, [rtEl, postEl]);
+                rtBox.querySelector('.choose-btn').addEventListener('click', function () {
+                    setCompareChoice(card, 'realtime');
+                });
+                postBox.querySelector('.choose-btn').addEventListener('click', function () {
+                    setCompareChoice(card, 'post');
+                });
+                setCompareChoice(card, initialChoice);
+
+                transcriptArea.appendChild(card);
+                if (!skipDraftSave) {
+                    saveDraftToLocal();
+                }
+                syncCompareBulkBar();
+            }
+
+            function applyPostTranscriptionComparison(postLines) {
+                const existingCards = Array.from(transcriptArea.querySelectorAll('.transcript-card'));
+                const hasRealtimeCards = existingCards.some(function (c) {
+                    return !c.classList.contains('compare-card') && getCardResolvedText(c).length > 0;
+                });
+                const nowLabel = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+
+                if (!hasRealtimeCards && !existingCards.length) {
+                    postLines.forEach(function (line) {
+                        addTranscriptCard(line, null, nowLabel);
+                    });
+                    return postLines.length;
+                }
+
+                const rtCards = existingCards.filter(function (c) { return !c.classList.contains('compare-card'); });
+                const maxLen = Math.max(rtCards.length, postLines.length);
+                let addedCount = 0;
+
+                for (let i = 0; i < maxLen; i++) {
+                    const rtCard = rtCards[i];
+                    const postLine = postLines[i] || '';
+                    if (rtCard && postLine) {
+                        const rtText = getCardResolvedText(rtCard);
+                        const rtSpeaker = rtCard.querySelector('.speaker-tag') ? rtCard.querySelector('.speaker-tag').textContent.trim() : '話者A';
+                        const rtTime = rtCard.querySelector('.timestamp') ? rtCard.querySelector('.timestamp').textContent.trim() : nowLabel;
+                        const compareEl = document.createElement('div');
+                        compareEl.className = 'placeholder';
+                        rtCard.replaceWith(compareEl);
+                        const newCompareCard = buildCompareElement(rtText, postLine, rtSpeaker, rtTime, 'post');
+                        compareEl.replaceWith(newCompareCard);
+                        addedCount += 1;
+                    } else if (!rtCard && postLine) {
+                        addTranscriptCard(postLine, null, nowLabel, true);
+                        addedCount += 1;
+                    } else if (rtCard && !postLine) {
+                        addedCount += 1;
+                    }
+                }
+                saveDraftToLocal();
+                syncCompareBulkBar();
+                return addedCount;
+            }
+
+            function buildCompareElement(realtimeText, postText, speaker, timestamp, selectedChoice) {
+                const card = document.createElement('div');
+                card.className = 'transcript-card compare-card';
+                const initialChoice = selectedChoice === 'realtime' ? 'realtime' : 'post';
+
+                card.innerHTML =
+                    '<div class="card-header">' +
+                        '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                        '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
+                    '</div>' +
+                    '<div class="compare-grid">' +
+                        '<div class="compare-option" data-choice="realtime">' +
+                            '<div class="compare-option-head">' +
+                                '<span>リアルタイム</span>' +
+                                '<button class="choose-btn" type="button">リアルタイムを採用</button>' +
+                            '</div>' +
+                            '<div class="card-content" contenteditable="true">' + escapeHtml(realtimeText || '') + '</div>' +
+                        '</div>' +
+                        '<div class="compare-option" data-choice="post">' +
+                            '<div class="compare-option-head">' +
+                                '<span>後から文字起こし</span>' +
+                                '<button class="choose-btn" type="button">後者を採用</button>' +
+                            '</div>' +
+                            '<div class="card-content" contenteditable="true">' + escapeHtml(postText || '') + '</div>' +
+                        '</div>' +
+                    '</div>';
+
+                const tag = card.querySelector('.speaker-tag');
+                const rtBox = card.querySelector('.compare-option[data-choice="realtime"]');
+                const postBox = card.querySelector('.compare-option[data-choice="post"]');
+                const rtEl = rtBox.querySelector('.card-content');
+                const postEl = postBox.querySelector('.card-content');
+
+                attachSpeakerAndEditListeners(card, tag, [rtEl, postEl]);
+                rtBox.querySelector('.choose-btn').addEventListener('click', function () {
+                    setCompareChoice(card, 'realtime');
+                });
+                postBox.querySelector('.choose-btn').addEventListener('click', function () {
+                    setCompareChoice(card, 'post');
+                });
+                setCompareChoice(card, initialChoice);
+                return card;
+            }
+
+            function selectAllCompareChoice(choice) {
+                const compareCards = Array.from(transcriptArea.querySelectorAll('.transcript-card.compare-card'));
+                if (!compareCards.length) return;
+                compareCards.forEach(function (card) {
+                    setCompareChoice(card, choice);
+                });
+                showNotice(choice === 'realtime' ? 'すべて「リアルタイム」を採用しました。' : 'すべて「後から文字起こし」を採用しました。', false);
             }
 
             function flushInterimToFinal() {
@@ -845,7 +1143,17 @@
                         if (Array.isArray(items) && items.length > 0) {
                             transcriptArea.innerHTML = '';
                             items.forEach(function (item) {
-                                if (item && item.text) {
+                                if (!item) return;
+                                if (item.type === 'compare') {
+                                    addCompareCard(
+                                        item.realtimeText || '',
+                                        item.postText || item.text || '',
+                                        item.speaker || '話者A',
+                                        item.timestamp || '',
+                                        item.selectedChoice || 'post',
+                                        true
+                                    );
+                                } else if (item.text) {
                                     addTranscriptCard(String(item.text), item.speaker || '話者A', item.timestamp || '', true);
                                 }
                             });
@@ -856,6 +1164,7 @@
                         minutesOutput.textContent = savedMinutes;
                     }
                 } catch (e) {}
+                syncCompareBulkBar();
             }
 
             function updateInterimCard(text) {
@@ -883,15 +1192,20 @@
                 }).join('\n');
             }
 
-            function copyTranscript() {
+            function copyTranscript(sourceBtn) {
                 const text = getTranscriptText();
                 if (!text) {
                     showNotice('コピーする文字起こしデータがありません。', false);
                     return;
                 }
+                const targetBtn = sourceBtn || copyBtn;
+                const originalLabel = targetBtn ? targetBtn.textContent : '';
                 navigator.clipboard.writeText(text).then(function () {
-                    copyBtn.textContent = 'コピー済！';
-                    setTimeout(function () { copyBtn.textContent = 'コピー'; }, 2000);
+                    if (targetBtn) {
+                        targetBtn.textContent = 'コピー済！';
+                        setTimeout(function () { targetBtn.textContent = originalLabel; }, 2000);
+                    }
+                    showNotice('文字起こし内容をテキストとしてコピーしました。', false);
                 }).catch(function () {
                     showNotice('クリップボードへのコピーに失敗しました。', true);
                 });
@@ -1380,11 +1694,13 @@
                         return;
                     }
 
-                    const nowLabel = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-                    lines.forEach(function (line) {
-                        addTranscriptCard(line, null, nowLabel);
-                    });
-                    showNotice('録音音声の文字起こし（' + lines.length + '件）を追加しました。', false);
+                    const hadExisting = transcriptArea.querySelectorAll('.transcript-card').length > 0;
+                    const count = applyPostTranscriptionComparison(lines);
+                    if (hadExisting) {
+                        showNotice('リアルタイム文字起こしと後者文字起こしの比較カードを作成しました。採用する方を選択してください。', false);
+                    } else {
+                        showNotice('録音音声の文字起こし（' + count + '件）を追加しました。', false);
+                    }
                 } catch (err) {
                     showNotice('録音音声の文字起こしに失敗しました: ' + err.message, true);
                 } finally {
@@ -1527,6 +1843,17 @@
                     });
                 }
 
+                if (selectAllRealtimeBtn) {
+                    selectAllRealtimeBtn.addEventListener('click', function () {
+                        selectAllCompareChoice('realtime');
+                    });
+                }
+                if (selectAllPostBtn) {
+                    selectAllPostBtn.addEventListener('click', function () {
+                        selectAllCompareChoice('post');
+                    });
+                }
+
                 document.addEventListener('visibilitychange', function () {
                     if (document.hidden) {
                         clearRecognitionTimers();
@@ -1551,7 +1878,10 @@
 
                 startBtn.addEventListener('click', toggleRecording);
                 pauseBtn.addEventListener('click', togglePause);
-                copyBtn.addEventListener('click', copyTranscript);
+                copyBtn.addEventListener('click', function () { copyTranscript(copyBtn); });
+                if (copyPlainTextBtn) {
+                    copyPlainTextBtn.addEventListener('click', function () { copyTranscript(copyPlainTextBtn); });
+                }
                 importBtn.addEventListener('click', function () { fileInput.click(); });
                 fileInput.addEventListener('change', handleFileImport);
 
@@ -1672,14 +2002,25 @@
                                         currentInterimCard = null;
                                         lastInterimText = '';
                                         (d.items || []).forEach(function (item) {
-                                            if (item && item.text) {
-                                                addTranscriptCard(String(item.text), item.speaker || '話者A', item.timestamp || '');
+                                            if (!item) return;
+                                            if (item.type === 'compare') {
+                                                addCompareCard(
+                                                    item.realtimeText || '',
+                                                    item.postText || item.text || '',
+                                                    item.speaker || '話者A',
+                                                    item.timestamp || '',
+                                                    item.selectedChoice || 'post',
+                                                    true
+                                                );
+                                            } else if (item.text) {
+                                                addTranscriptCard(String(item.text), item.speaker || '話者A', item.timestamp || '', true);
                                             }
                                         });
                                         if (typeof d.minutes === 'string' && d.minutes.trim()) {
                                             minutesOutput.textContent = d.minutes;
                                         }
                                         saveDraftToLocal();
+                                        syncCompareBulkBar();
                                         driveListModal.classList.remove('open');
                                         showNotice('Google Drive から「' + f.name + '」を読み込みました。', false);
                                     } catch (err) {
@@ -1757,6 +2098,7 @@
                     timeDisplay.textContent = '00:00:00';
                     localStorage.removeItem(STORAGE_KEYS.draftItems);
                     localStorage.removeItem(STORAGE_KEYS.draftMinutes);
+                    syncCompareBulkBar();
                     settingsModal.classList.remove('open');
                     hideNotice();
                 });
@@ -1766,6 +2108,7 @@
                 loadSettings();
                 restoreDraftFromLocal();
                 syncAudioBarState();
+                syncCompareBulkBar();
                 bindEvents();
             } catch (err) {
                 showNotice('初期化中にエラーが発生しました: ' + (err && err.message ? err.message : String(err)), true);
