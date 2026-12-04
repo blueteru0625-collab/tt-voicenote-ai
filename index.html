@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>TT_VoiceNote AI</title>
     <meta name="theme-color" content="#ff7f50">
+    <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22TT_VoiceNote%20AI%22%2C%22short_name%22%3A%22TTVN_AI%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23ffffff%22%2C%22theme_color%22%3A%22%23ff7f50%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22icon.png%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fpng%22%7D%5D%7D">
+    <link rel="apple-touch-icon" href="icon.png">
     <style>
         :root {
             --primary-color: #d84315;
@@ -1063,7 +1065,7 @@
                             if (isRecording) {
                                 finalizeAudioBlob();
                                 saveDraftToLocal();
-                                showNotice('画面オフや自動ロックなどによりiPad側のマイク入力が終了したため、録音を停止しました（文字起こし下書きは保持されています）。', true);
+                                showNotice('画面オフや自動ロックなどにより端末側のマイク入力が終了したため、録音を停止しました（文字起こし下書きは保持されています）。', true);
                                 stopRecording();
                             }
                         };
@@ -1297,7 +1299,7 @@
                         if (!trackAlive) {
                             finalizeAudioBlob();
                             saveDraftToLocal();
-                            showNotice('画面がオフになった際にiPadのマイク入力が切断されたため、録音を停止しました（文字起こし下書きは保持されています）。', true);
+                            showNotice('画面がオフになった際に端末側のマイク入力が切断されたため、録音を停止しました（文字起こし下書きは保持されています）。', true);
                             stopRecording();
                         } else if (!recognitionDisabledForSession) {
                             safeStartRecognition(true);
