@@ -122,8 +122,34 @@
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
-            justify-content: flex-end;
+            align-items: center;
+            justify-content: space-between;
             margin-bottom: 12px;
+        }
+        .realtime-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 6px 10px;
+            cursor: pointer;
+        }
+        .realtime-toggle input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--accent-color);
+            cursor: pointer;
+        }
+        .toolbar-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-left: auto;
         }
 
         .audio-bar {
@@ -133,13 +159,19 @@
             padding: 10px 12px;
             margin-bottom: 12px;
             display: none;
-            flex-wrap: wrap;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
+            box-shadow: var(--shadow);
         }
         .audio-bar.show { display: flex; }
-        .audio-bar audio { flex: 1; min-width: 200px; height: 36px; }
-        .audio-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .audio-bar audio { flex: 1; min-width: 140px; height: 36px; }
+        .audio-recording-badge {
+            flex: 1;
+            font-size: 0.86rem;
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+        .audio-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
         .transcript-container { display: flex; flex-direction: column; gap: 12px; }
         .transcript-card {
@@ -290,26 +322,28 @@
         .helper-note { font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px; line-height: 1.45; }
         .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 14px; }
         .btn-sub {
-            padding: 8px 12px;
+            padding: 8px 10px;
             border-radius: 8px;
             border: 1px solid #d7ccc8;
             background: #f5f5f5;
             color: var(--text-primary);
             font-weight: 600;
             cursor: pointer;
-            font-size: 0.84rem;
+            font-size: 0.82rem;
+            white-space: nowrap;
         }
         .btn-primary {
-            padding: 8px 16px;
+            padding: 8px 12px;
             border-radius: 8px;
             border: none;
             background: var(--accent-color);
             color: #ffffff;
             font-weight: 700;
             cursor: pointer;
-            font-size: 0.84rem;
+            font-size: 0.82rem;
+            white-space: nowrap;
         }
-        .btn-primary:disabled, .btn-sub:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary:disabled, .btn-sub:disabled { opacity: 0.45; cursor: not-allowed; }
         .drive-file-list {
             display: flex;
             flex-direction: column;
@@ -372,15 +406,22 @@
         <div class="desktop-split">
             <section id="transcriptPanel" class="panel active">
                 <div class="panel-toolbar">
-                    <button id="driveSaveTranscriptBtn" class="btn-primary" type="button">Driveへ履歴保存</button>
-                    <button id="driveLoadTranscriptBtn" class="btn-sub" type="button">Driveから履歴読込</button>
+                    <label class="realtime-toggle" for="realtimeToggle">
+                        <input id="realtimeToggle" type="checkbox" checked>
+                        <span>リアルタイム文字起こし</span>
+                    </label>
+                    <div class="toolbar-buttons">
+                        <button id="driveSaveTranscriptBtn" class="btn-primary" type="button">Driveへ履歴保存</button>
+                        <button id="driveLoadTranscriptBtn" class="btn-sub" type="button">Driveから履歴読込</button>
+                    </div>
                 </div>
 
                 <div id="audioBar" class="audio-bar">
+                    <span id="audioRecordingBadge" class="audio-recording-badge" style="display:none;">録音中... 停止後に再生・文字起こしできます</span>
                     <audio id="recordedAudioPlayer" controls></audio>
                     <div class="audio-actions">
-                        <button id="transcribeAudioBtn" class="btn-primary" type="button">録音音声を文字起こし</button>
-                        <button id="driveSaveAudioBtn" class="btn-sub" type="button">Driveへ音声保存</button>
+                        <button id="transcribeAudioBtn" class="btn-primary" type="button" disabled>文字起こし</button>
+                        <button id="driveSaveAudioBtn" class="btn-sub" type="button" disabled>Drive保存</button>
                     </div>
                 </div>
 
@@ -481,6 +522,7 @@
                 template: 'tt_voicenote_template',
                 speakers: 'tt_voicenote_speakers',
                 customWords: 'tt_voicenote_custom_words',
+                realtimeEnabled: 'tt_voicenote_realtime_enabled',
                 draftItems: 'tt_voicenote_draft_items',
                 draftMinutes: 'tt_voicenote_draft_minutes'
             };
@@ -503,6 +545,8 @@
             const sampleBtn = document.getElementById('sampleBtn');
             const clearBtn = document.getElementById('clearBtn');
 
+            const realtimeToggle = document.getElementById('realtimeToggle');
+
             const gasUrlInput = document.getElementById('gasUrlInput');
             const driveSaveSettingsBtn = document.getElementById('driveSaveSettingsBtn');
             const driveLoadSettingsBtn = document.getElementById('driveLoadSettingsBtn');
@@ -515,6 +559,7 @@
             const closeDriveListBtn = document.getElementById('closeDriveListBtn');
 
             const audioBar = document.getElementById('audioBar');
+            const audioRecordingBadge = document.getElementById('audioRecordingBadge');
             const recordedAudioPlayer = document.getElementById('recordedAudioPlayer');
             const transcribeAudioBtn = document.getElementById('transcribeAudioBtn');
             const driveSaveAudioBtn = document.getElementById('driveSaveAudioBtn');
@@ -551,6 +596,7 @@
 
             let isRecording = false;
             let isPaused = false;
+            let useRealtimeRecognition = true;
             let recognition = null;
             let recognitionDisabledForSession = false;
             let restartTimer = null;
@@ -593,6 +639,29 @@
                 noticeBar.classList.remove('show', 'error');
             }
 
+            function syncAudioBarState() {
+                const hasAudio = Boolean(lastAudioBlob);
+                if (isRecording) {
+                    audioBar.classList.add('show');
+                    audioRecordingBadge.style.display = 'inline';
+                    recordedAudioPlayer.style.display = 'none';
+                    transcribeAudioBtn.disabled = true;
+                    driveSaveAudioBtn.disabled = true;
+                } else if (hasAudio) {
+                    audioBar.classList.add('show');
+                    audioRecordingBadge.style.display = 'none';
+                    recordedAudioPlayer.style.display = 'block';
+                    transcribeAudioBtn.disabled = false;
+                    driveSaveAudioBtn.disabled = false;
+                } else {
+                    audioBar.classList.remove('show');
+                    audioRecordingBadge.style.display = 'none';
+                    recordedAudioPlayer.style.display = 'block';
+                    transcribeAudioBtn.disabled = true;
+                    driveSaveAudioBtn.disabled = true;
+                }
+            }
+
             function getGasUrl() {
                 return ((gasUrlInput && gasUrlInput.value) || localStorage.getItem(STORAGE_KEYS.gasUrl) || '').trim();
             }
@@ -617,6 +686,16 @@
                 const tpl = localStorage.getItem(STORAGE_KEYS.template) || 'standard';
                 if (activeTemplateBadge) {
                     activeTemplateBadge.textContent = 'テンプレート: ' + (TEMPLATE_LABELS[tpl] || '標準');
+                }
+
+                const savedRealtime = localStorage.getItem(STORAGE_KEYS.realtimeEnabled);
+                if (savedRealtime !== null) {
+                    useRealtimeRecognition = savedRealtime === 'true';
+                } else {
+                    useRealtimeRecognition = true;
+                }
+                if (realtimeToggle) {
+                    realtimeToggle.checked = useRealtimeRecognition;
                 }
             }
 
@@ -822,8 +901,8 @@
                     lastAudioBlob = file;
                     lastAudioFilename = file.name;
                     recordedAudioPlayer.src = URL.createObjectURL(file);
-                    audioBar.classList.add('show');
-                    showNotice('音声ファイル「' + file.name + '」を読み込みました。「録音音声を文字起こし」を押すと文字起こしできます。', false);
+                    syncAudioBarState();
+                    showNotice('音声ファイル「' + file.name + '」を読み込みました。再生バー横の「文字起こし」を押してください。', false);
                     fileInput.value = '';
                 }
             }
@@ -922,7 +1001,7 @@
                 consecutiveErrors += 1;
                 if (consecutiveErrors >= MAX_RECOGNITION_FAILURES) {
                     disableRecognitionForSession(
-                        '音声認識（' + codeLabel + '）が利用できないためリアルタイム認識を停止しました。録音停止後に「録音音声を文字起こし」で一括文字起こしできます。'
+                        '音声認識（' + codeLabel + '）が利用できないためリアルタイム認識を停止しました。録音停止後に再生バー横の「文字起こし」をご利用ください。'
                     );
                     return false;
                 }
@@ -930,7 +1009,7 @@
             }
 
             function createRecognitionInstance() {
-                if (!SpeechRecognitionCtor || recognitionDisabledForSession) return null;
+                if (!SpeechRecognitionCtor || recognitionDisabledForSession || !useRealtimeRecognition) return null;
                 const rec = new SpeechRecognitionCtor();
                 rec.continuous = true;
                 rec.interimResults = true;
@@ -941,7 +1020,7 @@
                     clearRecognitionTimers();
                     isRecognitionStarting = false;
                     consecutiveErrors = 0;
-                    if (isRecording && !isPaused) {
+                    if (isRecording && !isPaused && useRealtimeRecognition) {
                         statusText.textContent = '録音・認識中...';
                     }
                 };
@@ -971,9 +1050,9 @@
                     isRecognitionStarting = false;
                     flushInterimToFinal();
 
-                    if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession) {
+                    if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession && useRealtimeRecognition) {
                         restartTimer = setTimeout(function () {
-                            if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession) {
+                            if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession && useRealtimeRecognition) {
                                 safeStartRecognition(false);
                             }
                         }, 60);
@@ -991,13 +1070,13 @@
                     }
                     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
                         disableRecognitionForSession(
-                            'リアルタイム音声認識が利用できないため停止しました。録音停止後に「録音音声を文字起こし」をご利用ください。'
+                            'リアルタイム音声認識が利用できないため停止しました。録音停止後に再生バー横の「文字起こし」をご利用ください。'
                         );
                         return;
                     }
                     if (handleRecognitionFailure(event.error || 'error')) {
                         restartTimer = setTimeout(function () {
-                            if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession) {
+                            if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession && useRealtimeRecognition) {
                                 safeStartRecognition(true);
                             }
                         }, 300);
@@ -1008,7 +1087,7 @@
             }
 
             function safeStartRecognition(forceRecreate) {
-                if (!SpeechRecognitionCtor || recognitionDisabledForSession || !isRecording || isPaused || document.hidden) return;
+                if (!SpeechRecognitionCtor || recognitionDisabledForSession || !useRealtimeRecognition || !isRecording || isPaused || document.hidden) return;
                 if (isRecognitionStarting && !forceRecreate) return;
 
                 clearRecognitionTimers();
@@ -1039,7 +1118,7 @@
                     }
                     if (!handleRecognitionFailure('start-error')) return;
                     restartTimer = setTimeout(function () {
-                        if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession) {
+                        if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession && useRealtimeRecognition) {
                             safeStartRecognition(true);
                         }
                     }, 400);
@@ -1047,7 +1126,7 @@
                 }
 
                 startWatchdogTimer = setTimeout(function () {
-                    if (isRecording && !isPaused && !document.hidden && isRecognitionStarting && !recognitionDisabledForSession) {
+                    if (isRecording && !isPaused && !document.hidden && isRecognitionStarting && !recognitionDisabledForSession && useRealtimeRecognition) {
                         isRecognitionStarting = false;
                         if (!handleRecognitionFailure('timeout')) return;
                         safeStartRecognition(true);
@@ -1056,13 +1135,16 @@
             }
 
             function finalizeAudioBlob() {
-                if (!recordedChunks.length) return;
+                if (!recordedChunks.length) {
+                    syncAudioBarState();
+                    return;
+                }
                 const mime = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
                 const ext = mime.indexOf('mp4') !== -1 ? 'm4a' : 'webm';
                 lastAudioBlob = new Blob(recordedChunks, { type: mime });
                 lastAudioFilename = 'voice_' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
                 recordedAudioPlayer.src = URL.createObjectURL(lastAudioBlob);
-                audioBar.classList.add('show');
+                syncAudioBarState();
             }
 
             function startMediaRecorder(stream) {
@@ -1094,6 +1176,7 @@
                 hideNotice();
                 consecutiveErrors = 0;
                 recognitionDisabledForSession = false;
+                useRealtimeRecognition = Boolean(realtimeToggle && realtimeToggle.checked);
                 try {
                     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                         throw new Error('マイク入力を利用できません。HTTPS環境かブラウザ権限を確認してください。');
@@ -1122,17 +1205,29 @@
 
                     isRecording = true;
                     isPaused = false;
+                    syncAudioBarState();
                     elapsedBeforePause = 0;
                     startTime = Date.now();
                     timerInterval = setInterval(updateTimer, 500);
 
-                    safeStartRecognition(true);
+                    if (useRealtimeRecognition) {
+                        if (!SpeechRecognitionCtor) {
+                            recognitionDisabledForSession = true;
+                            statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
+                            showNotice('このブラウザはリアルタイム音声認識に非対応のため録音のみ行います。停止後に再生バー横の「文字起こし」をご利用ください。', false);
+                        } else {
+                            safeStartRecognition(true);
+                            statusText.textContent = '録音・認識中...';
+                        }
+                    } else {
+                        statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
+                    }
 
                     startBtn.textContent = '■ 録音停止';
                     startBtn.classList.add('recording');
                     pauseBtn.disabled = false;
                     pauseBtn.textContent = '一時停止';
-                    statusText.textContent = SpeechRecognitionCtor ? '録音・認識中...' : 'マイク録音中';
+                    if (realtimeToggle) realtimeToggle.disabled = true;
                 } catch (error) {
                     showNotice('録音を開始できませんでした: ' + (error && error.message ? error.message : 'マイク権限を確認してください。'), true);
                 }
@@ -1150,6 +1245,8 @@
                 }
                 if (mediaRecorder && mediaRecorder.state !== 'inactive') {
                     try { mediaRecorder.stop(); } catch (e) {}
+                } else {
+                    finalizeAudioBlob();
                 }
                 if (micStream) {
                     micStream.getTracks().forEach(function (track) {
@@ -1169,6 +1266,7 @@
                 startBtn.classList.remove('recording');
                 pauseBtn.disabled = true;
                 pauseBtn.textContent = '一時停止';
+                if (realtimeToggle) realtimeToggle.disabled = false;
                 statusText.textContent = '停止中';
             }
 
@@ -1201,12 +1299,16 @@
                     isPaused = false;
                     startTime = Date.now();
                     timerInterval = setInterval(updateTimer, 500);
-                    safeStartRecognition(true);
+                    if (useRealtimeRecognition && !recognitionDisabledForSession) {
+                        safeStartRecognition(true);
+                        statusText.textContent = '録音・認識中...';
+                    } else {
+                        statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
+                    }
                     if (mediaRecorder && mediaRecorder.state === 'paused') {
                         try { mediaRecorder.resume(); } catch (e) {}
                     }
                     pauseBtn.textContent = '一時停止';
-                    statusText.textContent = recognitionDisabledForSession ? 'マイク録音中（停止後に文字起こし可）' : '録音・認識中...';
                 }
             }
 
@@ -1284,8 +1386,8 @@
                 } catch (err) {
                     showNotice('録音音声の文字起こしに失敗しました: ' + err.message, true);
                 } finally {
-                    transcribeAudioBtn.disabled = false;
-                    transcribeAudioBtn.textContent = '録音音声を文字起こし';
+                    transcribeAudioBtn.disabled = !lastAudioBlob || isRecording;
+                    transcribeAudioBtn.textContent = '文字起こし';
                 }
             }
 
@@ -1416,6 +1518,13 @@
             }
 
             function bindEvents() {
+                if (realtimeToggle) {
+                    realtimeToggle.addEventListener('change', function () {
+                        useRealtimeRecognition = Boolean(realtimeToggle.checked);
+                        localStorage.setItem(STORAGE_KEYS.realtimeEnabled, String(useRealtimeRecognition));
+                    });
+                }
+
                 document.addEventListener('visibilitychange', function () {
                     if (document.hidden) {
                         clearRecognitionTimers();
@@ -1429,7 +1538,7 @@
                             saveDraftToLocal();
                             showNotice('画面がオフになった際に端末側のマイク入力が切断されたため、録音を停止しました（文字起こし下書きは保持されています）。', true);
                             stopRecording();
-                        } else if (!recognitionDisabledForSession) {
+                        } else if (useRealtimeRecognition && !recognitionDisabledForSession) {
                             safeStartRecognition(true);
                         }
                     }
@@ -1610,8 +1719,8 @@
                     } catch (err) {
                         showNotice(err.message, true);
                     } finally {
-                        driveSaveAudioBtn.disabled = false;
-                        driveSaveAudioBtn.textContent = 'Driveへ音声保存';
+                        driveSaveAudioBtn.disabled = !lastAudioBlob || isRecording;
+                        driveSaveAudioBtn.textContent = 'Drive保存';
                     }
                 });
 
@@ -1654,6 +1763,7 @@
             try {
                 loadSettings();
                 restoreDraftFromLocal();
+                syncAudioBarState();
                 bindEvents();
             } catch (err) {
                 showNotice('初期化中にエラーが発生しました: ' + (err && err.message ? err.message : String(err)), true);
