@@ -6,7 +6,7 @@
     <title>TT_VoiceNote AI</title>
     <meta name="theme-color" content="#ff7f50">
     <link rel="manifest" href="./manifest.json">
-    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="apple-touch-icon" href="./icon.png">
     <style>
         :root {
             --primary-color: #d84315;
@@ -486,7 +486,7 @@
                 weekly: '社内定例向け',
                 meeting_memo: '打ち合わせメモ向け'
             };
-            const MAX_RECOGNITION_FAILURES = 3;
+            const MAX_RECOGNITION_FAILURES = 5;
 
             const startBtn = document.getElementById('startBtn');
             const pauseBtn = document.getElementById('pauseBtn');
@@ -551,6 +551,7 @@
             let startWatchdogTimer = null;
             let isRecognitionStarting = false;
             let consecutiveErrors = 0;
+            let lastInterimText = '';
 
             let micStream = null;
             let mediaRecorder = null;
@@ -692,10 +693,14 @@
             }
 
             function addTranscriptCard(text, customSpeaker, customTimestamp, skipDraftSave) {
+                const cleaned = String(text || '').trim();
+                if (!cleaned) return;
                 if (currentInterimCard) {
                     currentInterimCard.remove();
                     currentInterimCard = null;
                 }
+                lastInterimText = '';
+
                 const card = document.createElement('div');
                 card.className = 'transcript-card';
                 const timestamp = customTimestamp || new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
@@ -706,7 +711,7 @@
                         '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
                         '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
                     '</div>' +
-                    '<div class="card-content" contenteditable="true">' + escapeHtml(text) + '</div>';
+                    '<div class="card-content" contenteditable="true">' + escapeHtml(cleaned) + '</div>';
 
                 const tag = card.querySelector('.speaker-tag');
                 tag.addEventListener('click', function () {
@@ -731,6 +736,16 @@
                 }
             }
 
+            function flushInterimToFinal() {
+                if (lastInterimText && lastInterimText.trim()) {
+                    addTranscriptCard(lastInterimText.trim());
+                } else if (currentInterimCard) {
+                    currentInterimCard.remove();
+                    currentInterimCard = null;
+                }
+                lastInterimText = '';
+            }
+
             function restoreDraftFromLocal() {
                 try {
                     const rawItems = localStorage.getItem(STORAGE_KEYS.draftItems);
@@ -753,6 +768,7 @@
             }
 
             function updateInterimCard(text) {
+                lastInterimText = text;
                 if (!currentInterimCard) {
                     currentInterimCard = document.createElement('div');
                     currentInterimCard.className = 'transcript-card active';
@@ -873,6 +889,7 @@
                 recognitionDisabledForSession = true;
                 isRecognitionStarting = false;
                 clearRecognitionTimers();
+                flushInterimToFinal();
                 if (recognition) {
                     try {
                         recognition.onstart = null;
@@ -895,7 +912,7 @@
                 consecutiveErrors += 1;
                 if (consecutiveErrors >= MAX_RECOGNITION_FAILURES) {
                     disableRecognitionForSession(
-                        'VPN環境等の影響で音声認識（' + codeLabel + '）に接続できないため、音声認識の再試行を停止しました。マイク録音は継続しています。'
+                        '通信またはVPN環境等の影響で音声認識（' + codeLabel + '）に接続できないため、音声認識の再試行を停止しました。マイク録音は継続しています。'
                     );
                     return false;
                 }
@@ -907,6 +924,7 @@
                 const rec = new SpeechRecognitionCtor();
                 rec.continuous = true;
                 rec.interimResults = true;
+                rec.maxAlternatives = 1;
                 rec.lang = 'ja-JP';
 
                 rec.onstart = function () {
@@ -919,6 +937,7 @@
                 };
 
                 rec.onresult = function (event) {
+                    consecutiveErrors = 0;
                     let interimTranscript = '';
                     for (let i = event.resultIndex; i < event.results.length; ++i) {
                         const rawText = event.results[i][0].transcript;
@@ -940,13 +959,14 @@
                         startWatchdogTimer = null;
                     }
                     isRecognitionStarting = false;
+                    flushInterimToFinal();
+
                     if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession) {
-                        statusText.textContent = '音声認識を再接続中...';
                         restartTimer = setTimeout(function () {
                             if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession) {
-                                safeStartRecognition(true);
+                                safeStartRecognition(false);
                             }
-                        }, 500);
+                        }, 60);
                     }
                 };
 
@@ -959,13 +979,19 @@
                     if (event.error === 'no-speech' || event.error === 'aborted') {
                         return;
                     }
-                    if (event.error === 'not-allowed') {
+                    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
                         disableRecognitionForSession(
-                            'VPN環境またはブラウザ設定により音声認識が利用できないため、認識を停止しました。マイク録音は継続しています。'
+                            '端末またはブラウザ設定により音声認識が利用できないため、認識を停止しました。マイク録音は継続しています。'
                         );
                         return;
                     }
-                    handleRecognitionFailure(event.error || 'error');
+                    if (handleRecognitionFailure(event.error || 'error')) {
+                        restartTimer = setTimeout(function () {
+                            if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession) {
+                                safeStartRecognition(true);
+                            }
+                        }, 300);
+                    }
                 };
 
                 return rec;
@@ -997,12 +1023,16 @@
                     recognition.start();
                 } catch (e) {
                     isRecognitionStarting = false;
+                    if (!forceRecreate) {
+                        safeStartRecognition(true);
+                        return;
+                    }
                     if (!handleRecognitionFailure('start-error')) return;
                     restartTimer = setTimeout(function () {
                         if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession) {
                             safeStartRecognition(true);
                         }
-                    }, 700);
+                    }, 400);
                     return;
                 }
 
@@ -1012,7 +1042,7 @@
                         if (!handleRecognitionFailure('timeout')) return;
                         safeStartRecognition(true);
                     }
-                }, 3000);
+                }, 4500);
             }
 
             function finalizeAudioBlob() {
@@ -1058,7 +1088,13 @@
                     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                         throw new Error('マイク入力を利用できません。HTTPS環境かブラウザ権限を確認してください。');
                     }
-                    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    micStream = await navigator.mediaDevices.getUserMedia({
+                        audio: {
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: true
+                        }
+                    });
 
                     micStream.getAudioTracks().forEach(function (track) {
                         track.onended = function () {
@@ -1097,6 +1133,7 @@
                 isPaused = false;
                 isRecognitionStarting = false;
                 clearRecognitionTimers();
+                flushInterimToFinal();
 
                 if (recognition) {
                     try { recognition.stop(); } catch (e) {}
@@ -1139,6 +1176,7 @@
                     isPaused = true;
                     isRecognitionStarting = false;
                     clearRecognitionTimers();
+                    flushInterimToFinal();
                     elapsedBeforePause += Date.now() - startTime;
                     clearInterval(timerInterval);
                     if (recognition) {
@@ -1293,6 +1331,7 @@
                     if (document.hidden) {
                         clearRecognitionTimers();
                         isRecognitionStarting = false;
+                        flushInterimToFinal();
                         saveDraftToLocal();
                     } else if (isRecording && !isPaused) {
                         const trackAlive = micStream && micStream.getAudioTracks().some(function (t) { return t.readyState === 'live'; });
@@ -1429,6 +1468,7 @@
                                         const d = fileRes.data || {};
                                         transcriptArea.innerHTML = '';
                                         currentInterimCard = null;
+                                        lastInterimText = '';
                                         (d.items || []).forEach(function (item) {
                                             if (item && item.text) {
                                                 addTranscriptCard(String(item.text), item.speaker || '話者A', item.timestamp || '');
@@ -1510,6 +1550,7 @@
                 clearBtn.addEventListener('click', function () {
                     transcriptArea.innerHTML = '';
                     currentInterimCard = null;
+                    lastInterimText = '';
                     elapsedBeforePause = 0;
                     timeDisplay.textContent = '00:00:00';
                     localStorage.removeItem(STORAGE_KEYS.draftItems);
