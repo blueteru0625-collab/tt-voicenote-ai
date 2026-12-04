@@ -479,7 +479,9 @@
             apiKey: 'tt_voicenote_api_key',
             template: 'tt_voicenote_template',
             speakers: 'tt_voicenote_speakers',
-            customWords: 'tt_voicenote_custom_words'
+            customWords: 'tt_voicenote_custom_words',
+            draftItems: 'tt_voicenote_draft_items',
+            draftMinutes: 'tt_voicenote_draft_minutes'
         };
 
         const DEFAULT_SPEAKERS = ['話者A', '話者B', '話者C', '自分'];
@@ -545,6 +547,10 @@
         let isRecording = false;
         let isPaused = false;
         let recognition = null;
+        let restartTimer = null;
+        let isRecognitionStarting = false;
+        let consecutiveErrors = 0;
+
         let micStream = null;
         let mediaRecorder = null;
         let recordedChunks = [];
@@ -662,7 +668,36 @@
                 .replace(/"/g, '&quot;');
         }
 
-        function addTranscriptCard(text, customSpeaker, customTimestamp) {
+        function saveDraftToLocal() {
+            try {
+                const items = getTranscriptItems();
+                localStorage.setItem(STORAGE_KEYS.draftItems, JSON.stringify(items));
+                localStorage.setItem(STORAGE_KEYS.draftMinutes, minutesOutput.textContent || '');
+            } catch (e) {}
+        }
+
+        function restoreDraftFromLocal() {
+            try {
+                const rawItems = localStorage.getItem(STORAGE_KEYS.draftItems);
+                if (rawItems) {
+                    const items = JSON.parse(rawItems);
+                    if (Array.isArray(items) && items.length > 0) {
+                        transcriptArea.innerHTML = '';
+                        items.forEach(function (item) {
+                            if (item && item.text) {
+                                addTranscriptCard(String(item.text), item.speaker || '話者A', item.timestamp || '', true);
+                            }
+                        });
+                    }
+                }
+                const savedMinutes = localStorage.getItem(STORAGE_KEYS.draftMinutes);
+                if (savedMinutes && savedMinutes.trim()) {
+                    minutesOutput.textContent = savedMinutes;
+                }
+            } catch (e) {}
+        }
+
+        function addTranscriptCard(text, customSpeaker, customTimestamp, skipDraftSave) {
             if (currentInterimCard) {
                 currentInterimCard.remove();
                 currentInterimCard = null;
@@ -684,12 +719,21 @@
                 const idx = speakers.indexOf(tag.textContent);
                 const nextIdx = (idx + 1) % speakers.length;
                 tag.textContent = speakers[nextIdx];
+                saveDraftToLocal();
+            });
+
+            const contentEl = card.querySelector('.card-content');
+            contentEl.addEventListener('input', function () {
+                saveDraftToLocal();
             });
 
             transcriptArea.appendChild(card);
             transcriptPanel.scrollTop = transcriptPanel.scrollHeight;
             if (!customSpeaker) {
                 currentSpeakerIndex = (currentSpeakerIndex + 1) % speakers.length;
+            }
+            if (!skipDraftSave) {
+                saveDraftToLocal();
             }
         }
 
@@ -806,6 +850,40 @@
             timeDisplay.textContent = hours + ':' + minutes + ':' + seconds;
         }
 
+        function clearRestartTimer() {
+            if (restartTimer) {
+                clearTimeout(restartTimer);
+                restartTimer = null;
+            }
+        }
+
+        function safeStartRecognition() {
+            if (!recognition || !isRecording || isPaused || isRecognitionStarting) return;
+            if (document.hidden) return;
+            clearRestartTimer();
+            isRecognitionStarting = true;
+            try {
+                recognition.start();
+            } catch (e) {
+                isRecognitionStarting = false;
+                restartTimer = setTimeout(function () {
+                    if (isRecording && !isPaused && !document.hidden) {
+                        safeStartRecognition();
+                    }
+                }, 400);
+            }
+        }
+
+        function finalizeAudioBlob() {
+            if (!recordedChunks.length) return;
+            const mime = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
+            const ext = mime.indexOf('mp4') !== -1 ? 'm4a' : 'webm';
+            lastAudioBlob = new Blob(recordedChunks, { type: mime });
+            lastAudioFilename = 'voice_' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
+            recordedAudioPlayer.src = URL.createObjectURL(lastAudioBlob);
+            audioBar.classList.add('show');
+        }
+
         function startMediaRecorder(stream) {
             if (!window.MediaRecorder) return;
             recordedChunks = [];
@@ -815,43 +893,52 @@
             } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
                 options = { mimeType: 'audio/mp4' };
             }
-            mediaRecorder = new MediaRecorder(stream, options);
+            try {
+                mediaRecorder = new MediaRecorder(stream, options);
+            } catch (e) {
+                mediaRecorder = new MediaRecorder(stream);
+            }
             mediaRecorder.ondataavailable = function (e) {
                 if (e.data && e.data.size > 0) {
                     recordedChunks.push(e.data);
                 }
             };
             mediaRecorder.onstop = function () {
-                if (!recordedChunks.length) return;
-                const mime = mediaRecorder.mimeType || 'audio/webm';
-                const ext = mime.indexOf('mp4') !== -1 ? 'm4a' : 'webm';
-                lastAudioBlob = new Blob(recordedChunks, { type: mime });
-                lastAudioFilename = 'voice_' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
-                recordedAudioPlayer.src = URL.createObjectURL(lastAudioBlob);
-                audioBar.classList.add('show');
+                finalizeAudioBlob();
             };
             mediaRecorder.start(1000);
         }
 
         async function startRecording() {
             hideNotice();
+            consecutiveErrors = 0;
             try {
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                     throw new Error('マイク入力を利用できません。HTTPS環境かブラウザ権限を確認してください。');
                 }
                 micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+                micStream.getAudioTracks().forEach(function (track) {
+                    track.onended = function () {
+                        if (isRecording) {
+                            finalizeAudioBlob();
+                            saveDraftToLocal();
+                            showNotice('画面オフや自動ロックなどによりiPad側のマイク入力が終了したため、録音を停止しました（文字起こし下書きは保持されています）。', true);
+                            stopRecording();
+                        }
+                    };
+                });
+
                 setupAudioVisualization(micStream);
                 startMediaRecorder(micStream);
-
-                if (recognition) {
-                    try { recognition.start(); } catch (e) {}
-                }
 
                 isRecording = true;
                 isPaused = false;
                 elapsedBeforePause = 0;
                 startTime = Date.now();
                 timerInterval = setInterval(updateTimer, 500);
+
+                safeStartRecognition();
 
                 startBtn.textContent = '■ 録音停止';
                 startBtn.classList.add('recording');
@@ -866,6 +953,8 @@
         function stopRecording() {
             isRecording = false;
             isPaused = false;
+            isRecognitionStarting = false;
+            clearRestartTimer();
 
             if (recognition) {
                 try { recognition.stop(); } catch (e) {}
@@ -874,7 +963,10 @@
                 try { mediaRecorder.stop(); } catch (e) {}
             }
             if (micStream) {
-                micStream.getTracks().forEach(function (track) { track.stop(); });
+                micStream.getTracks().forEach(function (track) {
+                    track.onended = null;
+                    track.stop();
+                });
                 micStream = null;
             }
             stopAudioVisualization();
@@ -882,6 +974,7 @@
             timerInterval = null;
             elapsedBeforePause = 0;
             currentInterimCard = null;
+            saveDraftToLocal();
 
             startBtn.textContent = '● 録音開始';
             startBtn.classList.remove('recording');
@@ -902,6 +995,8 @@
             if (!isRecording) return;
             if (!isPaused) {
                 isPaused = true;
+                isRecognitionStarting = false;
+                clearRestartTimer();
                 elapsedBeforePause += Date.now() - startTime;
                 clearInterval(timerInterval);
                 if (recognition) {
@@ -916,9 +1011,7 @@
                 isPaused = false;
                 startTime = Date.now();
                 timerInterval = setInterval(updateTimer, 500);
-                if (recognition) {
-                    try { recognition.start(); } catch (e) {}
-                }
+                safeStartRecognition();
                 if (mediaRecorder && mediaRecorder.state === 'paused') {
                     try { mediaRecorder.resume(); } catch (e) {}
                 }
@@ -1003,6 +1096,7 @@
                     '## ネクストアクション',
                     '・右上の「⚙」からGemini APIキーを設定すると、AIによる自動整理が実行されます。'
                 ].join('\n');
+                saveDraftToLocal();
                 showNotice('Gemini APIキーが未設定のため簡易表示を表示しました。設定からAPIキーを保存するとAI生成が有効になります。', false);
                 return;
             }
@@ -1042,6 +1136,7 @@
                     data.candidates[0].content.parts[0] &&
                     data.candidates[0].content.parts[0].text) || '議事録を生成できませんでした。';
                 minutesOutput.textContent = generatedText;
+                saveDraftToLocal();
                 showNotice('AI議事録を生成しました。', false);
             } catch (err) {
                 showNotice('AI議事録の生成に失敗しました: ' + err.message, true);
@@ -1053,6 +1148,25 @@
 
         function init() {
             loadSettings();
+            restoreDraftFromLocal();
+
+            document.addEventListener('visibilitychange', function () {
+                if (document.hidden) {
+                    clearRestartTimer();
+                    isRecognitionStarting = false;
+                    saveDraftToLocal();
+                } else if (isRecording && !isPaused) {
+                    const trackAlive = micStream && micStream.getAudioTracks().some(function (t) { return t.readyState === 'live'; });
+                    if (!trackAlive) {
+                        finalizeAudioBlob();
+                        saveDraftToLocal();
+                        showNotice('画面がオフになった際にiPadのマイク入力が切断されたため、録音を停止しました（文字起こし下書きは保持されています）。', true);
+                        stopRecording();
+                    } else {
+                        safeStartRecognition();
+                    }
+                }
+            });
 
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (SpeechRecognition) {
@@ -1060,6 +1174,14 @@
                 recognition.continuous = true;
                 recognition.interimResults = true;
                 recognition.lang = 'ja-JP';
+
+                recognition.onstart = function () {
+                    isRecognitionStarting = false;
+                    consecutiveErrors = 0;
+                    if (isRecording && !isPaused) {
+                        statusText.textContent = '録音・認識中...';
+                    }
+                };
 
                 recognition.onresult = function (event) {
                     let interimTranscript = '';
@@ -1078,18 +1200,29 @@
                 };
 
                 recognition.onend = function () {
-                    if (isRecording && !isPaused) {
-                        try { recognition.start(); } catch (e) {}
+                    isRecognitionStarting = false;
+                    if (isRecording && !isPaused && !document.hidden) {
+                        statusText.textContent = '音声認識を再接続中...';
+                        restartTimer = setTimeout(function () {
+                            if (isRecording && !isPaused && !document.hidden) {
+                                safeStartRecognition();
+                            }
+                        }, 300);
                     }
                 };
 
                 recognition.onerror = function (event) {
+                    isRecognitionStarting = false;
                     if (event.error === 'not-allowed') {
-                        showNotice('マイクの権限が拒否されています。ブラウザの設定でマイクを「許可」にしてください。', true);
+                        showNotice('マイクの権限が拒否されています。iPadの設定やブラウザのマイク許可を確認してください。', true);
                         stopRecording();
-                    } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
-                        showNotice('音声認識エラー: ' + event.error, true);
+                        return;
                     }
+                    if (event.error === 'no-speech' || event.error === 'aborted') {
+                        return;
+                    }
+                    consecutiveErrors += 1;
+                    showNotice('音声認識（' + event.error + '）で一時エラーが発生しましたが、マイク録音は継続しています。', false);
                 };
             }
 
@@ -1112,7 +1245,6 @@
                 });
             });
 
-            // Drive 設定保存
             driveSaveSettingsBtn.addEventListener('click', async function () {
                 saveLocalSettingsFromInputs();
                 driveSaveSettingsBtn.disabled = true;
@@ -1134,7 +1266,6 @@
                 }
             });
 
-            // Drive 設定読込
             driveLoadSettingsBtn.addEventListener('click', async function () {
                 saveLocalSettingsFromInputs();
                 driveLoadSettingsBtn.disabled = true;
@@ -1167,7 +1298,6 @@
                 }
             });
 
-            // Drive 履歴保存
             driveSaveTranscriptBtn.addEventListener('click', async function () {
                 const items = getTranscriptItems();
                 if (!items.length) {
@@ -1194,7 +1324,6 @@
                 }
             });
 
-            // Drive 履歴一覧表示＆読込
             driveLoadTranscriptBtn.addEventListener('click', async function () {
                 driveLoadTranscriptBtn.disabled = true;
                 driveLoadTranscriptBtn.textContent = '取得中...';
@@ -1227,6 +1356,7 @@
                                     if (typeof d.minutes === 'string' && d.minutes.trim()) {
                                         minutesOutput.textContent = d.minutes;
                                     }
+                                    saveDraftToLocal();
                                     driveListModal.classList.remove('open');
                                     showNotice('Google Drive から「' + f.name + '」を読み込みました。', false);
                                 } catch (err) {
@@ -1249,7 +1379,6 @@
                 driveListModal.classList.remove('open');
             });
 
-            // Drive 音声保存
             driveSaveAudioBtn.addEventListener('click', async function () {
                 if (!lastAudioBlob) {
                     showNotice('保存する音声データがありません。', false);
@@ -1302,6 +1431,8 @@
                 currentInterimCard = null;
                 elapsedBeforePause = 0;
                 timeDisplay.textContent = '00:00:00';
+                localStorage.removeItem(STORAGE_KEYS.draftItems);
+                localStorage.removeItem(STORAGE_KEYS.draftMinutes);
                 settingsModal.classList.remove('open');
                 hideNotice();
             });
