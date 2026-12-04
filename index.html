@@ -139,6 +139,7 @@
         }
         .audio-bar.show { display: flex; }
         .audio-bar audio { flex: 1; min-width: 200px; height: 36px; }
+        .audio-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
         .transcript-container { display: flex; flex-direction: column; gap: 12px; }
         .transcript-card {
@@ -308,6 +309,7 @@
             cursor: pointer;
             font-size: 0.84rem;
         }
+        .btn-primary:disabled, .btn-sub:disabled { opacity: 0.5; cursor: not-allowed; }
         .drive-file-list {
             display: flex;
             flex-direction: column;
@@ -376,7 +378,10 @@
 
                 <div id="audioBar" class="audio-bar">
                     <audio id="recordedAudioPlayer" controls></audio>
-                    <button id="driveSaveAudioBtn" class="btn-sub" type="button">Driveへ音声保存</button>
+                    <div class="audio-actions">
+                        <button id="transcribeAudioBtn" class="btn-primary" type="button">録音音声を文字起こし</button>
+                        <button id="driveSaveAudioBtn" class="btn-sub" type="button">Driveへ音声保存</button>
+                    </div>
                 </div>
 
                 <div id="transcriptArea" class="transcript-container"></div>
@@ -511,6 +516,7 @@
 
             const audioBar = document.getElementById('audioBar');
             const recordedAudioPlayer = document.getElementById('recordedAudioPlayer');
+            const transcribeAudioBtn = document.getElementById('transcribeAudioBtn');
             const driveSaveAudioBtn = document.getElementById('driveSaveAudioBtn');
 
             const apiKeyInput = document.getElementById('apiKeyInput');
@@ -589,6 +595,10 @@
 
             function getGasUrl() {
                 return ((gasUrlInput && gasUrlInput.value) || localStorage.getItem(STORAGE_KEYS.gasUrl) || '').trim();
+            }
+
+            function getApiKey() {
+                return ((apiKeyInput && apiKeyInput.value) || localStorage.getItem(STORAGE_KEYS.apiKey) || '').trim();
             }
 
             function loadSettings() {
@@ -813,7 +823,7 @@
                     lastAudioFilename = file.name;
                     recordedAudioPlayer.src = URL.createObjectURL(file);
                     audioBar.classList.add('show');
-                    showNotice('音声ファイル「' + file.name + '」を読み込みました。', false);
+                    showNotice('音声ファイル「' + file.name + '」を読み込みました。「録音音声を文字起こし」を押すと文字起こしできます。', false);
                     fileInput.value = '';
                 }
             }
@@ -901,7 +911,7 @@
                     recognition = null;
                 }
                 if (isRecording && !isPaused) {
-                    statusText.textContent = 'マイク録音中（認識停止）';
+                    statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
                 }
                 if (reasonMessage) {
                     showNotice(reasonMessage, false);
@@ -912,7 +922,7 @@
                 consecutiveErrors += 1;
                 if (consecutiveErrors >= MAX_RECOGNITION_FAILURES) {
                     disableRecognitionForSession(
-                        '通信またはVPN環境等の影響で音声認識（' + codeLabel + '）に接続できないため、音声認識の再試行を停止しました。マイク録音は継続しています。'
+                        '音声認識（' + codeLabel + '）が利用できないためリアルタイム認識を停止しました。録音停止後に「録音音声を文字起こし」で一括文字起こしできます。'
                     );
                     return false;
                 }
@@ -981,7 +991,7 @@
                     }
                     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
                         disableRecognitionForSession(
-                            '端末またはブラウザ設定により音声認識が利用できないため、認識を停止しました。マイク録音は継続しています。'
+                            'リアルタイム音声認識が利用できないため停止しました。録音停止後に「録音音声を文字起こし」をご利用ください。'
                         );
                         return;
                     }
@@ -1196,7 +1206,86 @@
                         try { mediaRecorder.resume(); } catch (e) {}
                     }
                     pauseBtn.textContent = '一時停止';
-                    statusText.textContent = recognitionDisabledForSession ? 'マイク録音中（認識停止）' : '録音・認識中...';
+                    statusText.textContent = recognitionDisabledForSession ? 'マイク録音中（停止後に文字起こし可）' : '録音・認識中...';
+                }
+            }
+
+            async function transcribeRecordedAudio() {
+                if (!lastAudioBlob) {
+                    showNotice('文字起こしする音声データがありません。先に録音するか音声ファイルを読み込んでください。', true);
+                    return;
+                }
+                const apiKey = getApiKey();
+                if (!apiKey) {
+                    showNotice('音声の文字起こしには Gemini API キーが必要です。右上の「⚙」から API キーを設定してください。', true);
+                    return;
+                }
+
+                transcribeAudioBtn.disabled = true;
+                transcribeAudioBtn.textContent = '文字起こし中...';
+                hideNotice();
+
+                try {
+                    const b64 = await blobToBase64(lastAudioBlob);
+                    const mimeType = lastAudioBlob.type || 'audio/webm';
+                    const words = getCustomWordsList();
+                    const prompt = [
+                        'この音声ファイルの内容を日本語で正確に文字起こししてください。',
+                        '発言の区切りや文脈ごとに改行し、余計な前置きや解説は入れずに文字起こし本文のみを出力してください。',
+                        words.length ? ('優先して正確に表記する重要ワード・固有名詞: ' + words.join(', ')) : ''
+                    ].filter(Boolean).join('\n');
+
+                    const response = await fetch(
+                        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey),
+                        {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: [{
+                                    parts: [
+                                        { text: prompt },
+                                        {
+                                            inlineData: {
+                                                mimeType: mimeType,
+                                                data: b64
+                                            }
+                                        }
+                                    ]
+                                }]
+                            })
+                        }
+                    );
+                    const data = await response.json();
+                    if (!response.ok) {
+                        throw new Error((data.error && data.error.message) || ('APIエラー (' + response.status + ')'));
+                    }
+                    const rawText = (data.candidates &&
+                        data.candidates[0] &&
+                        data.candidates[0].content &&
+                        data.candidates[0].content.parts &&
+                        data.candidates[0].content.parts[0] &&
+                        data.candidates[0].content.parts[0].text) || '';
+
+                    const lines = rawText
+                        .split(/\r?\n+/)
+                        .map(function (line) { return applyCustomWordsCorrection(line.trim()); })
+                        .filter(Boolean);
+
+                    if (!lines.length) {
+                        showNotice('音声から文字起こしテキストを抽出できませんでした。', false);
+                        return;
+                    }
+
+                    const nowLabel = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                    lines.forEach(function (line) {
+                        addTranscriptCard(line, null, nowLabel);
+                    });
+                    showNotice('録音音声の文字起こし（' + lines.length + '件）を追加しました。', false);
+                } catch (err) {
+                    showNotice('録音音声の文字起こしに失敗しました: ' + err.message, true);
+                } finally {
+                    transcribeAudioBtn.disabled = false;
+                    transcribeAudioBtn.textContent = '録音音声を文字起こし';
                 }
             }
 
@@ -1261,7 +1350,7 @@
                     return;
                 }
 
-                const apiKey = (localStorage.getItem(STORAGE_KEYS.apiKey) || '').trim();
+                const apiKey = getApiKey();
                 const tpl = localStorage.getItem(STORAGE_KEYS.template) || 'standard';
                 const words = getCustomWordsList();
 
@@ -1354,6 +1443,8 @@
                 copyBtn.addEventListener('click', copyTranscript);
                 importBtn.addEventListener('click', function () { fileInput.click(); });
                 fileInput.addEventListener('change', handleFileImport);
+
+                transcribeAudioBtn.addEventListener('click', transcribeRecordedAudio);
 
                 generateMinutesBtn.addEventListener('click', generateMinutes);
                 copyMinutesBtn.addEventListener('click', function () {
