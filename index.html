@@ -1,479 +1,4 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>TT_VoiceNote AI</title>
-    <meta name="theme-color" content="#ff7f50">
-    <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22TT_VoiceNote%20AI%22%2C%22short_name%22%3A%22TTVN_AI%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23ffffff%22%2C%22theme_color%22%3A%22%23ff7f50%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22icon.png%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fpng%22%7D%5D%7D">
-    <link rel="apple-touch-icon" href="icon.png">
-
-    <style>
-        :root {
-            --primary-color: #d84315;
-            --accent-color: #ff5722;
-            --soft-orange: #fff3e0;
-            --soft-yellow: #fffde7;
-            --bg-color: #f7f5f3;
-            --card-bg: #ffffff;
-            --text-primary: #2c2c2c;
-            --text-secondary: #666666;
-            --border-color: #e6dfd8;
-            --shadow: 0 2px 8px rgba(0,0,0,0.08);
-            --header-height: 58px;
-            --tab-height: 44px;
-            --footer-height: 78px;
-        }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Yu Gothic", YuGothic, Meiryo, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-primary);
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-        header {
-            height: var(--header-height);
-            background: var(--card-bg);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 16px;
-            border-bottom: 1px solid var(--border-color);
-            z-index: 10;
-            box-shadow: var(--shadow);
-        }
-        header h1 { font-size: 1.1rem; color: var(--primary-color); font-weight: 700; }
-        .header-icons { display: flex; gap: 8px; align-items: center; }
-        .header-icon {
-            background: var(--soft-orange);
-            border: 1px solid #ffcc80;
-            border-radius: 8px;
-            color: var(--primary-color);
-            font-size: 1.05rem;
-            width: 36px;
-            height: 36px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-        }
-        .status-bar {
-            height: 38px;
-            background: #232323;
-            color: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 16px;
-            font-size: 0.85rem;
-            gap: 10px;
-        }
-        #statusText { font-weight: 600; white-space: nowrap; }
-        #timeDisplay { font-family: monospace; white-space: nowrap; }
-        #audioLevelCanvas { width: 72px; height: 20px; }
-
-        .tab-bar {
-            height: var(--tab-height);
-            background: var(--card-bg);
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-        }
-        .tab-btn {
-            flex: 1;
-            border: none;
-            background: transparent;
-            font-size: 0.92rem;
-            font-weight: 600;
-            color: var(--text-secondary);
-            cursor: pointer;
-            border-bottom: 3px solid transparent;
-        }
-        .tab-btn.active {
-            color: var(--primary-color);
-            border-bottom-color: var(--accent-color);
-            background: var(--soft-yellow);
-        }
-
-        .notice-bar {
-            background: #fff8e1;
-            color: #5d4037;
-            border-bottom: 1px solid #ffe082;
-            padding: 8px 16px;
-            font-size: 0.84rem;
-            display: none;
-        }
-        .notice-bar.show { display: block; }
-        .notice-bar.error {
-            background: #ffebee;
-            color: #b71c1c;
-            border-bottom-color: #ef9a9a;
-        }
-
-        main {
-            flex: 1;
-            overflow-y: auto;
-            padding: 16px;
-            padding-bottom: calc(var(--footer-height) + 24px);
-        }
-        .panel { display: none; }
-        .panel.active { display: block; }
-
-        .panel-toolbar {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            justify-content: flex-end;
-            margin-bottom: 12px;
-        }
-
-        .audio-bar {
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 10px 12px;
-            margin-bottom: 12px;
-            display: none;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 10px;
-        }
-        .audio-bar.show { display: flex; }
-        .audio-bar audio { flex: 1; min-width: 200px; height: 36px; }
-
-        .transcript-container { display: flex; flex-direction: column; gap: 12px; }
-        .transcript-card {
-            background: var(--card-bg);
-            border-radius: 10px;
-            padding: 12px 14px;
-            box-shadow: var(--shadow);
-            border-left: 4px solid #ffb74d;
-        }
-        .transcript-card.active {
-            border-left-color: var(--accent-color);
-            background: #fffdf7;
-        }
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 6px;
-            font-size: 0.8rem;
-            color: var(--text-secondary);
-        }
-        .speaker-tag {
-            font-weight: 700;
-            color: var(--primary-color);
-            cursor: pointer;
-            padding: 2px 8px;
-            border-radius: 6px;
-            background: var(--soft-orange);
-        }
-        .timestamp { font-family: monospace; }
-        .card-content {
-            font-size: 0.98rem;
-            line-height: 1.55;
-            outline: none;
-            min-height: 1.4em;
-        }
-        .card-content:focus {
-            background-color: var(--soft-yellow);
-            border-radius: 4px;
-            padding: 2px 4px;
-        }
-
-        .minutes-toolbar {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 12px;
-        }
-        .template-badge {
-            font-size: 0.82rem;
-            color: var(--primary-color);
-            background: var(--soft-orange);
-            padding: 5px 10px;
-            border-radius: 999px;
-            font-weight: 600;
-        }
-        .minutes-actions { display: flex; gap: 8px; }
-        .minutes-box {
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 14px;
-            box-shadow: var(--shadow);
-            white-space: pre-wrap;
-            line-height: 1.65;
-            font-size: 0.94rem;
-            min-height: 220px;
-        }
-
-        footer {
-            height: var(--footer-height);
-            background: var(--card-bg);
-            border-top: 1px solid var(--border-color);
-            display: flex;
-            align-items: center;
-            justify-content: space-around;
-            padding: 10px 12px;
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            z-index: 10;
-        }
-        .control-btn {
-            flex: 1;
-            height: 52px;
-            border-radius: 26px;
-            border: none;
-            font-size: 0.92rem;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            cursor: pointer;
-            margin: 0 4px;
-        }
-        .control-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-        #startBtn { background-color: #ff5722; color: #ffffff; }
-        #startBtn.recording { background-color: #c62828; }
-        #pauseBtn { background-color: var(--soft-orange); color: var(--primary-color); border: 2px solid var(--accent-color); }
-        #copyBtn { background-color: #eeeeee; color: var(--text-primary); }
-
-        .modal-backdrop {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.45);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 14px;
-            z-index: 30;
-        }
-        .modal-backdrop.open { display: flex; }
-        .modal {
-            background: var(--card-bg);
-            border-radius: 12px;
-            width: 100%;
-            max-width: 500px;
-            max-height: 88vh;
-            overflow-y: auto;
-            padding: 20px;
-            box-shadow: 0 10px 28px rgba(0,0,0,0.22);
-        }
-        .modal h2 { font-size: 1.1rem; margin-bottom: 12px; color: var(--primary-color); }
-        .section-block { margin-bottom: 14px; }
-        .modal label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 5px; color: var(--text-secondary); }
-        .modal input, .modal select, .modal textarea {
-            width: 100%;
-            padding: 9px 10px;
-            border: 1px solid #d7ccc8;
-            border-radius: 8px;
-            font-size: 0.9rem;
-            font-family: inherit;
-        }
-        .checkbox-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-top: 8px;
-            font-size: 0.84rem;
-            color: var(--text-secondary);
-        }
-        .checkbox-row input[type="checkbox"] { width: auto; margin: 0; }
-        .speaker-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .helper-note { font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px; line-height: 1.45; }
-        .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 14px; }
-        .btn-sub {
-            padding: 8px 12px;
-            border-radius: 8px;
-            border: 1px solid #d7ccc8;
-            background: #f5f5f5;
-            color: var(--text-primary);
-            font-weight: 600;
-            cursor: pointer;
-            font-size: 0.84rem;
-        }
-        .btn-primary {
-            padding: 8px 16px;
-            border-radius: 8px;
-            border: none;
-            background: var(--accent-color);
-            color: #ffffff;
-            font-weight: 700;
-            cursor: pointer;
-            font-size: 0.84rem;
-        }
-        .drive-file-list {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            max-height: 300px;
-            overflow-y: auto;
-            margin-top: 8px;
-        }
-        .drive-file-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px;
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            background: #fafafa;
-            gap: 8px;
-        }
-        .drive-file-meta { font-size: 0.82rem; color: var(--text-secondary); }
-        #fileInput { display: none; }
-
-        @media (min-width: 860px) {
-            .desktop-split {
-                display: grid;
-                grid-template-columns: 1.15fr 0.85fr;
-                gap: 16px;
-                align-items: start;
-            }
-            .desktop-split .panel { display: block; }
-            .tab-bar { display: none; }
-        }
-    </style>
-</head>
-<body>
-
-    <header>
-        <h1>TT_VoiceNote AI</h1>
-        <div class="header-icons">
-            <button id="importAudioBtn" class="header-icon" title="音声ファイルを読み込む" type="button">📁
-                <input type="file" id="fileInput" accept="audio/*">
-            </button>
-            <button id="settingsBtn" class="header-icon" title="設定" type="button">⚙</button>
-        </div>
-    </header>
-
-    <div class="status-bar">
-        <span id="statusText">停止中</span>
-        <canvas id="audioLevelCanvas" width="72" height="20"></canvas>
-        <span id="timeDisplay">00:00:00</span>
-    </div>
-
-    <div class="tab-bar">
-        <button id="tabTranscriptBtn" class="tab-btn active" type="button">文字起こし</button>
-        <button id="tabMinutesBtn" class="tab-btn" type="button">AI議事録整理</button>
-    </div>
-
-    <div id="noticeBar" class="notice-bar"></div>
-
-    <main>
-        <div class="desktop-split">
-            <section id="transcriptPanel" class="panel active">
-                <div class="panel-toolbar">
-                    <button id="driveSaveTranscriptBtn" class="btn-primary" type="button">Driveへ履歴保存</button>
-                    <button id="driveLoadTranscriptBtn" class="btn-sub" type="button">Driveから履歴読込</button>
-                </div>
-
-                <div id="audioBar" class="audio-bar">
-                    <audio id="recordedAudioPlayer" controls></audio>
-                    <button id="driveSaveAudioBtn" class="btn-sub" type="button">Driveへ音声保存</button>
-                </div>
-
-                <div id="transcriptArea" class="transcript-container"></div>
-            </section>
-
-            <section id="minutesPanel" class="panel">
-                <div class="minutes-toolbar">
-                    <span id="activeTemplateBadge" class="template-badge">テンプレート: 標準</span>
-                    <div class="minutes-actions">
-                        <button id="generateMinutesBtn" class="btn-primary" type="button">AI議事録を生成</button>
-                        <button id="copyMinutesBtn" class="btn-sub" type="button">議事録コピー</button>
-                    </div>
-                </div>
-                <div id="minutesOutput" class="minutes-box">文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。
-右上の「⚙」からGemini APIキーやGoogle Drive連携URLを設定できます。</div>
-            </section>
-        </div>
-    </main>
-
-    <footer>
-        <button id="pauseBtn" class="control-btn" type="button" disabled>一時停止</button>
-        <button id="startBtn" class="control-btn" type="button">● 録音開始</button>
-        <button id="copyBtn" class="control-btn" type="button">コピー</button>
-    </footer>
-
-    <!-- 設定モーダル -->
-    <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-        <div class="modal">
-            <h2 id="modalTitle">設定・Google Drive 共有</h2>
-
-            <div class="section-block">
-                <label for="gasUrlInput">Google Apps Script ウェブアプリURL（Google Drive 連携用）</label>
-                <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec">
-                <div class="modal-actions" style="justify-content: flex-start; margin-top: 8px;">
-                    <button id="driveSaveSettingsBtn" class="btn-primary" type="button">Driveへ設定を保存</button>
-                    <button id="driveLoadSettingsBtn" class="btn-sub" type="button">Driveから設定を読込</button>
-                </div>
-                <label class="checkbox-row">
-                    <input id="includeApiKeyCheckbox" type="checkbox" checked>
-                    <span>Driveへの設定保存にGemini APIキーを含める</span>
-                </label>
-            </div>
-
-            <div class="section-block">
-                <label for="apiKeyInput">Gemini API キー</label>
-                <input id="apiKeyInput" type="password" placeholder="AIza...">
-            </div>
-
-            <div class="section-block">
-                <label for="templateSelect">議事録テンプレート</label>
-                <select id="templateSelect">
-                    <option value="standard">標準（要約・決定事項・ネクストアクション）</option>
-                    <option value="weekly">社内定例向け（進捗共有・課題・決定事項・次回アクション）</option>
-                    <option value="meeting_memo">打ち合わせメモ向け（要点・合意事項・確認事項・ToDo）</option>
-                </select>
-            </div>
-
-            <div class="section-block">
-                <label>話者タグ名のカスタマイズ</label>
-                <div class="speaker-grid">
-                    <input id="speaker0Input" type="text" placeholder="話者A">
-                    <input id="speaker1Input" type="text" placeholder="話者B">
-                    <input id="speaker2Input" type="text" placeholder="話者C">
-                    <input id="speaker3Input" type="text" placeholder="自分">
-                </div>
-            </div>
-
-            <div class="section-block">
-                <label for="customWordsInput">よく話すワード・専門用語（カンマまたは改行区切り）</label>
-                <textarea id="customWordsInput" rows="3" placeholder="例: TT_VoiceNote AI, ネクストアクション"></textarea>
-            </div>
-
-            <div class="modal-actions">
-                <button id="sampleBtn" class="btn-sub" type="button">サンプル追加</button>
-                <button id="clearBtn" class="btn-sub" type="button">履歴クリア</button>
-                <button id="closeModalBtn" class="btn-sub" type="button">閉じる</button>
-                <button id="saveSettingsBtn" class="btn-primary" type="button">ローカル保存</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Drive履歴選択モーダル -->
-    <div id="driveListModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="driveListTitle">
-        <div class="modal">
-            <h2 id="driveListTitle">Google Drive の保存済み履歴</h2>
-            <p class="helper-note">フォルダ「TT_VoiceNote_AI」内の履歴ファイル一覧です。</p>
-            <div id="driveFileList" class="drive-file-list"></div>
-            <div class="modal-actions">
-                <button id="closeDriveListBtn" class="btn-sub" type="button">閉じる</button>
-            </div>
-        </div>
-    </div>
-
-    <script>
+<script>
         const STORAGE_KEYS = {
             gasUrl: 'tt_voicenote_gas_url',
             apiKey: 'tt_voicenote_api_key',
@@ -490,6 +15,7 @@
             weekly: '社内定例向け',
             meeting_memo: '打ち合わせメモ向け'
         };
+        const MAX_RECOGNITION_FAILURES = 3;
 
         const startBtn = document.getElementById('startBtn');
         const pauseBtn = document.getElementById('pauseBtn');
@@ -544,10 +70,14 @@
         const importBtn = document.getElementById('importAudioBtn');
         const fileInput = document.getElementById('fileInput');
 
+        const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+
         let isRecording = false;
         let isPaused = false;
         let recognition = null;
+        let recognitionDisabledForSession = false;
         let restartTimer = null;
+        let startWatchdogTimer = null;
         let isRecognitionStarting = false;
         let consecutiveErrors = 0;
 
@@ -850,28 +380,161 @@
             timeDisplay.textContent = hours + ':' + minutes + ':' + seconds;
         }
 
-        function clearRestartTimer() {
+        function clearRecognitionTimers() {
             if (restartTimer) {
                 clearTimeout(restartTimer);
                 restartTimer = null;
             }
+            if (startWatchdogTimer) {
+                clearTimeout(startWatchdogTimer);
+                startWatchdogTimer = null;
+            }
         }
 
-        function safeStartRecognition() {
-            if (!recognition || !isRecording || isPaused || isRecognitionStarting) return;
-            if (document.hidden) return;
-            clearRestartTimer();
+        function disableRecognitionForSession(reasonMessage) {
+            recognitionDisabledForSession = true;
+            isRecognitionStarting = false;
+            clearRecognitionTimers();
+            if (recognition) {
+                try {
+                    recognition.onstart = null;
+                    recognition.onresult = null;
+                    recognition.onend = null;
+                    recognition.onerror = null;
+                    recognition.abort();
+                } catch (e) {}
+                recognition = null;
+            }
+            if (isRecording && !isPaused) {
+                statusText.textContent = 'マイク録音中（認識停止）';
+            }
+            if (reasonMessage) {
+                showNotice(reasonMessage, false);
+            }
+        }
+
+        function handleRecognitionFailure(codeLabel) {
+            consecutiveErrors += 1;
+            if (consecutiveErrors >= MAX_RECOGNITION_FAILURES) {
+                disableRecognitionForSession(
+                    'VPN環境等の影響で音声認識（' + codeLabel + '）に接続できないため、音声認識の再試行を停止しました。マイク録音は継続しています。'
+                );
+                return false;
+            }
+            return true;
+        }
+
+        function createRecognitionInstance() {
+            if (!SpeechRecognitionCtor || recognitionDisabledForSession) return null;
+            const rec = new SpeechRecognitionCtor();
+            rec.continuous = true;
+            rec.interimResults = true;
+            rec.lang = 'ja-JP';
+
+            rec.onstart = function () {
+                clearRecognitionTimers();
+                isRecognitionStarting = false;
+                consecutiveErrors = 0;
+                if (isRecording && !isPaused) {
+                    statusText.textContent = '録音・認識中...';
+                }
+            };
+
+            rec.onresult = function (event) {
+                let interimTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    const rawText = event.results[i][0].transcript;
+                    const corrected = applyCustomWordsCorrection(rawText);
+                    if (event.results[i].isFinal) {
+                        addTranscriptCard(corrected);
+                    } else {
+                        interimTranscript += corrected;
+                    }
+                }
+                if (interimTranscript) {
+                    updateInterimCard(interimTranscript);
+                }
+            };
+
+            rec.onend = function () {
+                if (startWatchdogTimer) {
+                    clearTimeout(startWatchdogTimer);
+                    startWatchdogTimer = null;
+                }
+                isRecognitionStarting = false;
+                if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession) {
+                    statusText.textContent = '音声認識を再接続中...';
+                    restartTimer = setTimeout(function () {
+                        if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession) {
+                            safeStartRecognition(true);
+                        }
+                    }, 500);
+                }
+            };
+
+            rec.onerror = function (event) {
+                if (startWatchdogTimer) {
+                    clearTimeout(startWatchdogTimer);
+                    startWatchdogTimer = null;
+                }
+                isRecognitionStarting = false;
+                if (event.error === 'no-speech' || event.error === 'aborted') {
+                    return;
+                }
+                if (event.error === 'not-allowed') {
+                    disableRecognitionForSession(
+                        'VPN環境またはブラウザ設定により音声認識が利用できないため、認識を停止しました。マイク録音は継続しています。'
+                    );
+                    return;
+                }
+                handleRecognitionFailure(event.error || 'error');
+            };
+
+            return rec;
+        }
+
+        function safeStartRecognition(forceRecreate) {
+            if (!SpeechRecognitionCtor || recognitionDisabledForSession || !isRecording || isPaused || document.hidden) return;
+            if (isRecognitionStarting && !forceRecreate) return;
+
+            clearRecognitionTimers();
+
+            if (forceRecreate || !recognition) {
+                if (recognition) {
+                    try {
+                        recognition.onstart = null;
+                        recognition.onresult = null;
+                        recognition.onend = null;
+                        recognition.onerror = null;
+                        recognition.abort();
+                    } catch (e) {}
+                }
+                recognition = createRecognitionInstance();
+            }
+
+            if (!recognition) return;
+
             isRecognitionStarting = true;
             try {
                 recognition.start();
             } catch (e) {
                 isRecognitionStarting = false;
+                if (!handleRecognitionFailure('start-error')) return;
                 restartTimer = setTimeout(function () {
-                    if (isRecording && !isPaused && !document.hidden) {
-                        safeStartRecognition();
+                    if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession) {
+                        safeStartRecognition(true);
                     }
-                }, 400);
+                }, 700);
+                return;
             }
+
+            startWatchdogTimer = setTimeout(function () {
+                if (isRecording && !isPaused && !document.hidden && isRecognitionStarting && !recognitionDisabledForSession) {
+                    isRecognitionStarting = false;
+                    if (!handleRecognitionFailure('timeout')) return;
+                    safeStartRecognition(true);
+                }
+            }, 3000);
         }
 
         function finalizeAudioBlob() {
@@ -912,6 +575,7 @@
         async function startRecording() {
             hideNotice();
             consecutiveErrors = 0;
+            recognitionDisabledForSession = false;
             try {
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                     throw new Error('マイク入力を利用できません。HTTPS環境かブラウザ権限を確認してください。');
@@ -938,13 +602,13 @@
                 startTime = Date.now();
                 timerInterval = setInterval(updateTimer, 500);
 
-                safeStartRecognition();
+                safeStartRecognition(true);
 
                 startBtn.textContent = '■ 録音停止';
                 startBtn.classList.add('recording');
                 pauseBtn.disabled = false;
                 pauseBtn.textContent = '一時停止';
-                statusText.textContent = '録音・認識中...';
+                statusText.textContent = SpeechRecognitionCtor ? '録音・認識中...' : 'マイク録音中';
             } catch (error) {
                 showNotice('録音を開始できませんでした: ' + (error && error.message ? error.message : 'マイク権限を確認してください。'), true);
             }
@@ -954,7 +618,7 @@
             isRecording = false;
             isPaused = false;
             isRecognitionStarting = false;
-            clearRestartTimer();
+            clearRecognitionTimers();
 
             if (recognition) {
                 try { recognition.stop(); } catch (e) {}
@@ -996,7 +660,7 @@
             if (!isPaused) {
                 isPaused = true;
                 isRecognitionStarting = false;
-                clearRestartTimer();
+                clearRecognitionTimers();
                 elapsedBeforePause += Date.now() - startTime;
                 clearInterval(timerInterval);
                 if (recognition) {
@@ -1011,12 +675,12 @@
                 isPaused = false;
                 startTime = Date.now();
                 timerInterval = setInterval(updateTimer, 500);
-                safeStartRecognition();
+                safeStartRecognition(true);
                 if (mediaRecorder && mediaRecorder.state === 'paused') {
                     try { mediaRecorder.resume(); } catch (e) {}
                 }
                 pauseBtn.textContent = '一時停止';
-                statusText.textContent = '録音・認識中...';
+                statusText.textContent = recognitionDisabledForSession ? 'マイク録音中（認識停止）' : '録音・認識中...';
             }
         }
 
@@ -1152,7 +816,7 @@
 
             document.addEventListener('visibilitychange', function () {
                 if (document.hidden) {
-                    clearRestartTimer();
+                    clearRecognitionTimers();
                     isRecognitionStarting = false;
                     saveDraftToLocal();
                 } else if (isRecording && !isPaused) {
@@ -1162,69 +826,11 @@
                         saveDraftToLocal();
                         showNotice('画面がオフになった際にiPadのマイク入力が切断されたため、録音を停止しました（文字起こし下書きは保持されています）。', true);
                         stopRecording();
-                    } else {
-                        safeStartRecognition();
+                    } else if (!recognitionDisabledForSession) {
+                        safeStartRecognition(true);
                     }
                 }
             });
-
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (SpeechRecognition) {
-                recognition = new SpeechRecognition();
-                recognition.continuous = true;
-                recognition.interimResults = true;
-                recognition.lang = 'ja-JP';
-
-                recognition.onstart = function () {
-                    isRecognitionStarting = false;
-                    consecutiveErrors = 0;
-                    if (isRecording && !isPaused) {
-                        statusText.textContent = '録音・認識中...';
-                    }
-                };
-
-                recognition.onresult = function (event) {
-                    let interimTranscript = '';
-                    for (let i = event.resultIndex; i < event.results.length; ++i) {
-                        const rawText = event.results[i][0].transcript;
-                        const corrected = applyCustomWordsCorrection(rawText);
-                        if (event.results[i].isFinal) {
-                            addTranscriptCard(corrected);
-                        } else {
-                            interimTranscript += corrected;
-                        }
-                    }
-                    if (interimTranscript) {
-                        updateInterimCard(interimTranscript);
-                    }
-                };
-
-                recognition.onend = function () {
-                    isRecognitionStarting = false;
-                    if (isRecording && !isPaused && !document.hidden) {
-                        statusText.textContent = '音声認識を再接続中...';
-                        restartTimer = setTimeout(function () {
-                            if (isRecording && !isPaused && !document.hidden) {
-                                safeStartRecognition();
-                            }
-                        }, 300);
-                    }
-                };
-
-                recognition.onerror = function (event) {
-                    isRecognitionStarting = false;
-                    if (event.error === 'not-allowed') {
-                        showNotice('マイクの権限が拒否されています。iPadの設定やブラウザのマイク許可を確認してください。', true);
-                        stopRecording();
-                        return;
-                    }
-                    if (event.error === 'no-speech' || event.error === 'aborted') {
-                        return;
-                    }
-                    consecutiveErrors += 1;
-                    showNotice('音声認識（' + event.error + '）で一時エラーが発生しましたが、マイク録音は継続しています。', false);
-                };
-            }
 
             tabTranscriptBtn.addEventListener('click', function () { switchTab('transcript'); });
             tabMinutesBtn.addEventListener('click', function () { switchTab('minutes'); });
@@ -1440,5 +1046,3 @@
 
         init();
     </script>
-</body>
-</html>
