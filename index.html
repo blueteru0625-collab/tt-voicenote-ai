@@ -154,9 +154,17 @@
             display: flex;
             flex-direction: column;
             gap: 6px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .session-card:hover {
+            border-color: var(--accent-color);
+            background: #fffaf5;
+            box-shadow: 0 2px 6px rgba(216, 67, 21, 0.1);
         }
         .session-card.current {
             border-left: 4px solid var(--accent-color);
+            border-color: var(--accent-color);
             background: #fffdf7;
         }
         .session-card-title {
@@ -173,6 +181,16 @@
             display: flex;
             gap: 6px;
             justify-content: flex-end;
+            align-items: center;
+        }
+        .session-active-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--primary-color);
+            background: var(--soft-orange);
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-right: auto;
         }
 
         .workspace-main {
@@ -180,7 +198,7 @@
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 12px;
         }
 
         .collapsed-left-mirror {
@@ -318,14 +336,43 @@
             cursor: pointer;
         }
 
-        .content-split {
+        /* 録音下部のタブ切り替えバー */
+        .mode-tab-bar {
             display: grid;
-            grid-template-columns: 1.15fr 0.85fr;
-            gap: 14px;
-            align-items: start;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 6px;
+            box-shadow: var(--shadow);
         }
-        @media (max-width: 960px) {
-            .content-split { grid-template-columns: 1fr; }
+        .mode-tab-btn {
+            height: 40px;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .mode-tab-btn:hover {
+            background: #faf7f4;
+            color: var(--text-primary);
+        }
+        .mode-tab-btn.active {
+            background: var(--soft-orange);
+            color: var(--primary-color);
+            border-color: var(--accent-color);
+        }
+
+        .tab-panel {
+            display: none;
+        }
+        .tab-panel.active {
+            display: block;
         }
 
         .section-card {
@@ -336,7 +383,7 @@
             box-shadow: var(--shadow);
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 12px;
         }
         .section-card.highlighted {
             outline: 2px solid var(--accent-color);
@@ -494,6 +541,7 @@
             display: inline-flex;
             gap: 4px;
             align-items: center;
+            flex-wrap: wrap;
         }
         .choose-btn {
             padding: 3px 8px;
@@ -541,7 +589,7 @@
             white-space: pre-wrap;
             line-height: 1.65;
             font-size: 0.92rem;
-            min-height: 220px;
+            min-height: 240px;
         }
 
         .modal-backdrop {
@@ -681,6 +729,7 @@
                 </div>
             </div>
 
+            <!-- 録音領域 -->
             <section class="recorder-zone" aria-label="今現在録音する領域">
                 <div class="zone-header">
                     <span class="zone-title">録音コントロール</span>
@@ -705,10 +754,31 @@
                 </div>
             </section>
 
-            <div class="content-split">
-                <section id="transcriptZone" class="section-card" aria-label="文字起こし領域">
+            <!-- 録音下部のタブ切り替え（「リアルタイム」「文字起こし」「AIまとめ」） -->
+            <nav id="modeTabBar" class="mode-tab-bar" role="tablist" aria-label="表示モード切り替え">
+                <button id="tabRealtimeBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="realtime">リアルタイム</button>
+                <button id="tabTranscribeBtn" class="mode-tab-btn active" type="button" role="tab" aria-selected="true" data-tab="transcribe">文字起こし</button>
+                <button id="tabSummaryBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary">AIまとめ</button>
+            </nav>
+
+            <!-- タブ①：「リアルタイム」 -->
+            <section id="panelRealtime" class="tab-panel" role="tabpanel" aria-labelledby="tabRealtimeBtn">
+                <div class="section-card">
                     <div class="zone-header">
-                        <span class="zone-title">文字起こし</span>
+                        <span class="zone-title">リアルタイム文字起こし</span>
+                        <div class="section-action-group">
+                            <button id="copyRealtimeBtn" class="btn-sub" type="button">リアルタイムコピー</button>
+                        </div>
+                    </div>
+                    <div id="realtimeArea" class="transcript-container"></div>
+                </div>
+            </section>
+
+            <!-- タブ②：「文字起こし」 -->
+            <section id="panelTranscribe" class="tab-panel active" role="tabpanel" aria-labelledby="tabTranscribeBtn">
+                <div id="transcriptZone" class="section-card">
+                    <div class="zone-header">
+                        <span class="zone-title">文字起こし（後から文字起こし・比較・編集）</span>
                         <div class="section-action-group">
                             <button id="meetingTranscribeBtn" class="btn-primary" type="button">文字起こし</button>
                             <button id="copyTranscriptBtn" class="btn-sub" type="button">文字起こしコピー</button>
@@ -735,9 +805,12 @@
                     </div>
 
                     <div id="transcriptArea" class="transcript-container"></div>
-                </section>
+                </div>
+            </section>
 
-                <section id="summaryZone" class="section-card" aria-label="AIまとめ領域">
+            <!-- タブ③：「AIまとめ」 -->
+            <section id="panelSummary" class="tab-panel" role="tabpanel" aria-labelledby="tabSummaryBtn">
+                <div id="summaryZone" class="section-card">
                     <div class="zone-header">
                         <span class="zone-title">AIまとめ</span>
                         <span id="activeTemplateBadge" class="template-badge">テンプレート: 標準</span>
@@ -750,8 +823,8 @@
                     </div>
                     <div id="minutesOutput" class="minutes-box">文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。
 右上の「⚙」からGemini APIキーやGoogle Drive連携URLを設定できます。</div>
-                </section>
-            </div>
+                </div>
+            </section>
         </main>
     </div>
 
@@ -823,7 +896,7 @@
 
     <div id="sessionModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sessionModalTitle">
         <div class="modal">
-            <h2 id="sessionModalTitle">既存データ・ボイスメモ一覧</h2>
+            <h2 id="sessionModalTitle">既存データ・ボイスメモ一覧（枠を押すと右側に読み込みます）</h2>
             <div id="modalSessionListContainer" class="session-list"></div>
             <div class="modal-actions">
                 <button id="closeSessionModalBtn" class="btn-sub" type="button">閉じる</button>
@@ -843,6 +916,7 @@
                 customWords: 'tt_voicenote_custom_words',
                 realtimeEnabled: 'tt_voicenote_realtime_enabled',
                 sidebarCollapsed: 'tt_voicenote_sidebar_collapsed',
+                activeTab: 'tt_voicenote_active_tab',
                 sessions: 'tt_voicenote_sessions_v1',
                 currentSessionId: 'tt_voicenote_current_session_id_v1'
             };
@@ -858,6 +932,13 @@
             const appShell = document.getElementById('appShell');
             const headerToggleSidebarBtn = document.getElementById('headerToggleSidebarBtn');
             const collapseSidebarBtn = document.getElementById('collapseSidebarBtn');
+
+            const tabButtons = Array.from(document.querySelectorAll('.mode-tab-btn'));
+            const panelRealtime = document.getElementById('panelRealtime');
+            const panelTranscribe = document.getElementById('panelTranscribe');
+            const panelSummary = document.getElementById('panelSummary');
+            const realtimeArea = document.getElementById('realtimeArea');
+            const copyRealtimeBtn = document.getElementById('copyRealtimeBtn');
 
             const startRecBtn = document.getElementById('startRecBtn');
             const pauseRecBtn = document.getElementById('pauseRecBtn');
@@ -940,6 +1021,7 @@
             let isPaused = false;
             let useRealtimeRecognition = true;
             let isSidebarCollapsed = false;
+            let activeTab = 'transcribe';
             let recognition = null;
             let recognitionDisabledForSession = false;
             let restartTimer = null;
@@ -959,6 +1041,7 @@
             let elapsedBeforePause = 0;
             let timerInterval = null;
             let currentInterimCard = null;
+            let currentRealtimeInterimCard = null;
             let audioContext = null;
             let analyser = null;
             let animationFrameId = null;
@@ -966,6 +1049,21 @@
             let speakers = DEFAULT_SPEAKERS.slice();
             let currentSpeakerIndex = 0;
             let currentSessionId = '';
+
+            function switchTab(tabName) {
+                activeTab = (tabName === 'realtime' || tabName === 'summary') ? tabName : 'transcribe';
+                tabButtons.forEach(function (btn) {
+                    const isMatch = btn.getAttribute('data-tab') === activeTab;
+                    btn.classList.toggle('active', isMatch);
+                    btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+                });
+                if (panelRealtime) panelRealtime.classList.toggle('active', activeTab === 'realtime');
+                if (panelTranscribe) panelTranscribe.classList.toggle('active', activeTab === 'transcribe');
+                if (panelSummary) panelSummary.classList.toggle('active', activeTab === 'summary');
+                try {
+                    localStorage.setItem(STORAGE_KEYS.activeTab, activeTab);
+                } catch (e) {}
+            }
 
             function showNotice(message, isError) {
                 if (!noticeBar) return;
@@ -1106,6 +1204,61 @@
                 }
             }
 
+            function appendRealtimeCard(text, speaker, timestamp) {
+                if (!realtimeArea) return;
+                if (currentRealtimeInterimCard) {
+                    currentRealtimeInterimCard.remove();
+                    currentRealtimeInterimCard = null;
+                }
+                const card = document.createElement('div');
+                card.className = 'transcript-card';
+                card.innerHTML =
+                    '<div class="card-header">' +
+                        '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                        '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
+                    '</div>' +
+                    '<div class="card-content">' + escapeHtml(text) + '</div>';
+                realtimeArea.appendChild(card);
+                realtimeArea.scrollTop = realtimeArea.scrollHeight;
+            }
+
+            function updateRealtimeInterimCard(text, speaker, timestamp) {
+                if (!realtimeArea) return;
+                if (!currentRealtimeInterimCard) {
+                    currentRealtimeInterimCard = document.createElement('div');
+                    currentRealtimeInterimCard.className = 'transcript-card active';
+                    currentRealtimeInterimCard.innerHTML =
+                        '<div class="card-header">' +
+                            '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                            '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
+                        '</div>' +
+                        '<div class="card-content"></div>';
+                    realtimeArea.appendChild(currentRealtimeInterimCard);
+                }
+                currentRealtimeInterimCard.querySelector('.card-content').textContent = text;
+            }
+
+            function rebuildRealtimeTabFromTranscriptArea() {
+                if (!realtimeArea) return;
+                realtimeArea.innerHTML = '';
+                currentRealtimeInterimCard = null;
+                Array.from(transcriptArea.querySelectorAll('.transcript-card')).forEach(function (card) {
+                    const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '話者A';
+                    const timestamp = card.querySelector('.timestamp') ? card.querySelector('.timestamp').textContent.trim() : '';
+                    let rtText = '';
+                    if (card.classList.contains('compare-card')) {
+                        const rtEl = card.querySelector('.compare-option[data-choice="realtime"] .card-content');
+                        rtText = rtEl ? rtEl.textContent.trim() : '';
+                    } else {
+                        const el = card.querySelector('.card-content');
+                        rtText = el ? el.textContent.trim() : '';
+                    }
+                    if (rtText) {
+                        appendRealtimeCard(rtText, speaker, timestamp);
+                    }
+                });
+            }
+
             function populateSessionListInto(targetContainer, onOpenedCallback) {
                 if (!targetContainer) return;
                 const sessions = readAllSessions();
@@ -1116,24 +1269,39 @@
                 }
                 sessions.forEach(function (s) {
                     const row = document.createElement('div');
-                    row.className = 'session-card' + (s.id === currentSessionId ? ' current' : '');
+                    const isCurrent = s.id === currentSessionId;
+                    row.className = 'session-card' + (isCurrent ? ' current' : '');
+                    row.setAttribute('role', 'button');
+                    row.setAttribute('tabindex', '0');
                     const count = Array.isArray(s.items) ? s.items.length : 0;
                     const updatedLabel = s.updatedAt ? new Date(s.updatedAt).toLocaleString('ja-JP') : '';
                     row.innerHTML =
                         '<div>' +
-                            '<div class="session-card-title">' + escapeHtml(s.title || '無題の会議') + (s.id === currentSessionId ? '（編集中）' : '') + '</div>' +
+                            '<div class="session-card-title">' + escapeHtml(s.title || '無題の会議') + '</div>' +
                             '<div class="session-card-meta">' + escapeHtml(updatedLabel) + ' / ' + count + '件' + (s.hasAudio ? ' / 音声あり' : '') + '</div>' +
                         '</div>' +
                         '<div class="session-card-actions">' +
-                            '<button class="btn-primary open-session-btn" type="button">開く</button>' +
+                            (isCurrent ? '<span class="session-active-badge">編集中</span>' : '<span class="session-card-meta">押して編集</span>') +
                             '<button class="btn-sub del-session-btn" type="button">削除</button>' +
                         '</div>';
 
-                    row.querySelector('.open-session-btn').addEventListener('click', function () {
+                    const openAction = function () {
+                        if (s.id !== currentSessionId) {
+                            persistCurrentSession(false);
+                        }
                         loadSessionById(s.id);
                         if (typeof onOpenedCallback === 'function') onOpenedCallback();
+                    };
+
+                    row.addEventListener('click', openAction);
+                    row.addEventListener('keydown', function (e) {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            openAction();
+                        }
                     });
-                    row.querySelector('.del-session-btn').addEventListener('click', function () {
+                    row.querySelector('.del-session-btn').addEventListener('click', function (e) {
+                        e.stopPropagation();
                         deleteSessionById(s.id);
                     });
                     targetContainer.appendChild(row);
@@ -1208,14 +1376,23 @@
                 (target.items || []).forEach(function (item) {
                     if (!item) return;
                     if (item.type === 'compare') {
-                        addCompareCard(
-                            item.realtimeText || '',
-                            item.postText || item.text || '',
-                            item.speaker || '話者A',
-                            item.timestamp || '',
-                            item.selectedChoice || 'post',
-                            true
-                        );
+                        const rtVal = item.realtimeText !== undefined ? item.realtimeText : '';
+                        const postVal = item.postText !== undefined ? item.postText : (item.text || '');
+                        if (rtVal && postVal) {
+                            addCompareCard(
+                                rtVal,
+                                postVal,
+                                item.speaker || '話者A',
+                                item.timestamp || '',
+                                item.selectedChoice || 'post',
+                                true
+                            );
+                        } else {
+                            const singleText = (item.selectedChoice === 'realtime' ? rtVal : postVal) || rtVal || postVal || item.text || '';
+                            if (singleText) {
+                                addTranscriptCard(String(singleText), item.speaker || '話者A', item.timestamp || '', true);
+                            }
+                        }
                     } else if (item.text) {
                         addTranscriptCard(String(item.text), item.speaker || '話者A', item.timestamp || '', true);
                     }
@@ -1226,8 +1403,11 @@
                     : '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle Drive連携URLを設定できます。';
 
                 setAudioSource(null, '');
+                rebuildRealtimeTabFromTranscriptArea();
                 syncCompareBulkBar();
                 renderSessionList();
+                hideNotice();
+                showNotice('会議「' + (target.title || '無題の会議') + '」を右側に読み込みました。そのまま編集できます。', false);
             }
 
             function deleteSessionById(sessionId) {
@@ -1250,7 +1430,9 @@
                 localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
 
                 transcriptArea.innerHTML = '';
+                if (realtimeArea) realtimeArea.innerHTML = '';
                 currentInterimCard = null;
+                currentRealtimeInterimCard = null;
                 lastInterimText = '';
                 currentSpeakerIndex = 0;
                 elapsedBeforePause = 0;
@@ -1302,6 +1484,9 @@
 
                 const savedCollapsed = localStorage.getItem(STORAGE_KEYS.sidebarCollapsed);
                 applySidebarState(savedCollapsed === 'true');
+
+                const savedTab = localStorage.getItem(STORAGE_KEYS.activeTab) || 'transcribe';
+                switchTab(savedTab);
             }
 
             function populateSettingsModal() {
@@ -1368,7 +1553,6 @@
                 persistCurrentSession(true);
             }
 
-            // 採用した側を残し、不要な側を消去して通常カードに変換する
             function finalizeCompareCardKeeping(card, keepChoice) {
                 const targetChoice = keepChoice === 'realtime' ? 'realtime' : 'post';
                 const targetBox = card.querySelector('.compare-option[data-choice="' + targetChoice + '"]') ||
@@ -1460,7 +1644,7 @@
                 });
             }
 
-            function addTranscriptCard(text, customSpeaker, customTimestamp, skipPersist) {
+            function addTranscriptCard(text, customSpeaker, customTimestamp, skipPersist, recordRealtime) {
                 const cleaned = String(text || '').trim();
                 if (!cleaned) return;
                 if (currentInterimCard) {
@@ -1487,6 +1671,9 @@
 
                 transcriptArea.appendChild(card);
                 transcriptArea.scrollTop = transcriptArea.scrollHeight;
+                if (recordRealtime) {
+                    appendRealtimeCard(cleaned, speaker, timestamp);
+                }
                 if (!customSpeaker) {
                     currentSpeakerIndex = (currentSpeakerIndex + 1) % speakers.length;
                 }
@@ -1575,7 +1762,6 @@
                 syncCompareBulkBar();
             }
 
-            // 文字の共通度と相対位置から、リアルタイム文と後者文のずれを補正して対応づける
             function computeTextSimilarity(a, b) {
                 const s1 = String(a || '').replace(/\s+/g, '');
                 const s2 = String(b || '').replace(/\s+/g, '');
@@ -1600,7 +1786,6 @@
                     return rtTexts.map(function (r) { return { rt: r, post: '' }; });
                 }
 
-                // 配列長が近い場合は順番ベース＋類似度で微調整、大きく異なる場合は比率マッピング＋類似度で整列
                 const pairs = [];
                 if (n === m) {
                     for (let i = 0; i < n; i++) {
@@ -1632,7 +1817,6 @@
                     }
                 }
 
-                // 残った後者行を適切な位置に挿入
                 let insertPos = 0;
                 for (let j = 0; j < m; j++) {
                     if (!usedPost[j]) {
@@ -1668,7 +1852,6 @@
                 const rtTexts = rtCards.map(function (c) { return getCardResolvedText(c); });
                 const alignedPairs = alignRealtimeAndPostLines(rtTexts, postLines);
 
-                // 既存のリアルタイムカードを置き換え・整列
                 rtCards.forEach(function (c) { c.remove(); });
                 alignedPairs.forEach(function (pair, idx) {
                     const speaker = speakers[idx % speakers.length] || DEFAULT_SPEAKERS[idx % DEFAULT_SPEAKERS.length];
@@ -1696,10 +1879,16 @@
 
             function flushInterimToFinal() {
                 if (lastInterimText && lastInterimText.trim()) {
-                    addTranscriptCard(lastInterimText.trim());
-                } else if (currentInterimCard) {
-                    currentInterimCard.remove();
-                    currentInterimCard = null;
+                    addTranscriptCard(lastInterimText.trim(), null, null, false, true);
+                } else {
+                    if (currentInterimCard) {
+                        currentInterimCard.remove();
+                        currentInterimCard = null;
+                    }
+                    if (currentRealtimeInterimCard) {
+                        currentRealtimeInterimCard.remove();
+                        currentRealtimeInterimCard = null;
+                    }
                 }
                 lastInterimText = '';
             }
@@ -1711,8 +1900,10 @@
 
                 if (matched) {
                     loadSessionById(matched.id);
+                    hideNotice();
                 } else if (sessions.length > 0) {
                     loadSessionById(sessions[0].id);
+                    hideNotice();
                 } else {
                     currentSessionId = generateSessionId();
                     localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
@@ -1725,11 +1916,12 @@
 
             function updateInterimCard(text) {
                 lastInterimText = text;
+                const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                const speaker = speakers[currentSpeakerIndex] || DEFAULT_SPEAKERS[currentSpeakerIndex];
+
                 if (!currentInterimCard) {
                     currentInterimCard = document.createElement('div');
                     currentInterimCard.className = 'transcript-card active';
-                    const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-                    const speaker = speakers[currentSpeakerIndex] || DEFAULT_SPEAKERS[currentSpeakerIndex];
                     currentInterimCard.innerHTML =
                         '<div class="card-header">' +
                             '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
@@ -1739,6 +1931,18 @@
                     transcriptArea.appendChild(currentInterimCard);
                 }
                 currentInterimCard.querySelector('.card-content').textContent = text;
+                updateRealtimeInterimCard(text, speaker, timestamp);
+            }
+
+            function getRealtimeText() {
+                if (!realtimeArea) return '';
+                const lines = Array.from(realtimeArea.querySelectorAll('.transcript-card')).map(function (card) {
+                    const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '';
+                    const timestamp = card.querySelector('.timestamp') ? card.querySelector('.timestamp').textContent.trim() : '';
+                    const content = card.querySelector('.card-content') ? card.querySelector('.card-content').textContent.trim() : '';
+                    return content ? ('[' + timestamp + '] ' + speaker + ': ' + content) : '';
+                }).filter(Boolean);
+                return lines.join('\n');
             }
 
             function getTranscriptText() {
@@ -1773,6 +1977,7 @@
                 if (file) {
                     setAudioSource(file, file.name);
                     persistCurrentSession(true);
+                    switchTab('transcribe');
                     showNotice('音声ファイル「' + file.name + '」を読み込みました。「文字起こし」ボタンを押してください。', false);
                     fileInput.value = '';
                 }
@@ -1903,7 +2108,7 @@
                         const rawText = event.results[i][0].transcript;
                         const corrected = applyCustomWordsCorrection(rawText);
                         if (event.results[i].isFinal) {
-                            addTranscriptCard(corrected);
+                            addTranscriptCard(corrected, null, null, false, true);
                         } else {
                             interimTranscript += corrected;
                         }
@@ -2094,6 +2299,7 @@
                     timerInterval = setInterval(updateTimer, 500);
 
                     if (useRealtimeRecognition) {
+                        switchTab('realtime');
                         if (!SpeechRecognitionCtor) {
                             recognitionDisabledForSession = true;
                             statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
@@ -2140,6 +2346,7 @@
                 timerInterval = null;
                 elapsedBeforePause = 0;
                 currentInterimCard = null;
+                currentRealtimeInterimCard = null;
                 syncRecorderButtons();
                 persistCurrentSession(true);
 
@@ -2490,6 +2697,7 @@
                                         minutesOutput.textContent = d.minutes;
                                     }
                                     setAudioSource(null, '');
+                                    rebuildRealtimeTabFromTranscriptArea();
                                     persistCurrentSession(true);
                                     syncCompareBulkBar();
                                     driveListModal.classList.remove('open');
@@ -2512,6 +2720,28 @@
             }
 
             function bindEvents() {
+                tabButtons.forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        switchTab(btn.getAttribute('data-tab'));
+                    });
+                });
+
+                if (copyRealtimeBtn) {
+                    copyRealtimeBtn.addEventListener('click', function () {
+                        const text = getRealtimeText();
+                        if (!text) {
+                            showNotice('コピーするリアルタイム文字起こしテキストがありません。', false);
+                            return;
+                        }
+                        navigator.clipboard.writeText(text).then(function () {
+                            const prev = copyRealtimeBtn.textContent;
+                            copyRealtimeBtn.textContent = 'コピー済！';
+                            setTimeout(function () { copyRealtimeBtn.textContent = prev; }, 2000);
+                            showNotice('リアルタイム文字起こしテキストをコピーしました。', false);
+                        });
+                    });
+                }
+
                 if (collapseSidebarBtn) {
                     collapseSidebarBtn.addEventListener('click', function () {
                         applySidebarState(!isSidebarCollapsed);
@@ -2738,16 +2968,18 @@
                 });
 
                 sampleBtn.addEventListener('click', function () {
-                    addTranscriptCard('本日の定例会議を始めます。来月のスケジュールと優先順位を確認しましょう。');
-                    addTranscriptCard('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。');
-                    addTranscriptCard('私がサンプルデータの確認と、次回の確認事項の整理を担当します。');
+                    addTranscriptCard('本日の定例会議を始めます。来月のスケジュールと優先順位を確認しましょう。', null, null, false, true);
+                    addTranscriptCard('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', null, null, false, true);
+                    addTranscriptCard('私がサンプルデータの確認と、次回の確認事項の整理を担当します。', null, null, false, true);
                     settingsModal.classList.remove('open');
                     hideNotice();
                 });
 
                 clearBtn.addEventListener('click', function () {
                     transcriptArea.innerHTML = '';
+                    if (realtimeArea) realtimeArea.innerHTML = '';
                     currentInterimCard = null;
+                    currentRealtimeInterimCard = null;
                     lastInterimText = '';
                     elapsedBeforePause = 0;
                     timeDisplay.textContent = '00:00:00';
