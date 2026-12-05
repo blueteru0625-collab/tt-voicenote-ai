@@ -617,7 +617,7 @@
             background: var(--card-bg);
             border-radius: 12px;
             width: 100%;
-            max-width: 500px;
+            max-width: 520px;
             max-height: 88vh;
             overflow-y: auto;
             padding: 20px;
@@ -673,7 +673,7 @@
             display: flex;
             flex-direction: column;
             gap: 8px;
-            max-height: 300px;
+            max-height: 320px;
             overflow-y: auto;
             margin-top: 8px;
         }
@@ -687,7 +687,24 @@
             background: #fafafa;
             gap: 8px;
         }
-        .drive-file-meta { font-size: 0.82rem; color: var(--text-secondary); }
+        .drive-file-meta { font-size: 0.78rem; color: var(--text-secondary); }
+        .file-type-badge {
+            display: inline-block;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 4px;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+        .file-type-badge.audio {
+            background: #e3f2fd;
+            color: #1565c0;
+        }
+        .file-type-badge.transcript {
+            background: var(--soft-orange);
+            color: var(--primary-color);
+        }
         #fileInput { display: none; }
     </style>
 </head>
@@ -771,7 +788,7 @@
                 <button id="tabSummaryBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary">AIまとめ</button>
             </nav>
 
-            <!-- タブ①：「リアルタイム」（話者タグなし・会話ごとにカード化） -->
+            <!-- タブ①：「リアルタイム」 -->
             <section id="panelRealtime" class="tab-panel" role="tabpanel" aria-labelledby="tabRealtimeBtn">
                 <div class="section-card">
                     <div class="zone-header">
@@ -784,7 +801,7 @@
                 </div>
             </section>
 
-            <!-- タブ②：「文字起こし」（後から文字起こしで話者推定・比較・編集） -->
+            <!-- タブ②：「文字起こし」 -->
             <section id="panelTranscribe" class="tab-panel active" role="tabpanel" aria-labelledby="tabTranscribeBtn">
                 <div id="transcriptZone" class="section-card">
                     <div class="zone-header">
@@ -895,8 +912,8 @@
 
     <div id="driveListModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="driveListTitle">
         <div class="modal">
-            <h2 id="driveListTitle">Google Drive の保存済み履歴</h2>
-            <p class="helper-note">フォルダ「TT_VoiceNote_AI」内の履歴ファイル一覧です。</p>
+            <h2 id="driveListTitle">Google Drive の保存済み履歴・音声</h2>
+            <p class="helper-note">フォルダ「TT_VoiceNote_AI」内の履歴ファイルおよび音声ファイル（.webm 等）です。音声を開いたあと「文字起こし」を押すと話者推定付きで文字起こしできます。</p>
             <div id="driveFileList" class="drive-file-list"></div>
             <div class="modal-actions">
                 <button id="closeDriveListBtn" class="btn-sub" type="button">閉じる</button>
@@ -937,6 +954,7 @@
                 weekly: '社内定例向け',
                 meeting_memo: '打ち合わせメモ向け'
             };
+            const AUDIO_EXT_REGEX = /\.(webm|m4a|mp3|wav|ogg|aac)$/i;
             const MAX_RECOGNITION_FAILURES = 5;
 
             const appShell = document.getElementById('appShell');
@@ -1213,7 +1231,6 @@
                 }
             }
 
-            // リアルタイムタブ：話者タグなし・会話ごとにカード追加
             function appendRealtimeUtteranceCard(text, timestamp) {
                 if (!realtimeArea) return;
                 const cleaned = String(text || '').trim();
@@ -1658,7 +1675,6 @@
                 });
             }
 
-            // リアルタイム発話カード（話者タグなし・会話単位）を追加
             function addRealtimeUtterance(text, customTimestamp, skipPersist) {
                 const cleaned = String(text || '').trim();
                 if (!cleaned) return;
@@ -1691,7 +1707,6 @@
                 syncCompareBulkBar();
             }
 
-            // 後から文字起こし／履歴読込用のカード追加（話者推定ラベルあり）
             function addTranscriptCard(text, customSpeaker, customTimestamp, skipPersist, recordRealtime) {
                 const cleaned = String(text || '').trim();
                 if (!cleaned) return;
@@ -1813,7 +1828,6 @@
                 syncCompareBulkBar();
             }
 
-            // 「[話者A] 発言内容」または「話者A: 発言内容」形式をパース
             function parseSpeakerUtteranceLine(line) {
                 const trimmed = String(line || '').trim();
                 if (!trimmed) return null;
@@ -1986,7 +2000,6 @@
                 renderSessionList();
             }
 
-            // リアルタイム発話中の暫定カード（話者タグなし）
             function updateInterimCard(text) {
                 lastInterimText = text;
                 const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
@@ -2459,7 +2472,6 @@
                 syncRecorderButtons();
             }
 
-            // 後から文字起こし：声のトーン・声色・発話の切り替わりから話者を推定して文字起こし
             async function transcribeRecordedAudio() {
                 if (!lastAudioBlob) {
                     showNotice('文字起こしする音声データがありません。先に録音するか音声ファイルを読み込んでください。', true);
@@ -2588,6 +2600,24 @@
                 if (res && Array.isArray(res.items)) return res.items;
                 if (res && Array.isArray(res.data)) return res.data;
                 return [];
+            }
+
+            function base64ToBlob(base64Data, mimeType) {
+                const binary = atob(String(base64Data || '').replace(/\s+/g, ''));
+                const len = binary.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    bytes[i] = binary.charCodeAt(i);
+                }
+                return new Blob([bytes], { type: mimeType || 'audio/webm' });
+            }
+
+            function formatBytes(bytes) {
+                const n = Number(bytes);
+                if (!n || n <= 0) return '';
+                if (n < 1024) return n + ' B';
+                if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+                return (n / (1024 * 1024)).toFixed(1) + ' MB';
             }
 
             function blobToBase64(blob) {
@@ -2721,6 +2751,41 @@
                 }
             }
 
+            async function openDriveAudioFile(fileId, fileName) {
+                if (isRecording) {
+                    stopRecording();
+                }
+                // 既存の文字起こしや音声がある場合は現在のセッションを保存してから新しい枠に読み込む
+                const hasExistingWork = transcriptArea.querySelectorAll('.transcript-card').length > 0 || Boolean(lastAudioBlob);
+                if (hasExistingWork) {
+                    persistCurrentSession(false);
+                    currentSessionId = generateSessionId();
+                    localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
+                    transcriptArea.innerHTML = '';
+                    if (realtimeArea) realtimeArea.innerHTML = '';
+                    currentInterimCard = null;
+                    currentRealtimeInterimCard = null;
+                    lastInterimText = '';
+                    minutesOutput.textContent = '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle Drive連携URLを設定できます。';
+                    syncCompareBulkBar();
+                }
+
+                const audioRes = await callGasGet('action=loadAudio&fileId=' + encodeURIComponent(fileId));
+                if (!audioRes || !audioRes.base64Data) {
+                    throw new Error('音声データの取得に失敗しました。GAS側のデプロイが最新かご確認ください。');
+                }
+                const actualName = audioRes.name || fileName || 'recording.webm';
+                const blob = base64ToBlob(audioRes.base64Data, audioRes.mimeType || 'audio/webm');
+
+                if (sessionTitleInput) {
+                    sessionTitleInput.value = actualName.replace(AUDIO_EXT_REGEX, '');
+                }
+                setAudioSource(blob, actualName);
+                persistCurrentSession(true);
+                switchTab('transcribe');
+                showNotice('Google Drive から音声「' + actualName + '」を読み込みました。再生確認や「文字起こし」ボタンから話者推定付き文字起こしができます。', false);
+            }
+
             async function handleDriveLoadTranscript() {
                 driveLoadTranscriptBtn.disabled = true;
                 driveLoadTranscriptBtn.textContent = '取得中...';
@@ -2730,57 +2795,77 @@
                     const files = extractDriveFileList(res);
                     driveFileList.innerHTML = '';
                     if (!files.length) {
-                        driveFileList.innerHTML = '<p class="helper-note">保存済みの履歴ファイルが見つかりませんでした。Google Apps Script 側で「TT_VoiceNote_AI」フォルダ内のファイルを一覧返却しているかご確認ください。</p>';
+                        driveFileList.innerHTML = '<p class="helper-note">保存済みの履歴ファイルや音声ファイルが見つかりませんでした。「TT_VoiceNote_AI」フォルダ内にファイルがあるか、GAS側が最新バージョンでデプロイされているかご確認ください。</p>';
                     } else {
                         files.forEach(function (f) {
                             const fileId = f.id || f.fileId || f.name;
                             const fileName = f.name || f.title || String(fileId);
-                            const updatedLabel = f.updatedAt || f.lastUpdated || '';
+                            const isAudio = f.type === 'audio' || AUDIO_EXT_REGEX.test(fileName);
+                            const updatedLabel = f.updatedAt ? new Date(f.updatedAt).toLocaleString('ja-JP') : '';
+                            const sizeLabel = isAudio ? formatBytes(f.size) : '';
+                            const metaText = [updatedLabel, sizeLabel].filter(Boolean).join(' / ');
+                            const badgeHtml = isAudio
+                                ? '<span class="file-type-badge audio">音声</span>'
+                                : '<span class="file-type-badge transcript">履歴</span>';
+
                             const row = document.createElement('div');
                             row.className = 'drive-file-item';
                             row.innerHTML =
                                 '<div>' +
-                                    '<div><strong>' + escapeHtml(fileName) + '</strong></div>' +
-                                    '<div class="drive-file-meta">' + escapeHtml(updatedLabel) + '</div>' +
+                                    '<div>' + badgeHtml + '<strong>' + escapeHtml(fileName) + '</strong></div>' +
+                                    '<div class="drive-file-meta">' + escapeHtml(metaText) + '</div>' +
                                 '</div>' +
                                 '<button class="btn-primary" type="button">開く</button>';
-                            row.querySelector('button').addEventListener('click', async function () {
+
+                            const openBtn = row.querySelector('button');
+                            openBtn.addEventListener('click', async function () {
+                                openBtn.disabled = true;
+                                openBtn.textContent = '読込中...';
                                 try {
-                                    const fileRes = await callGasGet('action=loadFile&fileId=' + encodeURIComponent(fileId) + '&name=' + encodeURIComponent(fileName));
-                                    const d = (fileRes && fileRes.data) || fileRes || {};
-                                    currentSessionId = generateSessionId();
-                                    if (sessionTitleInput) {
-                                        sessionTitleInput.value = d.title || fileName.replace(/\.json$/i, '');
-                                    }
-                                    transcriptArea.innerHTML = '';
-                                    currentInterimCard = null;
-                                    lastInterimText = '';
-                                    (d.items || []).forEach(function (item) {
-                                        if (!item) return;
-                                        if (item.type === 'compare') {
-                                            addCompareCard(
-                                                item.realtimeText || '',
-                                                item.postText || item.text || '',
-                                                item.speaker || speakers[0],
-                                                item.timestamp || '',
-                                                item.selectedChoice || 'post',
-                                                true
-                                            );
-                                        } else if (item.text) {
-                                            addTranscriptCard(String(item.text), item.speaker || '', item.timestamp || '', true, false);
+                                    if (isAudio) {
+                                        await openDriveAudioFile(fileId, fileName);
+                                        driveListModal.classList.remove('open');
+                                    } else {
+                                        const fileRes = await callGasGet('action=loadFile&fileId=' + encodeURIComponent(fileId) + '&name=' + encodeURIComponent(fileName));
+                                        const d = (fileRes && fileRes.data) || fileRes || {};
+                                        currentSessionId = generateSessionId();
+                                        if (sessionTitleInput) {
+                                            sessionTitleInput.value = d.title || fileName.replace(/\.json$/i, '');
                                         }
-                                    });
-                                    if (typeof d.minutes === 'string' && d.minutes.trim()) {
-                                        minutesOutput.textContent = d.minutes;
+                                        transcriptArea.innerHTML = '';
+                                        currentInterimCard = null;
+                                        lastInterimText = '';
+                                        (d.items || []).forEach(function (item) {
+                                            if (!item) return;
+                                            if (item.type === 'compare') {
+                                                addCompareCard(
+                                                    item.realtimeText || '',
+                                                    item.postText || item.text || '',
+                                                    item.speaker || speakers[0],
+                                                    item.timestamp || '',
+                                                    item.selectedChoice || 'post',
+                                                    true
+                                                );
+                                            } else if (item.text) {
+                                                addTranscriptCard(String(item.text), item.speaker || '', item.timestamp || '', true, false);
+                                            }
+                                        });
+                                        if (typeof d.minutes === 'string' && d.minutes.trim()) {
+                                            minutesOutput.textContent = d.minutes;
+                                        }
+                                        setAudioSource(null, '');
+                                        rebuildRealtimeTabFromTranscriptArea();
+                                        persistCurrentSession(true);
+                                        syncCompareBulkBar();
+                                        switchTab('transcribe');
+                                        driveListModal.classList.remove('open');
+                                        showNotice('Google Drive から履歴「' + fileName + '」を読み込みました。', false);
                                     }
-                                    setAudioSource(null, '');
-                                    rebuildRealtimeTabFromTranscriptArea();
-                                    persistCurrentSession(true);
-                                    syncCompareBulkBar();
-                                    driveListModal.classList.remove('open');
-                                    showNotice('Google Drive から「' + fileName + '」を読み込みました。', false);
                                 } catch (err) {
                                     showNotice(err.message, true);
+                                } finally {
+                                    openBtn.disabled = false;
+                                    openBtn.textContent = '開く';
                                 }
                             });
                             driveFileList.appendChild(row);
@@ -2878,7 +2963,7 @@
                         } else if (transcriptZone) {
                             transcriptZone.classList.add('highlighted');
                             setTimeout(function () { transcriptZone.classList.remove('highlighted'); }, 1500);
-                            showNotice('録音音声または「📁」で読み込んだ音声がある場合は話者推定付きで文字起こしを実行します。リアルタイム文字起こし中は会話ごとにカード化されます。', false);
+                            showNotice('録音音声または「📁」／「Driveから履歴読込」で読み込んだ音声がある場合は話者推定付きで文字起こしを実行します。', false);
                         }
                     });
                 }
