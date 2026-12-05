@@ -19,8 +19,8 @@
             --text-secondary: #666666;
             --border-color: #e6dfd8;
             --shadow: 0 2px 8px rgba(0,0,0,0.08);
-            --header-height: 58px;
-            --sidebar-width: 300px;
+            --header-height: 56px;
+            --sidebar-width: 296px;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -47,15 +47,15 @@
             align-items: center;
             gap: 10px;
         }
-        header h1 { font-size: 1.08rem; color: var(--primary-color); font-weight: 700; }
+        header h1 { font-size: 1.06rem; color: var(--primary-color); font-weight: 700; }
         .header-icons { display: flex; gap: 8px; align-items: center; }
         .header-icon {
             background: var(--soft-orange);
             border: 1px solid #ffcc80;
             border-radius: 8px;
             color: var(--primary-color);
-            font-size: 1.05rem;
-            height: 36px;
+            font-size: 1rem;
+            height: 34px;
             padding: 0 10px;
             display: inline-flex;
             align-items: center;
@@ -64,20 +64,6 @@
             font-weight: 700;
             white-space: nowrap;
         }
-        .status-bar {
-            height: 38px;
-            background: #232323;
-            color: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 16px;
-            font-size: 0.85rem;
-            gap: 10px;
-        }
-        #statusText { font-weight: 600; white-space: nowrap; }
-        #timeDisplay { font-family: monospace; white-space: nowrap; }
-        #audioLevelCanvas { width: 72px; height: 20px; }
 
         .notice-bar {
             background: #fff8e1;
@@ -98,13 +84,14 @@
             flex: 1;
             display: grid;
             grid-template-columns: var(--sidebar-width) 1fr;
-            min-height: calc(100vh - var(--header-height) - 38px);
+            min-height: calc(100vh - var(--header-height));
             transition: grid-template-columns 0.2s ease;
         }
         .app-shell.sidebar-collapsed {
             grid-template-columns: 44px 1fr;
         }
 
+        /* ① 左側：既存データ読込・既存ボイスメモ一覧 */
         .sidebar {
             background: var(--card-bg);
             border-right: 1px solid var(--border-color);
@@ -126,7 +113,7 @@
             gap: 6px;
         }
         .sidebar-title {
-            font-size: 0.92rem;
+            font-size: 0.9rem;
             font-weight: 700;
             color: var(--primary-color);
         }
@@ -140,7 +127,7 @@
             color: var(--text-primary);
             border-radius: 6px;
             padding: 4px 8px;
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             font-weight: 700;
             cursor: pointer;
             white-space: nowrap;
@@ -151,8 +138,8 @@
             gap: 10px;
         }
         .sidebar-drive-actions {
-            display: flex;
-            flex-wrap: wrap;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
             gap: 6px;
         }
         .session-list {
@@ -174,13 +161,13 @@
             background: #fffdf7;
         }
         .session-card-title {
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             font-weight: 700;
             color: var(--text-primary);
             word-break: break-word;
         }
         .session-card-meta {
-            font-size: 0.75rem;
+            font-size: 0.74rem;
             color: var(--text-secondary);
         }
         .session-card-actions {
@@ -189,14 +176,16 @@
             justify-content: flex-end;
         }
 
+        /* 右側メイン領域 */
         .workspace-main {
             padding: 14px 16px 32px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 14px;
         }
 
+        /* 畳んだ時・狭い画面用の左側ミラーバー */
         .collapsed-left-mirror {
             display: none;
             flex-wrap: wrap;
@@ -212,12 +201,20 @@
             display: flex;
         }
         @media (max-width: 900px) {
-            .collapsed-left-mirror {
-                display: flex;
+            .collapsed-left-mirror { display: flex; }
+            .app-shell,
+            .app-shell.sidebar-collapsed { grid-template-columns: 1fr; }
+            .sidebar {
+                border-right: none;
+                border-bottom: 1px solid var(--border-color);
+            }
+            .app-shell.sidebar-collapsed .sidebar {
+                padding: 8px 12px;
+                align-items: stretch;
             }
         }
         .mirror-label {
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             font-weight: 700;
             color: var(--primary-color);
         }
@@ -228,49 +225,62 @@
             align-items: center;
         }
 
-        .meeting-top-card {
+        /* ② 今現在録音する領域 */
+        .recorder-zone {
             background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 12px;
+            border: 1.5px solid #ffcc80;
+            border-radius: 12px;
+            padding: 12px 14px;
             box-shadow: var(--shadow);
             display: flex;
-            flex-wrap: wrap;
-            align-items: flex-end;
-            justify-content: space-between;
+            flex-direction: column;
             gap: 10px;
         }
-        .session-title-wrap {
-            flex: 1;
-            min-width: 190px;
-        }
-        .session-title-label {
-            font-size: 0.75rem;
-            color: var(--text-secondary);
-            display: block;
-            margin-bottom: 4px;
-        }
-        .session-title-input {
-            width: 100%;
-            padding: 7px 10px;
-            border: 1px solid #d7ccc8;
-            border-radius: 8px;
-            font-size: 0.92rem;
-            font-weight: 600;
-        }
-        .meeting-right-actions {
+        .zone-header {
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
             align-items: center;
+            justify-content: space-between;
+            gap: 8px;
         }
+        .zone-title {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--primary-color);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .zone-badge {
+            font-size: 0.76rem;
+            font-weight: 600;
+            background: #232323;
+            color: #ffffff;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+        .recorder-meter-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: #232323;
+            color: #ffffff;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+        }
+        .recorder-meter-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        #statusText { font-weight: 600; white-space: nowrap; }
+        #timeDisplay { font-family: monospace; white-space: nowrap; }
+        #audioLevelCanvas { width: 72px; height: 20px; }
 
-        .recorder-cluster {
-            background: var(--card-bg);
-            border: 1px solid #ffcc80;
-            border-radius: 10px;
-            padding: 10px 12px;
-            box-shadow: var(--shadow);
+        .recorder-controls-row {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
@@ -320,42 +330,62 @@
             cursor: pointer;
         }
 
-        .workspace-columns {
+        /* ③ 文字起こし領域 & ④ AIまとめ領域 */
+        .content-split {
             display: grid;
             grid-template-columns: 1.15fr 0.85fr;
             gap: 14px;
             align-items: start;
         }
-        @media (max-width: 900px) {
-            .app-shell,
-            .app-shell.sidebar-collapsed {
-                grid-template-columns: 1fr;
-            }
-            .sidebar {
-                border-right: none;
-                border-bottom: 1px solid var(--border-color);
-            }
-            .app-shell.sidebar-collapsed .sidebar {
-                padding: 8px 12px;
-                align-items: stretch;
-            }
-            .app-shell.sidebar-collapsed .sidebar-title,
-            .app-shell.sidebar-collapsed .sidebar-body {
-                display: none;
-            }
-            .workspace-columns {
-                grid-template-columns: 1fr;
-            }
+        @media (max-width: 960px) {
+            .content-split { grid-template-columns: 1fr; }
         }
 
-        .panel-box {
-            background: transparent;
+        .section-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
         }
-        .panel-box.highlighted {
+        .section-card.highlighted {
             outline: 2px solid var(--accent-color);
-            border-radius: 10px;
-            padding: 8px;
             background: #fffdf9;
+        }
+
+        .meeting-name-row {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .meeting-name-label {
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        .session-title-input {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #d7ccc8;
+            border-radius: 8px;
+            font-size: 0.92rem;
+            font-weight: 600;
+        }
+        .section-action-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .section-action-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
         }
 
         .compare-bulk-bar {
@@ -366,42 +396,38 @@
             gap: 8px;
             background: var(--soft-orange);
             border: 1px solid #ffcc80;
-            border-radius: 10px;
-            padding: 8px 12px;
-            margin-bottom: 10px;
-            font-size: 0.84rem;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 0.82rem;
         }
         .compare-bulk-bar.show { display: flex; }
         .compare-bulk-label { font-weight: 700; color: var(--primary-color); }
         .compare-bulk-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
         .audio-bar {
-            background: var(--card-bg);
+            background: #fcfbfa;
             border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 10px 12px;
-            margin-bottom: 10px;
+            border-radius: 8px;
+            padding: 8px 10px;
             display: none;
             align-items: center;
             gap: 8px;
-            box-shadow: var(--shadow);
         }
         .audio-bar.show { display: flex; }
-        .audio-bar audio { flex: 1; min-width: 140px; height: 36px; }
+        .audio-bar audio { flex: 1; min-width: 140px; height: 34px; }
         .audio-recording-badge {
             flex: 1;
-            font-size: 0.86rem;
+            font-size: 0.84rem;
             font-weight: 600;
             color: var(--primary-color);
         }
-        .audio-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
         .transcript-container { display: flex; flex-direction: column; gap: 10px; }
         .transcript-card {
-            background: var(--card-bg);
-            border-radius: 10px;
-            padding: 12px 14px;
-            box-shadow: var(--shadow);
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px 12px;
             border-left: 4px solid #ffb74d;
         }
         .transcript-card.active {
@@ -416,7 +442,7 @@
             justify-content: space-between;
             align-items: center;
             margin-bottom: 6px;
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             color: var(--text-secondary);
             gap: 8px;
         }
@@ -430,7 +456,7 @@
         }
         .timestamp { font-family: monospace; }
         .card-content {
-            font-size: 0.96rem;
+            font-size: 0.94rem;
             line-height: 1.55;
             outline: none;
             min-height: 1.4em;
@@ -468,17 +494,17 @@
             align-items: center;
             justify-content: space-between;
             gap: 6px;
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             font-weight: 700;
             color: var(--text-secondary);
         }
         .choose-btn {
-            padding: 3px 9px;
+            padding: 3px 8px;
             border-radius: 6px;
             border: 1px solid var(--accent-color);
             background: #ffffff;
             color: var(--primary-color);
-            font-size: 0.76rem;
+            font-size: 0.74rem;
             font-weight: 700;
             cursor: pointer;
         }
@@ -487,32 +513,22 @@
             color: #ffffff;
         }
 
-        .minutes-toolbar {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 10px;
-        }
         .template-badge {
-            font-size: 0.82rem;
+            font-size: 0.78rem;
             color: var(--primary-color);
             background: var(--soft-orange);
-            padding: 5px 10px;
+            padding: 4px 10px;
             border-radius: 999px;
             font-weight: 600;
         }
-        .minutes-actions { display: flex; gap: 8px; }
         .minutes-box {
-            background: var(--card-bg);
+            background: #fcfbfa;
             border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 14px;
-            box-shadow: var(--shadow);
+            border-radius: 8px;
+            padding: 12px;
             white-space: pre-wrap;
             line-height: 1.65;
-            font-size: 0.94rem;
+            font-size: 0.92rem;
             min-height: 220px;
         }
 
@@ -620,18 +636,13 @@
         </div>
     </header>
 
-    <div class="status-bar">
-        <span id="statusText">停止中</span>
-        <canvas id="audioLevelCanvas" width="72" height="20"></canvas>
-        <span id="timeDisplay">00:00:00</span>
-    </div>
-
     <div id="noticeBar" class="notice-bar"></div>
 
     <div id="appShell" class="app-shell">
-        <aside id="sidebar" class="sidebar" aria-label="会議一覧">
+        <!-- ① 左側：既存データ読込・既存ボイスメモ一覧 -->
+        <aside id="sidebar" class="sidebar" aria-label="既存データ・ボイスメモ一覧">
             <div class="sidebar-head">
-                <span class="sidebar-title">会議一覧</span>
+                <span class="sidebar-title">既存データ・ボイスメモ一覧</span>
                 <button id="collapseSidebarBtn" class="collapse-btn" type="button">畳む</button>
             </div>
             <div class="sidebar-body">
@@ -645,8 +656,9 @@
         </aside>
 
         <main class="workspace-main">
-            <div id="collapsedLeftMirror" class="collapsed-left-mirror" aria-label="会議一覧・新規録音ショートカット">
-                <span class="mirror-label">会議一覧・新規録音メニュー</span>
+            <!-- 左側が畳まれた際・狭い画面用の右側ショートカット -->
+            <div id="collapsedLeftMirror" class="collapsed-left-mirror" aria-label="既存データ・新規録音ショートカット">
+                <span class="mirror-label">既存データ・新規録音</span>
                 <div class="mirror-actions">
                     <button id="mirrorNewRecordingBtn" class="btn-primary" type="button">＋ 新規録音</button>
                     <label class="realtime-toggle" for="mirrorRealtimeToggle">
@@ -655,36 +667,52 @@
                     </label>
                     <button id="mirrorDriveSaveBtn" class="btn-sub" type="button">Driveへ履歴保存</button>
                     <button id="mirrorDriveLoadBtn" class="btn-sub" type="button">Driveから履歴読込</button>
-                    <button id="mirrorSessionPickerBtn" class="btn-sub" type="button">会議一覧を開く</button>
+                    <button id="mirrorSessionPickerBtn" class="btn-sub" type="button">メモ一覧</button>
                 </div>
             </div>
 
-            <div class="meeting-top-card">
-                <div class="session-title-wrap">
-                    <label class="session-title-label" for="sessionTitleInput">録音された会議名</label>
-                    <input id="sessionTitleInput" class="session-title-input" type="text" placeholder="例: 定例ミーティング">
+            <!-- ② 今現在録音する領域 -->
+            <section class="recorder-zone" aria-label="今現在録音する領域">
+                <div class="zone-header">
+                    <span class="zone-title">録音コントロール</span>
+                    <div class="recorder-meter-row">
+                        <div class="recorder-meter-left">
+                            <span id="statusText">停止中</span>
+                            <canvas id="audioLevelCanvas" width="72" height="20"></canvas>
+                        </div>
+                        <span id="timeDisplay">00:00:00</span>
+                    </div>
                 </div>
-                <div class="meeting-right-actions">
-                    <button id="meetingTranscribeBtn" class="btn-primary" type="button">文字起こし</button>
-                    <button id="agendaCheckBtn" class="btn-sub" type="button">議事内容確認</button>
-                    <button id="agendaToAiSummaryBtn" class="btn-primary" type="button">議事→AIまとめ</button>
+                <div class="recorder-controls-row">
+                    <div class="recorder-btns">
+                        <button id="startRecBtn" class="rec-action-btn" type="button">● 録音開始</button>
+                        <button id="pauseRecBtn" class="rec-action-btn" type="button" disabled>一時停止</button>
+                        <button id="stopRecBtn" class="rec-action-btn" type="button" disabled>■ 録音停止</button>
+                    </div>
+                    <label class="realtime-toggle" for="realtimeToggle">
+                        <input id="realtimeToggle" type="checkbox" checked>
+                        <span>リアルタイム文字起こし ON/OFF</span>
+                    </label>
                 </div>
-            </div>
+            </section>
 
-            <div class="recorder-cluster" aria-label="録音コントロール">
-                <div class="recorder-btns">
-                    <button id="startRecBtn" class="rec-action-btn" type="button">● 録音開始</button>
-                    <button id="pauseRecBtn" class="rec-action-btn" type="button" disabled>一時停止</button>
-                    <button id="stopRecBtn" class="rec-action-btn" type="button" disabled>■ 録音停止</button>
-                </div>
-                <label class="realtime-toggle" for="realtimeToggle">
-                    <input id="realtimeToggle" type="checkbox" checked>
-                    <span>リアルタイム文字起こし ON/OFF</span>
-                </label>
-            </div>
+            <!-- ③ 文字起こし領域 & ④ AIまとめ領域 -->
+            <div class="content-split">
+                <!-- ③ 文字起こしされた文字の領域 -->
+                <section id="transcriptZone" class="section-card" aria-label="文字起こし領域">
+                    <div class="zone-header">
+                        <span class="zone-title">文字起こし</span>
+                        <div class="section-action-group">
+                            <button id="meetingTranscribeBtn" class="btn-primary" type="button">文字起こし</button>
+                            <button id="copyTranscriptBtn" class="btn-sub" type="button">文字起こしコピー</button>
+                        </div>
+                    </div>
 
-            <div class="workspace-columns">
-                <section id="transcriptPanel" class="panel-box">
+                    <div class="meeting-name-row">
+                        <label class="meeting-name-label" for="sessionTitleInput">録音された会議名</label>
+                        <input id="sessionTitleInput" class="session-title-input" type="text" placeholder="例: 定例ミーティング">
+                    </div>
+
                     <div id="compareBulkBar" class="compare-bulk-bar">
                         <span class="compare-bulk-label">リアルタイムと後者文字起こしを比較中</span>
                         <div class="compare-bulk-actions">
@@ -696,21 +724,22 @@
                     <div id="audioBar" class="audio-bar">
                         <span id="audioRecordingBadge" class="audio-recording-badge" style="display:none;">録音中... 停止後に再生・文字起こしできます</span>
                         <audio id="recordedAudioPlayer" controls></audio>
-                        <div class="audio-actions">
-                            <button id="transcribeAudioBtn" class="btn-primary" type="button" disabled>文字起こし</button>
-                            <button id="driveSaveAudioBtn" class="btn-sub" type="button" disabled>Drive保存</button>
-                        </div>
+                        <button id="driveSaveAudioBtn" class="btn-sub" type="button" disabled>音声Drive保存</button>
                     </div>
 
                     <div id="transcriptArea" class="transcript-container"></div>
                 </section>
 
-                <section id="minutesPanel" class="panel-box">
-                    <div class="minutes-toolbar">
+                <!-- ④ AIでまとめた領域 -->
+                <section id="summaryZone" class="section-card" aria-label="AIまとめ領域">
+                    <div class="zone-header">
+                        <span class="zone-title">AIまとめ</span>
                         <span id="activeTemplateBadge" class="template-badge">テンプレート: 標準</span>
-                        <div class="minutes-actions">
+                    </div>
+                    <div class="section-action-bar">
+                        <div class="section-action-group">
                             <button id="generateMinutesBtn" class="btn-primary" type="button">AI議事録を生成</button>
-                            <button id="copyMinutesBtn" class="btn-sub" type="button">議事録コピー</button>
+                            <button id="copyMinutesBtn" class="btn-sub" type="button">AIまとめコピー</button>
                         </div>
                     </div>
                     <div id="minutesOutput" class="minutes-box">文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。
@@ -788,7 +817,7 @@
 
     <div id="sessionModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sessionModalTitle">
         <div class="modal">
-            <h2 id="sessionModalTitle">会議一覧</h2>
+            <h2 id="sessionModalTitle">既存データ・ボイスメモ一覧</h2>
             <div id="modalSessionListContainer" class="session-list"></div>
             <div class="modal-actions">
                 <button id="closeSessionModalBtn" class="btn-sub" type="button">閉じる</button>
@@ -829,8 +858,7 @@
             const stopRecBtn = document.getElementById('stopRecBtn');
 
             const meetingTranscribeBtn = document.getElementById('meetingTranscribeBtn');
-            const agendaCheckBtn = document.getElementById('agendaCheckBtn');
-            const agendaToAiSummaryBtn = document.getElementById('agendaToAiSummaryBtn');
+            const copyTranscriptBtn = document.getElementById('copyTranscriptBtn');
 
             const mirrorNewRecordingBtn = document.getElementById('mirrorNewRecordingBtn');
             const mirrorRealtimeToggle = document.getElementById('mirrorRealtimeToggle');
@@ -872,7 +900,6 @@
             const audioBar = document.getElementById('audioBar');
             const audioRecordingBadge = document.getElementById('audioRecordingBadge');
             const recordedAudioPlayer = document.getElementById('recordedAudioPlayer');
-            const transcribeAudioBtn = document.getElementById('transcribeAudioBtn');
             const driveSaveAudioBtn = document.getElementById('driveSaveAudioBtn');
 
             const apiKeyInput = document.getElementById('apiKeyInput');
@@ -886,8 +913,8 @@
             const customWordsInput = document.getElementById('customWordsInput');
             const activeTemplateBadge = document.getElementById('activeTemplateBadge');
 
-            const transcriptPanel = document.getElementById('transcriptPanel');
-            const minutesPanel = document.getElementById('minutesPanel');
+            const transcriptZone = document.getElementById('transcriptZone');
+            const summaryZone = document.getElementById('summaryZone');
             const generateMinutesBtn = document.getElementById('generateMinutesBtn');
             const copyMinutesBtn = document.getElementById('copyMinutesBtn');
             const minutesOutput = document.getElementById('minutesOutput');
@@ -1045,20 +1072,20 @@
                     audioBar.classList.add('show');
                     audioRecordingBadge.style.display = 'inline';
                     recordedAudioPlayer.style.display = 'none';
-                    transcribeAudioBtn.disabled = true;
                     driveSaveAudioBtn.disabled = true;
                 } else if (hasAudio) {
                     audioBar.classList.add('show');
                     audioRecordingBadge.style.display = 'none';
                     recordedAudioPlayer.style.display = 'block';
-                    transcribeAudioBtn.disabled = false;
                     driveSaveAudioBtn.disabled = false;
                 } else {
                     audioBar.classList.remove('show');
                     audioRecordingBadge.style.display = 'none';
                     recordedAudioPlayer.style.display = 'block';
-                    transcribeAudioBtn.disabled = true;
                     driveSaveAudioBtn.disabled = true;
+                }
+                if (meetingTranscribeBtn) {
+                    meetingTranscribeBtn.disabled = isRecording;
                 }
             }
 
@@ -1078,7 +1105,7 @@
                 const sessions = readAllSessions();
                 targetContainer.innerHTML = '';
                 if (!sessions.length) {
-                    targetContainer.innerHTML = '<div class="session-card"><div class="session-card-meta">保存済みの会議データはまだありません。「＋ 新規録音（次の会議へ）」から開始できます。</div></div>';
+                    targetContainer.innerHTML = '<div class="session-card"><div class="session-card-meta">保存済みのボイスメモ・会議データはまだありません。「＋ 新規録音（次の会議へ）」から開始できます。</div></div>';
                     return;
                 }
                 sessions.forEach(function (s) {
@@ -1601,27 +1628,21 @@
                 return (title ? ('# ' + title + '\n\n') : '') + lines.join('\n');
             }
 
-            function highlightAgendaArea() {
-                if (transcriptPanel) {
-                    transcriptPanel.classList.add('highlighted');
-                    transcriptPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                    setTimeout(function () {
-                        transcriptPanel.classList.remove('highlighted');
-                    }, 1500);
-                }
-            }
-
-            function handleAgendaCheck() {
-                highlightAgendaArea();
+            function copyTranscriptText() {
                 const text = getTranscriptText();
                 if (!text) {
-                    showNotice('確認する文字起こし議事内容がまだありません。録音または文字起こしを実行してください。', false);
+                    showNotice('コピーする文字起こしテキストがありません。', false);
                     return;
                 }
+                const originalLabel = copyTranscriptBtn ? copyTranscriptBtn.textContent : '';
                 navigator.clipboard.writeText(text).then(function () {
-                    showNotice('現在の議事内容を確認表示し、テキストをクリップボードにコピーしました。', false);
+                    if (copyTranscriptBtn) {
+                        copyTranscriptBtn.textContent = 'コピー済！';
+                        setTimeout(function () { copyTranscriptBtn.textContent = originalLabel; }, 2000);
+                    }
+                    showNotice('文字起こしテキストをコピーしました。', false);
                 }).catch(function () {
-                    showNotice('現在の議事内容を表示しました。各カードをクリックして内容を確認・修正できます。', false);
+                    showNotice('クリップボードへのコピーに失敗しました。', true);
                 });
             }
 
@@ -1630,7 +1651,7 @@
                 if (file) {
                     setAudioSource(file, file.name);
                     persistCurrentSession(true);
-                    showNotice('音声ファイル「' + file.name + '」を読み込みました。「文字起こし」を押してください。', false);
+                    showNotice('音声ファイル「' + file.name + '」を読み込みました。「文字起こし」ボタンを押してください。', false);
                     fileInput.value = '';
                 }
             }
@@ -2047,9 +2068,10 @@
                     return;
                 }
 
-                transcribeAudioBtn.disabled = true;
-                transcribeAudioBtn.textContent = '文字起こし中...';
-                if (meetingTranscribeBtn) meetingTranscribeBtn.disabled = true;
+                if (meetingTranscribeBtn) {
+                    meetingTranscribeBtn.disabled = true;
+                    meetingTranscribeBtn.textContent = '文字起こし中...';
+                }
                 hideNotice();
 
                 try {
@@ -2113,9 +2135,10 @@
                 } catch (err) {
                     showNotice('録音音声の文字起こしに失敗しました: ' + err.message, true);
                 } finally {
-                    transcribeAudioBtn.disabled = !lastAudioBlob || isRecording;
-                    transcribeAudioBtn.textContent = '文字起こし';
-                    if (meetingTranscribeBtn) meetingTranscribeBtn.disabled = false;
+                    if (meetingTranscribeBtn) {
+                        meetingTranscribeBtn.disabled = isRecording;
+                        meetingTranscribeBtn.textContent = '文字起こし';
+                    }
                 }
             }
 
@@ -2185,7 +2208,7 @@
             async function generateMinutes() {
                 const transcript = getTranscriptText();
                 if (!transcript) {
-                    showNotice('AIまとめを作成する議事内容がありません。先に録音または文字起こしを行ってください。', true);
+                    showNotice('AIまとめを作成する文字起こしテキストがありません。先に録音または文字起こしを行ってください。', true);
                     return;
                 }
 
@@ -2211,15 +2234,14 @@
 
                 generateMinutesBtn.disabled = true;
                 generateMinutesBtn.textContent = '生成中...';
-                if (agendaToAiSummaryBtn) agendaToAiSummaryBtn.disabled = true;
                 hideNotice();
 
                 const prompt = [
-                    'あなたは優秀な会議アシスタントです。以下の議事内容をもとにわかりやすくまとめてください。',
+                    'あなたは優秀な会議アシスタントです。以下の文字起こしをもとにわかりやすくまとめてください。',
                     buildTemplateInstruction(tpl),
                     words.length ? ('登録されている重要ワード・固有名詞: ' + words.join(', ')) : '',
                     '',
-                    '--- 議事内容 ---',
+                    '--- 文字起こし ---',
                     transcript
                 ].filter(Boolean).join('\n');
 
@@ -2245,18 +2267,17 @@
                         data.candidates[0].content.parts[0] &&
                         data.candidates[0].content.parts[0].text) || 'AIまとめを生成できませんでした。';
                     minutesOutput.textContent = generatedText;
-                    if (minutesPanel) {
-                        minutesPanel.classList.add('highlighted');
-                        setTimeout(function () { minutesPanel.classList.remove('highlighted'); }, 1500);
+                    if (summaryZone) {
+                        summaryZone.classList.add('highlighted');
+                        setTimeout(function () { summaryZone.classList.remove('highlighted'); }, 1500);
                     }
                     persistCurrentSession(true);
-                    showNotice('議事内容からAIまとめを生成しました。', false);
+                    showNotice('文字起こしからAIまとめを生成しました。', false);
                 } catch (err) {
                     showNotice('AIまとめの生成に失敗しました: ' + err.message, true);
                 } finally {
                     generateMinutesBtn.disabled = false;
                     generateMinutesBtn.textContent = 'AI議事録を生成';
-                    if (agendaToAiSummaryBtn) agendaToAiSummaryBtn.disabled = false;
                 }
             }
 
@@ -2423,17 +2444,15 @@
                     meetingTranscribeBtn.addEventListener('click', function () {
                         if (lastAudioBlob) {
                             transcribeRecordedAudio();
-                        } else {
-                            highlightAgendaArea();
+                        } else if (transcriptZone) {
+                            transcriptZone.classList.add('highlighted');
+                            setTimeout(function () { transcriptZone.classList.remove('highlighted'); }, 1500);
                             showNotice('録音音声または「📁」で読み込んだ音声がある場合は文字起こしを実行します。リアルタイム文字起こし中は自動でカード化されます。', false);
                         }
                     });
                 }
-                if (agendaCheckBtn) {
-                    agendaCheckBtn.addEventListener('click', handleAgendaCheck);
-                }
-                if (agendaToAiSummaryBtn) {
-                    agendaToAiSummaryBtn.addEventListener('click', generateMinutes);
+                if (copyTranscriptBtn) {
+                    copyTranscriptBtn.addEventListener('click', copyTranscriptText);
                 }
 
                 if (nextMeetingBtn) {
@@ -2483,15 +2502,15 @@
                 importBtn.addEventListener('click', function () { fileInput.click(); });
                 fileInput.addEventListener('change', handleFileImport);
 
-                transcribeAudioBtn.addEventListener('click', transcribeRecordedAudio);
-
                 generateMinutesBtn.addEventListener('click', generateMinutes);
                 copyMinutesBtn.addEventListener('click', function () {
                     const text = minutesOutput.textContent.trim();
                     if (!text) return;
                     navigator.clipboard.writeText(text).then(function () {
+                        const prev = copyMinutesBtn.textContent;
                         copyMinutesBtn.textContent = 'コピー済！';
-                        setTimeout(function () { copyMinutesBtn.textContent = '議事録コピー'; }, 2000);
+                        setTimeout(function () { copyMinutesBtn.textContent = prev; }, 2000);
+                        showNotice('AIまとめテキストをコピーしました。', false);
                     });
                 });
 
@@ -2575,7 +2594,7 @@
                         showNotice(err.message, true);
                     } finally {
                         driveSaveAudioBtn.disabled = !lastAudioBlob || isRecording;
-                        driveSaveAudioBtn.textContent = 'Drive保存';
+                        driveSaveAudioBtn.textContent = '音声Drive保存';
                     }
                 });
 
