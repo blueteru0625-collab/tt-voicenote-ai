@@ -2623,6 +2623,17 @@
                 });
             }
 
+            function base64ToBlob(base64, mimeType) {
+                const cleanBase64 = String(base64 || '').replace(/[^A-Za-z0-9+/=]/g, '');
+                const binary = atob(cleanBase64);
+                const len = binary.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    bytes[i] = binary.charCodeAt(i);
+                }
+                return new Blob([bytes], { type: mimeType || 'audio/webm' });
+            }
+
             function buildTemplateInstruction(tpl) {
                 if (tpl === 'weekly') {
                     return '社内定例会議の議事録として「## 進捗共有」「## 課題・懸念」「## 決定事項」「## 次回アクション（担当者・期限）」の構成で整理してください。';
@@ -2759,19 +2770,42 @@
                     syncCompareBulkBar();
                 }
 
-                const audioRes = await callGasGet('action=loadAudio&fileId=' + encodeURIComponent(fileId));
-                if (!audioRes || !audioRes.downloadUrl) {
-                    throw new Error('音声URLの取得に失敗しました。GAS側のデプロイが最新かご確認ください。');
+                let offset = 0;
+                let hasMore = true;
+                let base64Combined = '';
+                let actualName = fileName || 'recording.webm';
+                let mimeType = 'audio/webm';
+                let chunkCount = 0;
+
+                while (hasMore) {
+                    chunkCount += 1;
+                    const part = await callGasGet(
+                        'action=loadAudio&fileId=' + encodeURIComponent(fileId) +
+                        '&offset=' + encodeURIComponent(String(offset))
+                    );
+                    if (!part || typeof part.base64Chunk !== 'string') {
+                        throw new Error('音声データの取得に失敗しました。GAS側のデプロイが最新かご確認ください。');
+                    }
+                    if (part.name) actualName = part.name;
+                    if (part.mimeType) mimeType = part.mimeType;
+
+                    base64Combined += part.base64Chunk;
+                    hasMore = Boolean(part.hasMore);
+                    offset = typeof part.nextOffset === 'number'
+                        ? part.nextOffset
+                        : (offset + part.base64Chunk.length);
+
+                    if (hasMore && part.totalLength) {
+                        const pct = Math.min(99, Math.round((offset / part.totalLength) * 100));
+                        showNotice('Google Drive から音声を読み込み中...（' + pct + '% / ' + chunkCount + '分割目）', false);
+                    }
                 }
 
-                const actualName = audioRes.name || fileName || 'recording.webm';
-                const mimeType = audioRes.mimeType || 'audio/webm';
-                const binRes = await fetch(audioRes.downloadUrl);
-                if (!binRes.ok) {
-                    throw new Error('Google ドライブからの音声ダウンロードに失敗しました（共有権限やログイン状態をご確認ください）。');
+                if (!base64Combined) {
+                    throw new Error('音声データが空でした。');
                 }
-                const blob = await binRes.blob();
-                const typedBlob = blob.type ? blob : new Blob([blob], { type: mimeType });
+
+                const typedBlob = base64ToBlob(base64Combined, mimeType);
 
                 if (sessionTitleInput) {
                     sessionTitleInput.value = actualName.replace(AUDIO_EXT_REGEX, '');
