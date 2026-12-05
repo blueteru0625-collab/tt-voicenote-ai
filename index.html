@@ -91,7 +91,6 @@
             grid-template-columns: 44px 1fr;
         }
 
-        /* ① 左側：既存データ読込・既存ボイスメモ一覧 */
         .sidebar {
             background: var(--card-bg);
             border-right: 1px solid var(--border-color);
@@ -176,7 +175,6 @@
             justify-content: flex-end;
         }
 
-        /* 右側メイン領域 */
         .workspace-main {
             padding: 14px 16px 32px;
             overflow-y: auto;
@@ -185,7 +183,6 @@
             gap: 14px;
         }
 
-        /* 畳んだ時・狭い画面用の左側ミラーバー */
         .collapsed-left-mirror {
             display: none;
             flex-wrap: wrap;
@@ -225,7 +222,6 @@
             align-items: center;
         }
 
-        /* ② 今現在録音する領域 */
         .recorder-zone {
             background: var(--card-bg);
             border: 1.5px solid #ffcc80;
@@ -250,14 +246,6 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-        }
-        .zone-badge {
-            font-size: 0.76rem;
-            font-weight: 600;
-            background: #232323;
-            color: #ffffff;
-            padding: 3px 9px;
-            border-radius: 999px;
         }
         .recorder-meter-row {
             display: flex;
@@ -330,7 +318,6 @@
             cursor: pointer;
         }
 
-        /* ③ 文字起こし領域 & ④ AIまとめ領域 */
         .content-split {
             display: grid;
             grid-template-columns: 1.15fr 0.85fr;
@@ -446,6 +433,11 @@
             color: var(--text-secondary);
             gap: 8px;
         }
+        .card-header-right {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
         .speaker-tag {
             font-weight: 700;
             color: var(--primary-color);
@@ -498,6 +490,11 @@
             font-weight: 700;
             color: var(--text-secondary);
         }
+        .compare-option-btns {
+            display: inline-flex;
+            gap: 4px;
+            align-items: center;
+        }
         .choose-btn {
             padding: 3px 8px;
             border-radius: 6px;
@@ -511,6 +508,21 @@
         .compare-option.selected .choose-btn {
             background: var(--accent-color);
             color: #ffffff;
+        }
+        .discard-other-btn {
+            padding: 3px 7px;
+            border-radius: 6px;
+            border: 1px solid #d7ccc8;
+            background: #ffffff;
+            color: #5d4037;
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .discard-other-btn:hover {
+            background: #ffebee;
+            border-color: #ef9a9a;
+            color: #b71c1c;
         }
 
         .template-badge {
@@ -639,7 +651,6 @@
     <div id="noticeBar" class="notice-bar"></div>
 
     <div id="appShell" class="app-shell">
-        <!-- ① 左側：既存データ読込・既存ボイスメモ一覧 -->
         <aside id="sidebar" class="sidebar" aria-label="既存データ・ボイスメモ一覧">
             <div class="sidebar-head">
                 <span class="sidebar-title">既存データ・ボイスメモ一覧</span>
@@ -656,7 +667,6 @@
         </aside>
 
         <main class="workspace-main">
-            <!-- 左側が畳まれた際・狭い画面用の右側ショートカット -->
             <div id="collapsedLeftMirror" class="collapsed-left-mirror" aria-label="既存データ・新規録音ショートカット">
                 <span class="mirror-label">既存データ・新規録音</span>
                 <div class="mirror-actions">
@@ -671,7 +681,6 @@
                 </div>
             </div>
 
-            <!-- ② 今現在録音する領域 -->
             <section class="recorder-zone" aria-label="今現在録音する領域">
                 <div class="zone-header">
                     <span class="zone-title">録音コントロール</span>
@@ -696,9 +705,7 @@
                 </div>
             </section>
 
-            <!-- ③ 文字起こし領域 & ④ AIまとめ領域 -->
             <div class="content-split">
-                <!-- ③ 文字起こしされた文字の領域 -->
                 <section id="transcriptZone" class="section-card" aria-label="文字起こし領域">
                     <div class="zone-header">
                         <span class="zone-title">文字起こし</span>
@@ -716,8 +723,8 @@
                     <div id="compareBulkBar" class="compare-bulk-bar">
                         <span class="compare-bulk-label">リアルタイムと後者文字起こしを比較中</span>
                         <div class="compare-bulk-actions">
-                            <button id="selectAllRealtimeBtn" class="btn-sub" type="button">すべてリアルタイム採用</button>
-                            <button id="selectAllPostBtn" class="btn-primary" type="button">すべて後者採用</button>
+                            <button id="selectAllRealtimeBtn" class="btn-sub" type="button">すべてリアルタイム採用（他方消去）</button>
+                            <button id="selectAllPostBtn" class="btn-primary" type="button">すべて後者採用（他方消去）</button>
                         </div>
                     </div>
 
@@ -730,7 +737,6 @@
                     <div id="transcriptArea" class="transcript-container"></div>
                 </section>
 
-                <!-- ④ AIでまとめた領域 -->
                 <section id="summaryZone" class="section-card" aria-label="AIまとめ領域">
                     <div class="zone-header">
                         <span class="zone-title">AIまとめ</span>
@@ -1357,9 +1363,41 @@
                 card.dataset.selectedChoice = choice;
                 if (rtBox) rtBox.classList.toggle('selected', choice === 'realtime');
                 if (postBox) postBox.classList.toggle('selected', choice === 'post');
-                if (rtBtn) rtBtn.textContent = choice === 'realtime' ? '採用中' : 'リアルタイムを採用';
-                if (postBtn) postBtn.textContent = choice === 'post' ? '採用中' : '後者を採用';
+                if (rtBtn) rtBtn.textContent = choice === 'realtime' ? '採用中' : 'リアルタイム採用';
+                if (postBtn) postBtn.textContent = choice === 'post' ? '採用中' : '後者採用';
                 persistCurrentSession(true);
+            }
+
+            // 採用した側を残し、不要な側を消去して通常カードに変換する
+            function finalizeCompareCardKeeping(card, keepChoice) {
+                const targetChoice = keepChoice === 'realtime' ? 'realtime' : 'post';
+                const targetBox = card.querySelector('.compare-option[data-choice="' + targetChoice + '"]') ||
+                    card.querySelector('.compare-option[data-choice="post"]') ||
+                    card.querySelector('.compare-option[data-choice="realtime"]');
+                const el = targetBox && targetBox.querySelector('.card-content');
+                const keptText = el ? el.textContent.trim() : '';
+                const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '話者A';
+                const timestamp = card.querySelector('.timestamp') ? card.querySelector('.timestamp').textContent.trim() : '';
+
+                if (!keptText) {
+                    card.remove();
+                } else {
+                    const singleCard = document.createElement('div');
+                    singleCard.className = 'transcript-card';
+                    singleCard.innerHTML =
+                        '<div class="card-header">' +
+                            '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                            '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
+                        '</div>' +
+                        '<div class="card-content" contenteditable="true">' + escapeHtml(keptText) + '</div>';
+                    const tag = singleCard.querySelector('.speaker-tag');
+                    const contentEl = singleCard.querySelector('.card-content');
+                    attachSpeakerAndEditListeners(singleCard, tag, [contentEl]);
+                    card.replaceWith(singleCard);
+                }
+
+                persistCurrentSession(true);
+                syncCompareBulkBar();
             }
 
             function getCardResolvedText(card) {
@@ -1466,20 +1504,28 @@
                 card.innerHTML =
                     '<div class="card-header">' +
                         '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
-                        '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
+                        '<div class="card-header-right">' +
+                            '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
+                        '</div>' +
                     '</div>' +
                     '<div class="compare-grid">' +
                         '<div class="compare-option" data-choice="realtime">' +
                             '<div class="compare-option-head">' +
                                 '<span>リアルタイム</span>' +
-                                '<button class="choose-btn" type="button">リアルタイムを採用</button>' +
+                                '<div class="compare-option-btns">' +
+                                    '<button class="choose-btn" type="button">リアルタイム採用</button>' +
+                                    '<button class="discard-other-btn keep-rt-btn" type="button" title="リアルタイム側だけ残し後者を消去">これだけ残す</button>' +
+                                '</div>' +
                             '</div>' +
                             '<div class="card-content" contenteditable="true">' + escapeHtml(realtimeText || '') + '</div>' +
                         '</div>' +
                         '<div class="compare-option" data-choice="post">' +
                             '<div class="compare-option-head">' +
                                 '<span>後から文字起こし</span>' +
-                                '<button class="choose-btn" type="button">後者を採用</button>' +
+                                '<div class="compare-option-btns">' +
+                                    '<button class="choose-btn" type="button">後者採用</button>' +
+                                    '<button class="discard-other-btn keep-post-btn" type="button" title="後者側だけ残しリアルタイムを消去">これだけ残す</button>' +
+                                '</div>' +
                             '</div>' +
                             '<div class="card-content" contenteditable="true">' + escapeHtml(postText || '') + '</div>' +
                         '</div>' +
@@ -1497,6 +1543,14 @@
                 });
                 postBox.querySelector('.choose-btn').addEventListener('click', function () {
                     setCompareChoice(card, 'post');
+                });
+                rtBox.querySelector('.keep-rt-btn').addEventListener('click', function () {
+                    finalizeCompareCardKeeping(card, 'realtime');
+                    showNotice('リアルタイム側を採用し、後から文字起こし側を消去しました。', false);
+                });
+                postBox.querySelector('.keep-post-btn').addEventListener('click', function () {
+                    finalizeCompareCardKeeping(card, 'post');
+                    showNotice('後から文字起こし側を採用し、リアルタイム側を消去しました。', false);
                 });
                 setCompareChoice(card, initialChoice);
                 return card;
@@ -1521,6 +1575,81 @@
                 syncCompareBulkBar();
             }
 
+            // 文字の共通度と相対位置から、リアルタイム文と後者文のずれを補正して対応づける
+            function computeTextSimilarity(a, b) {
+                const s1 = String(a || '').replace(/\s+/g, '');
+                const s2 = String(b || '').replace(/\s+/g, '');
+                if (!s1 || !s2) return 0;
+                const set1 = new Set(s1.split(''));
+                const set2 = new Set(s2.split(''));
+                let common = 0;
+                set1.forEach(function (ch) {
+                    if (set2.has(ch)) common += 1;
+                });
+                const union = new Set([].concat(Array.from(set1), Array.from(set2))).size || 1;
+                return common / union;
+            }
+
+            function alignRealtimeAndPostLines(rtTexts, postLines) {
+                const n = rtTexts.length;
+                const m = postLines.length;
+                if (n === 0) {
+                    return postLines.map(function (p) { return { rt: '', post: p }; });
+                }
+                if (m === 0) {
+                    return rtTexts.map(function (r) { return { rt: r, post: '' }; });
+                }
+
+                // 配列長が近い場合は順番ベース＋類似度で微調整、大きく異なる場合は比率マッピング＋類似度で整列
+                const pairs = [];
+                if (n === m) {
+                    for (let i = 0; i < n; i++) {
+                        pairs.push({ rt: rtTexts[i], post: postLines[i] });
+                    }
+                    return pairs;
+                }
+
+                const usedPost = new Array(m).fill(false);
+                for (let i = 0; i < n; i++) {
+                    const expectedIdx = Math.min(m - 1, Math.round((i / Math.max(1, n - 1)) * (m - 1)));
+                    let bestIdx = -1;
+                    let bestScore = -1;
+                    for (let j = 0; j < m; j++) {
+                        if (usedPost[j]) continue;
+                        const sim = computeTextSimilarity(rtTexts[i], postLines[j]);
+                        const distPenalty = Math.abs(j - expectedIdx) * 0.12;
+                        const score = sim - distPenalty;
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestIdx = j;
+                        }
+                    }
+                    if (bestIdx !== -1 && bestScore > -0.45) {
+                        usedPost[bestIdx] = true;
+                        pairs.push({ rt: rtTexts[i], post: postLines[bestIdx] });
+                    } else {
+                        pairs.push({ rt: rtTexts[i], post: '' });
+                    }
+                }
+
+                // 残った後者行を適切な位置に挿入
+                let insertPos = 0;
+                for (let j = 0; j < m; j++) {
+                    if (!usedPost[j]) {
+                        while (insertPos < pairs.length && pairs[insertPos].post) {
+                            insertPos += 1;
+                        }
+                        if (insertPos < pairs.length) {
+                            pairs[insertPos].post = postLines[j];
+                            insertPos += 1;
+                        } else {
+                            pairs.push({ rt: '', post: postLines[j] });
+                        }
+                    }
+                }
+                return pairs;
+            }
+
             function applyPostTranscriptionComparison(postLines) {
                 const existingCards = Array.from(transcriptArea.querySelectorAll('.transcript-card'));
                 const hasRealtimeCards = existingCards.some(function (c) {
@@ -1536,40 +1665,33 @@
                 }
 
                 const rtCards = existingCards.filter(function (c) { return !c.classList.contains('compare-card'); });
-                const maxLen = Math.max(rtCards.length, postLines.length);
-                let addedCount = 0;
+                const rtTexts = rtCards.map(function (c) { return getCardResolvedText(c); });
+                const alignedPairs = alignRealtimeAndPostLines(rtTexts, postLines);
 
-                for (let i = 0; i < maxLen; i++) {
-                    const rtCard = rtCards[i];
-                    const postLine = postLines[i] || '';
-                    if (rtCard && postLine) {
-                        const rtText = getCardResolvedText(rtCard);
-                        const rtSpeaker = rtCard.querySelector('.speaker-tag') ? rtCard.querySelector('.speaker-tag').textContent.trim() : '話者A';
-                        const rtTime = rtCard.querySelector('.timestamp') ? rtCard.querySelector('.timestamp').textContent.trim() : nowLabel;
-                        const placeholder = document.createElement('div');
-                        rtCard.replaceWith(placeholder);
-                        const newCompareCard = buildCompareElement(rtText, postLine, rtSpeaker, rtTime, 'post');
-                        placeholder.replaceWith(newCompareCard);
-                        addedCount += 1;
-                    } else if (!rtCard && postLine) {
-                        addTranscriptCard(postLine, null, nowLabel, true);
-                        addedCount += 1;
-                    } else if (rtCard && !postLine) {
-                        addedCount += 1;
-                    }
-                }
+                // 既存のリアルタイムカードを置き換え・整列
+                rtCards.forEach(function (c) { c.remove(); });
+                alignedPairs.forEach(function (pair, idx) {
+                    const speaker = speakers[idx % speakers.length] || DEFAULT_SPEAKERS[idx % DEFAULT_SPEAKERS.length];
+                    addCompareCard(pair.rt, pair.post, speaker, nowLabel, 'post', true);
+                });
+
                 persistCurrentSession(true);
                 syncCompareBulkBar();
-                return addedCount;
+                return alignedPairs.length;
             }
 
-            function selectAllCompareChoice(choice) {
+            function selectAllCompareAndDiscardOther(keepChoice) {
                 const compareCards = Array.from(transcriptArea.querySelectorAll('.transcript-card.compare-card'));
                 if (!compareCards.length) return;
                 compareCards.forEach(function (card) {
-                    setCompareChoice(card, choice);
+                    finalizeCompareCardKeeping(card, keepChoice);
                 });
-                showNotice(choice === 'realtime' ? 'すべて「リアルタイム」を採用しました。' : 'すべて「後から文字起こし」を採用しました。', false);
+                showNotice(
+                    keepChoice === 'realtime'
+                        ? 'すべて「リアルタイム」を採用し、後者文字起こしを消去しました。'
+                        : 'すべて「後から文字起こし」を採用し、リアルタイム文字起こしを消去しました。',
+                    false
+                );
             }
 
             function flushInterimToFinal() {
@@ -2078,9 +2200,11 @@
                     const b64 = await blobToBase64(lastAudioBlob);
                     const mimeType = lastAudioBlob.type || 'audio/webm';
                     const words = getCustomWordsList();
+                    const existingRtCount = transcriptArea.querySelectorAll('.transcript-card:not(.compare-card)').length;
                     const prompt = [
                         'この音声ファイルの内容を日本語で正確に文字起こししてください。',
                         '発言の区切りや文脈ごとに改行し、余計な前置きや解説は入れずに文字起こし本文のみを出力してください。',
+                        existingRtCount > 0 ? ('参考としてリアルタイム認識は約' + existingRtCount + '件の区切りになっています。文脈に合わせて自然な発話単位で改行してください。') : '',
                         words.length ? ('優先して正確に表記する重要ワード・固有名詞: ' + words.join(', ')) : ''
                     ].filter(Boolean).join('\n');
 
@@ -2128,7 +2252,7 @@
                     const hadExisting = transcriptArea.querySelectorAll('.transcript-card').length > 0;
                     const count = applyPostTranscriptionComparison(lines);
                     if (hadExisting) {
-                        showNotice('リアルタイム文字起こしと後者文字起こしの比較カードを作成しました。採用する方を選択してください。', false);
+                        showNotice('リアルタイムと後者文字起こしを揃えて比較カードを作成しました。採用する方の「これだけ残す」または一括ボタンで不要側を消去できます。', false);
                     } else {
                         showNotice('録音音声の文字起こし（' + count + '件）を追加しました。', false);
                     }
@@ -2467,12 +2591,12 @@
 
                 if (selectAllRealtimeBtn) {
                     selectAllRealtimeBtn.addEventListener('click', function () {
-                        selectAllCompareChoice('realtime');
+                        selectAllCompareAndDiscardOther('realtime');
                     });
                 }
                 if (selectAllPostBtn) {
                     selectAllPostBtn.addEventListener('click', function () {
-                        selectAllCompareChoice('post');
+                        selectAllCompareAndDiscardOther('post');
                     });
                 }
 
