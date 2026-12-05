@@ -2602,16 +2602,6 @@
                 return [];
             }
 
-            function base64ToBlob(base64Data, mimeType) {
-                const binary = atob(String(base64Data || '').replace(/\s+/g, ''));
-                const len = binary.length;
-                const bytes = new Uint8Array(len);
-                for (let i = 0; i < len; i++) {
-                    bytes[i] = binary.charCodeAt(i);
-                }
-                return new Blob([bytes], { type: mimeType || 'audio/webm' });
-            }
-
             function formatBytes(bytes) {
                 const n = Number(bytes);
                 if (!n || n <= 0) return '';
@@ -2755,7 +2745,6 @@
                 if (isRecording) {
                     stopRecording();
                 }
-                // 既存の文字起こしや音声がある場合は現在のセッションを保存してから新しい枠に読み込む
                 const hasExistingWork = transcriptArea.querySelectorAll('.transcript-card').length > 0 || Boolean(lastAudioBlob);
                 if (hasExistingWork) {
                     persistCurrentSession(false);
@@ -2771,16 +2760,23 @@
                 }
 
                 const audioRes = await callGasGet('action=loadAudio&fileId=' + encodeURIComponent(fileId));
-                if (!audioRes || !audioRes.base64Data) {
-                    throw new Error('音声データの取得に失敗しました。GAS側のデプロイが最新かご確認ください。');
+                if (!audioRes || !audioRes.downloadUrl) {
+                    throw new Error('音声URLの取得に失敗しました。GAS側のデプロイが最新かご確認ください。');
                 }
+
                 const actualName = audioRes.name || fileName || 'recording.webm';
-                const blob = base64ToBlob(audioRes.base64Data, audioRes.mimeType || 'audio/webm');
+                const mimeType = audioRes.mimeType || 'audio/webm';
+                const binRes = await fetch(audioRes.downloadUrl);
+                if (!binRes.ok) {
+                    throw new Error('Google ドライブからの音声ダウンロードに失敗しました（共有権限やログイン状態をご確認ください）。');
+                }
+                const blob = await binRes.blob();
+                const typedBlob = blob.type ? blob : new Blob([blob], { type: mimeType });
 
                 if (sessionTitleInput) {
                     sessionTitleInput.value = actualName.replace(AUDIO_EXT_REGEX, '');
                 }
-                setAudioSource(blob, actualName);
+                setAudioSource(typedBlob, actualName);
                 persistCurrentSession(true);
                 switchTab('transcribe');
                 showNotice('Google Drive から音声「' + actualName + '」を読み込みました。再生確認や「文字起こし」ボタンから話者推定付き文字起こしができます。', false);
