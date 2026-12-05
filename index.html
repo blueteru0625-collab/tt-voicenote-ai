@@ -336,7 +336,6 @@
             cursor: pointer;
         }
 
-        /* 録音下部のタブ切り替えバー */
         .mode-tab-bar {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -464,6 +463,9 @@
             padding: 10px 12px;
             border-left: 4px solid #ffb74d;
         }
+        .transcript-card.realtime-utterance-card {
+            border-left-color: #90a4ae;
+        }
         .transcript-card.active {
             border-left-color: var(--accent-color);
             background: #fffdf7;
@@ -492,6 +494,14 @@
             padding: 2px 8px;
             border-radius: 6px;
             background: var(--soft-orange);
+        }
+        .utterance-badge {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #546e7a;
+            background: #eceff1;
+            padding: 2px 8px;
+            border-radius: 6px;
         }
         .timestamp { font-family: monospace; }
         .card-content {
@@ -761,11 +771,11 @@
                 <button id="tabSummaryBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary">AIまとめ</button>
             </nav>
 
-            <!-- タブ①：「リアルタイム」 -->
+            <!-- タブ①：「リアルタイム」（話者タグなし・会話ごとにカード化） -->
             <section id="panelRealtime" class="tab-panel" role="tabpanel" aria-labelledby="tabRealtimeBtn">
                 <div class="section-card">
                     <div class="zone-header">
-                        <span class="zone-title">リアルタイム文字起こし</span>
+                        <span class="zone-title">リアルタイム文字起こし（会話ごと）</span>
                         <div class="section-action-group">
                             <button id="copyRealtimeBtn" class="btn-sub" type="button">リアルタイムコピー</button>
                         </div>
@@ -774,11 +784,11 @@
                 </div>
             </section>
 
-            <!-- タブ②：「文字起こし」 -->
+            <!-- タブ②：「文字起こし」（後から文字起こしで話者推定・比較・編集） -->
             <section id="panelTranscribe" class="tab-panel active" role="tabpanel" aria-labelledby="tabTranscribeBtn">
                 <div id="transcriptZone" class="section-card">
                     <div class="zone-header">
-                        <span class="zone-title">文字起こし（後から文字起こし・比較・編集）</span>
+                        <span class="zone-title">文字起こし（後から文字起こしで話者推定・比較・編集）</span>
                         <div class="section-action-group">
                             <button id="meetingTranscribeBtn" class="btn-primary" type="button">文字起こし</button>
                             <button id="copyTranscriptBtn" class="btn-sub" type="button">文字起こしコピー</button>
@@ -791,7 +801,7 @@
                     </div>
 
                     <div id="compareBulkBar" class="compare-bulk-bar">
-                        <span class="compare-bulk-label">リアルタイムと後者文字起こしを比較中</span>
+                        <span class="compare-bulk-label">リアルタイムと後から文字起こし（話者推定）を比較中</span>
                         <div class="compare-bulk-actions">
                             <button id="selectAllRealtimeBtn" class="btn-sub" type="button">すべてリアルタイム採用（他方消去）</button>
                             <button id="selectAllPostBtn" class="btn-primary" type="button">すべて後者採用（他方消去）</button>
@@ -860,12 +870,12 @@
             </div>
 
             <div class="section-block">
-                <label>話者タグ名のカスタマイズ</label>
+                <label>話者推定ラベルのカスタマイズ（後から文字起こしで使用）</label>
                 <div class="speaker-grid">
                     <input id="speaker0Input" type="text" placeholder="話者A">
                     <input id="speaker1Input" type="text" placeholder="話者B">
                     <input id="speaker2Input" type="text" placeholder="話者C">
-                    <input id="speaker3Input" type="text" placeholder="自分">
+                    <input id="speaker3Input" type="text" placeholder="話者D">
                 </div>
             </div>
 
@@ -921,7 +931,7 @@
                 currentSessionId: 'tt_voicenote_current_session_id_v1'
             };
 
-            const DEFAULT_SPEAKERS = ['話者A', '話者B', '話者C', '自分'];
+            const DEFAULT_SPEAKERS = ['話者A', '話者B', '話者C', '話者D'];
             const TEMPLATE_LABELS = {
                 standard: '標準',
                 weekly: '社内定例向け',
@@ -1047,7 +1057,6 @@
             let animationFrameId = null;
 
             let speakers = DEFAULT_SPEAKERS.slice();
-            let currentSpeakerIndex = 0;
             let currentSessionId = '';
 
             function switchTab(tabName) {
@@ -1204,38 +1213,42 @@
                 }
             }
 
-            function appendRealtimeCard(text, speaker, timestamp) {
+            // リアルタイムタブ：話者タグなし・会話ごとにカード追加
+            function appendRealtimeUtteranceCard(text, timestamp) {
                 if (!realtimeArea) return;
+                const cleaned = String(text || '').trim();
+                if (!cleaned) return;
                 if (currentRealtimeInterimCard) {
                     currentRealtimeInterimCard.remove();
                     currentRealtimeInterimCard = null;
                 }
                 const card = document.createElement('div');
-                card.className = 'transcript-card';
+                card.className = 'transcript-card realtime-utterance-card';
                 card.innerHTML =
                     '<div class="card-header">' +
-                        '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                        '<span class="utterance-badge">会話</span>' +
                         '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
                     '</div>' +
-                    '<div class="card-content">' + escapeHtml(text) + '</div>';
+                    '<div class="card-content">' + escapeHtml(cleaned) + '</div>';
                 realtimeArea.appendChild(card);
                 realtimeArea.scrollTop = realtimeArea.scrollHeight;
             }
 
-            function updateRealtimeInterimCard(text, speaker, timestamp) {
+            function updateRealtimeInterimCard(text, timestamp) {
                 if (!realtimeArea) return;
                 if (!currentRealtimeInterimCard) {
                     currentRealtimeInterimCard = document.createElement('div');
-                    currentRealtimeInterimCard.className = 'transcript-card active';
+                    currentRealtimeInterimCard.className = 'transcript-card realtime-utterance-card active';
                     currentRealtimeInterimCard.innerHTML =
                         '<div class="card-header">' +
-                            '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                            '<span class="utterance-badge">発話中</span>' +
                             '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
                         '</div>' +
                         '<div class="card-content"></div>';
                     realtimeArea.appendChild(currentRealtimeInterimCard);
                 }
                 currentRealtimeInterimCard.querySelector('.card-content').textContent = text;
+                realtimeArea.scrollTop = realtimeArea.scrollHeight;
             }
 
             function rebuildRealtimeTabFromTranscriptArea() {
@@ -1243,7 +1256,6 @@
                 realtimeArea.innerHTML = '';
                 currentRealtimeInterimCard = null;
                 Array.from(transcriptArea.querySelectorAll('.transcript-card')).forEach(function (card) {
-                    const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '話者A';
                     const timestamp = card.querySelector('.timestamp') ? card.querySelector('.timestamp').textContent.trim() : '';
                     let rtText = '';
                     if (card.classList.contains('compare-card')) {
@@ -1254,7 +1266,7 @@
                         rtText = el ? el.textContent.trim() : '';
                     }
                     if (rtText) {
-                        appendRealtimeCard(rtText, speaker, timestamp);
+                        appendRealtimeUtteranceCard(rtText, timestamp);
                     }
                 });
             }
@@ -1382,7 +1394,7 @@
                             addCompareCard(
                                 rtVal,
                                 postVal,
-                                item.speaker || '話者A',
+                                item.speaker || speakers[0],
                                 item.timestamp || '',
                                 item.selectedChoice || 'post',
                                 true
@@ -1390,11 +1402,11 @@
                         } else {
                             const singleText = (item.selectedChoice === 'realtime' ? rtVal : postVal) || rtVal || postVal || item.text || '';
                             if (singleText) {
-                                addTranscriptCard(String(singleText), item.speaker || '話者A', item.timestamp || '', true);
+                                addTranscriptCard(String(singleText), item.speaker || speakers[0], item.timestamp || '', true, false);
                             }
                         }
                     } else if (item.text) {
-                        addTranscriptCard(String(item.text), item.speaker || '話者A', item.timestamp || '', true);
+                        addTranscriptCard(String(item.text), item.speaker || '', item.timestamp || '', true, false);
                     }
                 });
 
@@ -1434,7 +1446,6 @@
                 currentInterimCard = null;
                 currentRealtimeInterimCard = null;
                 lastInterimText = '';
-                currentSpeakerIndex = 0;
                 elapsedBeforePause = 0;
                 timeDisplay.textContent = '00:00:00';
                 recordedChunks = [];
@@ -1560,7 +1571,7 @@
                     card.querySelector('.compare-option[data-choice="realtime"]');
                 const el = targetBox && targetBox.querySelector('.card-content');
                 const keptText = el ? el.textContent.trim() : '';
-                const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '話者A';
+                const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '';
                 const timestamp = card.querySelector('.timestamp') ? card.querySelector('.timestamp').textContent.trim() : '';
 
                 if (!keptText) {
@@ -1568,9 +1579,12 @@
                 } else {
                     const singleCard = document.createElement('div');
                     singleCard.className = 'transcript-card';
+                    const headerLeft = speaker
+                        ? '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>'
+                        : '<span class="utterance-badge">会話</span>';
                     singleCard.innerHTML =
                         '<div class="card-header">' +
-                            '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                            headerLeft +
                             '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
                         '</div>' +
                         '<div class="card-content" contenteditable="true">' + escapeHtml(keptText) + '</div>';
@@ -1644,6 +1658,40 @@
                 });
             }
 
+            // リアルタイム発話カード（話者タグなし・会話単位）を追加
+            function addRealtimeUtterance(text, customTimestamp, skipPersist) {
+                const cleaned = String(text || '').trim();
+                if (!cleaned) return;
+                if (currentInterimCard) {
+                    currentInterimCard.remove();
+                    currentInterimCard = null;
+                }
+                lastInterimText = '';
+
+                const timestamp = customTimestamp || new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                appendRealtimeUtteranceCard(cleaned, timestamp);
+
+                const card = document.createElement('div');
+                card.className = 'transcript-card realtime-utterance-card';
+                card.innerHTML =
+                    '<div class="card-header">' +
+                        '<span class="utterance-badge">リアルタイム会話</span>' +
+                        '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
+                    '</div>' +
+                    '<div class="card-content" contenteditable="true">' + escapeHtml(cleaned) + '</div>';
+                const contentEl = card.querySelector('.card-content');
+                attachSpeakerAndEditListeners(card, null, [contentEl]);
+
+                transcriptArea.appendChild(card);
+                transcriptArea.scrollTop = transcriptArea.scrollHeight;
+
+                if (!skipPersist) {
+                    persistCurrentSession(true);
+                }
+                syncCompareBulkBar();
+            }
+
+            // 後から文字起こし／履歴読込用のカード追加（話者推定ラベルあり）
             function addTranscriptCard(text, customSpeaker, customTimestamp, skipPersist, recordRealtime) {
                 const cleaned = String(text || '').trim();
                 if (!cleaned) return;
@@ -1656,11 +1704,14 @@
                 const card = document.createElement('div');
                 card.className = 'transcript-card';
                 const timestamp = customTimestamp || new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-                const speaker = customSpeaker || speakers[currentSpeakerIndex] || DEFAULT_SPEAKERS[currentSpeakerIndex];
+                const speaker = customSpeaker || '';
+                const headerBadge = speaker
+                    ? '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>'
+                    : '<span class="utterance-badge">会話</span>';
 
                 card.innerHTML =
                     '<div class="card-header">' +
-                        '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                        headerBadge +
                         '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
                     '</div>' +
                     '<div class="card-content" contenteditable="true">' + escapeHtml(cleaned) + '</div>';
@@ -1672,10 +1723,7 @@
                 transcriptArea.appendChild(card);
                 transcriptArea.scrollTop = transcriptArea.scrollHeight;
                 if (recordRealtime) {
-                    appendRealtimeCard(cleaned, speaker, timestamp);
-                }
-                if (!customSpeaker) {
-                    currentSpeakerIndex = (currentSpeakerIndex + 1) % speakers.length;
+                    appendRealtimeUtteranceCard(cleaned, timestamp);
                 }
                 if (!skipPersist) {
                     persistCurrentSession(true);
@@ -1687,10 +1735,13 @@
                 const card = document.createElement('div');
                 card.className = 'transcript-card compare-card';
                 const initialChoice = selectedChoice === 'realtime' ? 'realtime' : 'post';
+                const speakerBadge = speaker
+                    ? '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>'
+                    : '<span class="utterance-badge">会話比較</span>';
 
                 card.innerHTML =
                     '<div class="card-header">' +
-                        '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                        speakerBadge +
                         '<div class="card-header-right">' +
                             '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
                         '</div>' +
@@ -1708,7 +1759,7 @@
                         '</div>' +
                         '<div class="compare-option" data-choice="post">' +
                             '<div class="compare-option-head">' +
-                                '<span>後から文字起こし</span>' +
+                                '<span>後から文字起こし（話者推定）</span>' +
                                 '<div class="compare-option-btns">' +
                                     '<button class="choose-btn" type="button">後者採用</button>' +
                                     '<button class="discard-other-btn keep-post-btn" type="button" title="後者側だけ残しリアルタイムを消去">これだけ残す</button>' +
@@ -1751,7 +1802,7 @@
                 const card = buildCompareElement(
                     rtCleaned,
                     postCleaned,
-                    customSpeaker || '話者A',
+                    customSpeaker || speakers[0],
                     customTimestamp || new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
                     selectedChoice
                 );
@@ -1760,6 +1811,26 @@
                     persistCurrentSession(true);
                 }
                 syncCompareBulkBar();
+            }
+
+            // 「[話者A] 発言内容」または「話者A: 発言内容」形式をパース
+            function parseSpeakerUtteranceLine(line) {
+                const trimmed = String(line || '').trim();
+                if (!trimmed) return null;
+
+                let match = trimmed.match(/^\[([^\]]+)\]\s*(.+)$/);
+                if (match) {
+                    return { speaker: match[1].trim(), text: match[2].trim() };
+                }
+                match = trimmed.match(/^【([^】]+)】\s*(.+)$/);
+                if (match) {
+                    return { speaker: match[1].trim(), text: match[2].trim() };
+                }
+                match = trimmed.match(/^(話者[A-Za-z0-9０-９一-四]+|[^\s:：]{1,12})[:：]\s*(.+)$/);
+                if (match) {
+                    return { speaker: match[1].trim(), text: match[2].trim() };
+                }
+                return { speaker: speakers[0] || DEFAULT_SPEAKERS[0], text: trimmed };
             }
 
             function computeTextSimilarity(a, b) {
@@ -1776,20 +1847,20 @@
                 return common / union;
             }
 
-            function alignRealtimeAndPostLines(rtTexts, postLines) {
+            function alignRealtimeAndPostEntries(rtTexts, postEntries) {
                 const n = rtTexts.length;
-                const m = postLines.length;
+                const m = postEntries.length;
                 if (n === 0) {
-                    return postLines.map(function (p) { return { rt: '', post: p }; });
+                    return postEntries.map(function (p) { return { rt: '', post: p.text, speaker: p.speaker }; });
                 }
                 if (m === 0) {
-                    return rtTexts.map(function (r) { return { rt: r, post: '' }; });
+                    return rtTexts.map(function (r) { return { rt: r, post: '', speaker: speakers[0] }; });
                 }
 
                 const pairs = [];
                 if (n === m) {
                     for (let i = 0; i < n; i++) {
-                        pairs.push({ rt: rtTexts[i], post: postLines[i] });
+                        pairs.push({ rt: rtTexts[i], post: postEntries[i].text, speaker: postEntries[i].speaker });
                     }
                     return pairs;
                 }
@@ -1801,7 +1872,7 @@
                     let bestScore = -1;
                     for (let j = 0; j < m; j++) {
                         if (usedPost[j]) continue;
-                        const sim = computeTextSimilarity(rtTexts[i], postLines[j]);
+                        const sim = computeTextSimilarity(rtTexts[i], postEntries[j].text);
                         const distPenalty = Math.abs(j - expectedIdx) * 0.12;
                         const score = sim - distPenalty;
                         if (score > bestScore) {
@@ -1811,9 +1882,9 @@
                     }
                     if (bestIdx !== -1 && bestScore > -0.45) {
                         usedPost[bestIdx] = true;
-                        pairs.push({ rt: rtTexts[i], post: postLines[bestIdx] });
+                        pairs.push({ rt: rtTexts[i], post: postEntries[bestIdx].text, speaker: postEntries[bestIdx].speaker });
                     } else {
-                        pairs.push({ rt: rtTexts[i], post: '' });
+                        pairs.push({ rt: rtTexts[i], post: '', speaker: speakers[0] });
                     }
                 }
 
@@ -1824,17 +1895,18 @@
                             insertPos += 1;
                         }
                         if (insertPos < pairs.length) {
-                            pairs[insertPos].post = postLines[j];
+                            pairs[insertPos].post = postEntries[j].text;
+                            pairs[insertPos].speaker = postEntries[j].speaker;
                             insertPos += 1;
                         } else {
-                            pairs.push({ rt: '', post: postLines[j] });
+                            pairs.push({ rt: '', post: postEntries[j].text, speaker: postEntries[j].speaker });
                         }
                     }
                 }
                 return pairs;
             }
 
-            function applyPostTranscriptionComparison(postLines) {
+            function applyPostTranscriptionComparison(postEntries) {
                 const existingCards = Array.from(transcriptArea.querySelectorAll('.transcript-card'));
                 const hasRealtimeCards = existingCards.some(function (c) {
                     return !c.classList.contains('compare-card') && getCardResolvedText(c).length > 0;
@@ -1842,20 +1914,20 @@
                 const nowLabel = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
 
                 if (!hasRealtimeCards && !existingCards.length) {
-                    postLines.forEach(function (line) {
-                        addTranscriptCard(line, null, nowLabel);
+                    postEntries.forEach(function (entry) {
+                        addTranscriptCard(entry.text, entry.speaker, nowLabel, true, false);
                     });
-                    return postLines.length;
+                    persistCurrentSession(true);
+                    return postEntries.length;
                 }
 
                 const rtCards = existingCards.filter(function (c) { return !c.classList.contains('compare-card'); });
                 const rtTexts = rtCards.map(function (c) { return getCardResolvedText(c); });
-                const alignedPairs = alignRealtimeAndPostLines(rtTexts, postLines);
+                const alignedPairs = alignRealtimeAndPostEntries(rtTexts, postEntries);
 
                 rtCards.forEach(function (c) { c.remove(); });
-                alignedPairs.forEach(function (pair, idx) {
-                    const speaker = speakers[idx % speakers.length] || DEFAULT_SPEAKERS[idx % DEFAULT_SPEAKERS.length];
-                    addCompareCard(pair.rt, pair.post, speaker, nowLabel, 'post', true);
+                alignedPairs.forEach(function (pair) {
+                    addCompareCard(pair.rt, pair.post, pair.speaker || speakers[0], nowLabel, 'post', true);
                 });
 
                 persistCurrentSession(true);
@@ -1871,7 +1943,7 @@
                 });
                 showNotice(
                     keepChoice === 'realtime'
-                        ? 'すべて「リアルタイム」を採用し、後者文字起こしを消去しました。'
+                        ? 'すべて「リアルタイム」を採用し、後から文字起こしを消去しました。'
                         : 'すべて「後から文字起こし」を採用し、リアルタイム文字起こしを消去しました。',
                     false
                 );
@@ -1879,7 +1951,7 @@
 
             function flushInterimToFinal() {
                 if (lastInterimText && lastInterimText.trim()) {
-                    addTranscriptCard(lastInterimText.trim(), null, null, false, true);
+                    addRealtimeUtterance(lastInterimText.trim(), null, false);
                 } else {
                     if (currentInterimCard) {
                         currentInterimCard.remove();
@@ -1914,33 +1986,32 @@
                 renderSessionList();
             }
 
+            // リアルタイム発話中の暫定カード（話者タグなし）
             function updateInterimCard(text) {
                 lastInterimText = text;
                 const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-                const speaker = speakers[currentSpeakerIndex] || DEFAULT_SPEAKERS[currentSpeakerIndex];
 
                 if (!currentInterimCard) {
                     currentInterimCard = document.createElement('div');
-                    currentInterimCard.className = 'transcript-card active';
+                    currentInterimCard.className = 'transcript-card realtime-utterance-card active';
                     currentInterimCard.innerHTML =
                         '<div class="card-header">' +
-                            '<span class="speaker-tag">' + escapeHtml(speaker) + '</span>' +
+                            '<span class="utterance-badge">発話中</span>' +
                             '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
                         '</div>' +
                         '<div class="card-content" contenteditable="true"></div>';
                     transcriptArea.appendChild(currentInterimCard);
                 }
                 currentInterimCard.querySelector('.card-content').textContent = text;
-                updateRealtimeInterimCard(text, speaker, timestamp);
+                updateRealtimeInterimCard(text, timestamp);
             }
 
             function getRealtimeText() {
                 if (!realtimeArea) return '';
                 const lines = Array.from(realtimeArea.querySelectorAll('.transcript-card')).map(function (card) {
-                    const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '';
                     const timestamp = card.querySelector('.timestamp') ? card.querySelector('.timestamp').textContent.trim() : '';
                     const content = card.querySelector('.card-content') ? card.querySelector('.card-content').textContent.trim() : '';
-                    return content ? ('[' + timestamp + '] ' + speaker + ': ' + content) : '';
+                    return content ? ('[' + timestamp + '] ' + content) : '';
                 }).filter(Boolean);
                 return lines.join('\n');
             }
@@ -1948,7 +2019,9 @@
             function getTranscriptText() {
                 const title = ((sessionTitleInput && sessionTitleInput.value) || '').trim();
                 const lines = getTranscriptItems().map(function (item) {
-                    return '[' + item.timestamp + '] ' + item.speaker + ': ' + item.text;
+                    return item.speaker
+                        ? ('[' + item.timestamp + '] ' + item.speaker + ': ' + item.text)
+                        : ('[' + item.timestamp + '] ' + item.text);
                 });
                 if (!lines.length) return '';
                 return (title ? ('# ' + title + '\n\n') : '') + lines.join('\n');
@@ -1978,7 +2051,7 @@
                     setAudioSource(file, file.name);
                     persistCurrentSession(true);
                     switchTab('transcribe');
-                    showNotice('音声ファイル「' + file.name + '」を読み込みました。「文字起こし」ボタンを押してください。', false);
+                    showNotice('音声ファイル「' + file.name + '」を読み込みました。「文字起こし」ボタンを押すと話者推定付きで文字起こしします。', false);
                     fileInput.value = '';
                 }
             }
@@ -2108,7 +2181,7 @@
                         const rawText = event.results[i][0].transcript;
                         const corrected = applyCustomWordsCorrection(rawText);
                         if (event.results[i].isFinal) {
-                            addTranscriptCard(corrected, null, null, false, true);
+                            addRealtimeUtterance(corrected, null, false);
                         } else {
                             interimTranscript += corrected;
                         }
@@ -2386,6 +2459,7 @@
                 syncRecorderButtons();
             }
 
+            // 後から文字起こし：声のトーン・声色・発話の切り替わりから話者を推定して文字起こし
             async function transcribeRecordedAudio() {
                 if (!lastAudioBlob) {
                     showNotice('文字起こしする音声データがありません。先に録音するか音声ファイルを読み込んでください。', true);
@@ -2399,7 +2473,7 @@
 
                 if (meetingTranscribeBtn) {
                     meetingTranscribeBtn.disabled = true;
-                    meetingTranscribeBtn.textContent = '文字起こし中...';
+                    meetingTranscribeBtn.textContent = '話者推定・文字起こし中...';
                 }
                 hideNotice();
 
@@ -2407,11 +2481,12 @@
                     const b64 = await blobToBase64(lastAudioBlob);
                     const mimeType = lastAudioBlob.type || 'audio/webm';
                     const words = getCustomWordsList();
-                    const existingRtCount = transcriptArea.querySelectorAll('.transcript-card:not(.compare-card)').length;
+                    const speakerCandidates = speakers.join('、');
                     const prompt = [
                         'この音声ファイルの内容を日本語で正確に文字起こししてください。',
-                        '発言の区切りや文脈ごとに改行し、余計な前置きや解説は入れずに文字起こし本文のみを出力してください。',
-                        existingRtCount > 0 ? ('参考としてリアルタイム認識は約' + existingRtCount + '件の区切りになっています。文脈に合わせて自然な発話単位で改行してください。') : '',
+                        '声の高さ・トーン・声色・話し方のテンポ・発話の切り替わり・会話の文脈を手がかりに話者を推定し、発言（会話）ごとに1行ずつ出力してください。',
+                        '話者ラベルの候補は「' + speakerCandidates + '」です（必要に応じて増やしても構いません）。',
+                        '各行は必ず「[' + (speakers[0] || '話者A') + '] 発言内容」のように [話者ラベル] 発言内容 の形式で出力し、前置きや解説・マークダウン記号は一切含めないでください。',
                         words.length ? ('優先して正確に表記する重要ワード・固有名詞: ' + words.join(', ')) : ''
                     ].filter(Boolean).join('\n');
 
@@ -2446,22 +2521,24 @@
                         data.candidates[0].content.parts[0] &&
                         data.candidates[0].content.parts[0].text) || '';
 
-                    const lines = rawText
+                    const entries = rawText
                         .split(/\r?\n+/)
                         .map(function (line) { return applyCustomWordsCorrection(line.trim()); })
-                        .filter(Boolean);
+                        .filter(Boolean)
+                        .map(parseSpeakerUtteranceLine)
+                        .filter(function (entry) { return entry && entry.text; });
 
-                    if (!lines.length) {
+                    if (!entries.length) {
                         showNotice('音声から文字起こしテキストを抽出できませんでした。', false);
                         return;
                     }
 
                     const hadExisting = transcriptArea.querySelectorAll('.transcript-card').length > 0;
-                    const count = applyPostTranscriptionComparison(lines);
+                    const count = applyPostTranscriptionComparison(entries);
                     if (hadExisting) {
-                        showNotice('リアルタイムと後者文字起こしを揃えて比較カードを作成しました。採用する方の「これだけ残す」または一括ボタンで不要側を消去できます。', false);
+                        showNotice('リアルタイムと、話者推定付きの「後から文字起こし」を比較カードに並べました。採用する方の「これだけ残す」または一括ボタンで確定できます。', false);
                     } else {
-                        showNotice('録音音声の文字起こし（' + count + '件）を追加しました。', false);
+                        showNotice('話者推定付きの文字起こし（' + count + '件）を作成しました。話者タグをタップして手動修正もできます。', false);
                     }
                 } catch (err) {
                     showNotice('録音音声の文字起こしに失敗しました: ' + err.message, true);
@@ -2684,13 +2761,13 @@
                                             addCompareCard(
                                                 item.realtimeText || '',
                                                 item.postText || item.text || '',
-                                                item.speaker || '話者A',
+                                                item.speaker || speakers[0],
                                                 item.timestamp || '',
                                                 item.selectedChoice || 'post',
                                                 true
                                             );
                                         } else if (item.text) {
-                                            addTranscriptCard(String(item.text), item.speaker || '話者A', item.timestamp || '', true);
+                                            addTranscriptCard(String(item.text), item.speaker || '', item.timestamp || '', true, false);
                                         }
                                     });
                                     if (typeof d.minutes === 'string' && d.minutes.trim()) {
@@ -2801,7 +2878,7 @@
                         } else if (transcriptZone) {
                             transcriptZone.classList.add('highlighted');
                             setTimeout(function () { transcriptZone.classList.remove('highlighted'); }, 1500);
-                            showNotice('録音音声または「📁」で読み込んだ音声がある場合は文字起こしを実行します。リアルタイム文字起こし中は自動でカード化されます。', false);
+                            showNotice('録音音声または「📁」で読み込んだ音声がある場合は話者推定付きで文字起こしを実行します。リアルタイム文字起こし中は会話ごとにカード化されます。', false);
                         }
                     });
                 }
@@ -2968,9 +3045,9 @@
                 });
 
                 sampleBtn.addEventListener('click', function () {
-                    addTranscriptCard('本日の定例会議を始めます。来月のスケジュールと優先順位を確認しましょう。', null, null, false, true);
-                    addTranscriptCard('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', null, null, false, true);
-                    addTranscriptCard('私がサンプルデータの確認と、次回の確認事項の整理を担当します。', null, null, false, true);
+                    addRealtimeUtterance('本日の定例会議を始めます。来月のスケジュールと優先順位を確認しましょう。', null, false);
+                    addRealtimeUtterance('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', null, false);
+                    addRealtimeUtterance('サンプルデータの確認と、次回の確認事項の整理を担当します。', null, false);
                     settingsModal.classList.remove('open');
                     hideNotice();
                 });
