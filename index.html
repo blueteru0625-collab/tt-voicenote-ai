@@ -3371,19 +3371,22 @@
                 if (openDriveLocationBtn) {
                     openDriveLocationBtn.disabled = true;
                 }
+                const win = window.open('', '_blank', 'noopener,noreferrer');
                 try {
                     const res = await callGasGet('action=getFolderUrl');
                     const folderUrl = res && (res.url || res.folderUrl);
                     if (!folderUrl) {
+                        if (win && !win.closed) win.close();
                         throw new Error('フォルダURLを取得できませんでした。GAS側を最新バージョンで再デプロイしてください。');
                     }
-                    const win = window.open(folderUrl, '_blank', 'noopener,noreferrer');
-                    if (!win) {
-                        showNotice('別ウィンドウが開けませんでした。ブラウザのポップアップブロック設定をご確認ください。', true);
-                    } else {
+                    if (win && !win.closed) {
+                        win.location.replace(folderUrl);
                         showNotice('Google Drive の保存フォルダ（' + (res.name || 'TT_VoiceNote_AI') + '）を別ウィンドウで開きました。', false);
+                    } else {
+                        showNotice('別ウィンドウが開けませんでした。ブラウザのポップアップブロック設定をご確認ください。', true);
                     }
                 } catch (err) {
+                    if (win && !win.closed) win.close();
                     showNotice('保存場所を開けませんでした: ' + err.message, true);
                 } finally {
                     if (openDriveLocationBtn) {
