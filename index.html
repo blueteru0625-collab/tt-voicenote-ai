@@ -757,11 +757,11 @@
             border: 1px solid var(--border-color);
             border-radius: 8px;
             padding: 8px 10px;
-            display: none;
+            display: flex;
+            flex-wrap: wrap;
             align-items: center;
             gap: 8px;
         }
-        .audio-bar.show { display: flex; }
         .audio-bar audio { flex: 1; min-width: 140px; height: 34px; }
         .audio-recording-badge {
             flex: 1;
@@ -1136,6 +1136,12 @@
                         <span>リアルタイム文字起こし ON/OFF</span>
                     </label>
                 </div>
+
+                <div id="audioBar" class="audio-bar">
+                    <span id="audioRecordingBadge" class="audio-recording-badge" style="display:none;">録音中... 停止後に再生・Drive保存ができます</span>
+                    <audio id="recordedAudioPlayer" controls></audio>
+                    <button id="driveSaveAudioBtn" class="btn-primary" type="button" disabled>音声Drive保存</button>
+                </div>
             </section>
 
             <nav id="modeTabBar" class="mode-tab-bar" role="tablist" aria-label="表示モード切り替え">
@@ -1172,12 +1178,6 @@
                     <div class="meeting-name-row">
                         <label class="meeting-name-label" for="sessionTitleInput">録音された会議名</label>
                         <input id="sessionTitleInput" class="session-title-input" type="text" placeholder="例: 定例ミーティング">
-                    </div>
-
-                    <div id="audioBar" class="audio-bar">
-                        <span id="audioRecordingBadge" class="audio-recording-badge" style="display:none;">録音中... 停止後に再生・文字起こしできます</span>
-                        <audio id="recordedAudioPlayer" controls></audio>
-                        <button id="driveSaveAudioBtn" class="btn-sub" type="button" disabled>音声Drive保存</button>
                     </div>
 
                     <div id="transcriptArea" class="transcript-container"></div>
@@ -1346,7 +1346,7 @@
                 meeting_memo: '打ち合わせメモ向け'
             };
             const AUDIO_EXT_REGEX = /\.(webm|m4a|mp3|wav|ogg|aac)$/i;
-            const MAX_RECOGNITION_FAILURES = 5;
+            const MAX_RECOGNITION_FAILURES = 4;
 
             const appShell = document.getElementById('appShell');
             const sidebar = document.getElementById('sidebar');
@@ -1474,6 +1474,12 @@
             let isRecognitionStarting = false;
             let consecutiveErrors = 0;
             let lastInterimText = '';
+            let speechRecognitionProducedText = false;
+
+            // Gemini chunked realtime fallback state (for Android / devices where SpeechRecognition conflicts with MediaRecorder)
+            let geminiRealtimeTimer = null;
+            let geminiRealtimeInFlight = false;
+            let geminiRealtimeLastChunkIdx = 0;
 
             let micStream = null;
             let mediaRecorder = null;
@@ -2029,19 +2035,18 @@
             function syncAudioBarState() {
                 const hasAudio = Boolean(lastAudioBlob);
                 if (isRecording) {
-                    audioBar.classList.add('show');
                     audioRecordingBadge.style.display = 'inline';
+                    audioRecordingBadge.textContent = '録音中... 停止後に再生・Drive保存ができます';
                     recordedAudioPlayer.style.display = 'none';
                     driveSaveAudioBtn.disabled = true;
                 } else if (hasAudio) {
-                    audioBar.classList.add('show');
                     audioRecordingBadge.style.display = 'none';
                     recordedAudioPlayer.style.display = 'block';
                     driveSaveAudioBtn.disabled = false;
                 } else {
-                    audioBar.classList.remove('show');
-                    audioRecordingBadge.style.display = 'none';
-                    recordedAudioPlayer.style.display = 'block';
+                    audioRecordingBadge.style.display = 'inline';
+                    audioRecordingBadge.textContent = '録音停止または音声読込後に、ここから再生・Drive保存できます';
+                    recordedAudioPlayer.style.display = 'none';
                     driveSaveAudioBtn.disabled = true;
                 }
                 if (meetingTranscribeBtn) {
@@ -2849,7 +2854,7 @@
                     setAudioSource(file, file.name);
                     persistCurrentSession(true);
                     switchTab('transcribe');
-                    showNotice('音声ファイル「' + file.name + '」を読み込みました。「文字起こし」ボタンを押すと話者推定付きで文字起こしします。', false);
+                    showNotice('音声ファイル「' + file.name + '」を読み込みました。録音コントロールの「音声Drive保存」または「文字起こし」をご利用いただけます。', false);
                     fileInput.value = '';
                 }
             }
@@ -2910,6 +2915,84 @@
                 timeDisplay.textContent = hours + ':' + minutes + ':' + seconds;
             }
 
+            function stopGeminiRealtimeFallback() {
+                if (geminiRealtimeTimer) {
+                    clearInterval(geminiRealtimeTimer);
+                    geminiRealtimeTimer = null;
+                }
+                geminiRealtimeInFlight = false;
+            }
+
+            async function runGeminiRealtimeChunkCheck() {
+                if (!isRecording || isPaused || !useRealtimeRecognition) return;
+                if (speechRecognitionProducedText) return;
+                if (geminiRealtimeInFlight) return;
+                const apiKey = getApiKey();
+                if (!apiKey) return;
+                if (recordedChunks.length <= geminiRealtimeLastChunkIdx) return;
+
+                const newChunks = recordedChunks.slice(geminiRealtimeLastChunkIdx);
+                const startIdx = geminiRealtimeLastChunkIdx;
+                const mime = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
+                const headerChunk = startIdx > 0 && recordedChunks[0] ? [recordedChunks[0]] : [];
+                const sliceBlob = new Blob(headerChunk.concat(newChunks), { type: mime });
+                if (sliceBlob.size < 4000) return;
+
+                geminiRealtimeInFlight = true;
+                try {
+                    const b64 = await blobToBase64(sliceBlob);
+                    const words = getCustomWordsList();
+                    const prompt = [
+                        'この短い音声クリップの日本語発話を正確に文字起こししてください。',
+                        '無音や雑音のみで発話がない場合は何も出力せず空文字を返してください。',
+                        '説明・記号・話者ラベルは付けず、聞き取れた会話テキストのみを1〜2行で出力してください。',
+                        words.length ? ('重要ワード: ' + words.join(', ')) : ''
+                    ].filter(Boolean).join('\n');
+
+                    const res = await fetch(
+                        'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent?key=' + encodeURIComponent(apiKey),
+                        {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: [{
+                                    parts: [
+                                        { text: prompt },
+                                        { inlineData: { mimeType: mime, data: b64 } }
+                                    ]
+                                }]
+                            })
+                        }
+                    );
+                    if (res.ok) {
+                        const data = await res.json();
+                        const text = (data.candidates &&
+                            data.candidates[0] &&
+                            data.candidates[0].content &&
+                            data.candidates[0].content.parts &&
+                            data.candidates[0].content.parts[0] &&
+                            data.candidates[0].content.parts[0].text) || '';
+                        const cleaned = applyCustomWordsCorrection(text.trim());
+                        if (cleaned && !speechRecognitionProducedText) {
+                            addRealtimeUtterance(cleaned, null, false);
+                        }
+                        geminiRealtimeLastChunkIdx = recordedChunks.length;
+                    }
+                } catch (e) {
+                    // チャンク失敗時は次周期で再試行
+                } finally {
+                    geminiRealtimeInFlight = false;
+                }
+            }
+
+            function startGeminiRealtimeFallback() {
+                stopGeminiRealtimeFallback();
+                geminiRealtimeLastChunkIdx = 0;
+                geminiRealtimeTimer = setInterval(function () {
+                    runGeminiRealtimeChunkCheck();
+                }, 6500);
+            }
+
             function clearRecognitionTimers() {
                 if (restartTimer) {
                     clearTimeout(restartTimer);
@@ -2937,9 +3020,12 @@
                     recognition = null;
                 }
                 if (isRecording && !isPaused) {
-                    statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
+                    const hasApiKey = Boolean(getApiKey());
+                    statusText.textContent = (useRealtimeRecognition && hasApiKey)
+                        ? '録音・AIリアルタイム認識中...'
+                        : 'マイク録音中（停止後に文字起こし可）';
                 }
-                if (reasonMessage) {
+                if (reasonMessage && !getApiKey()) {
                     showNotice(reasonMessage, false);
                 }
             }
@@ -2948,7 +3034,7 @@
                 consecutiveErrors += 1;
                 if (consecutiveErrors >= MAX_RECOGNITION_FAILURES) {
                     disableRecognitionForSession(
-                        '音声認識（' + codeLabel + '）が利用できないためリアルタイム認識を停止しました。録音停止後に「文字起こし」をご利用ください。'
+                        'ブラウザの音声認識（' + codeLabel + '）が利用できないため停止しました。録音停止後に「文字起こし」をご利用ください。'
                     );
                     return false;
                 }
@@ -2974,6 +3060,7 @@
 
                 rec.onresult = function (event) {
                     consecutiveErrors = 0;
+                    speechRecognitionProducedText = true;
                     let interimTranscript = '';
                     for (let i = event.resultIndex; i < event.results.length; ++i) {
                         const rawText = event.results[i][0].transcript;
@@ -3002,7 +3089,7 @@
                             if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession && useRealtimeRecognition) {
                                 safeStartRecognition(false);
                             }
-                        }, 60);
+                        }, 180);
                     }
                 };
 
@@ -3026,7 +3113,7 @@
                             if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession && useRealtimeRecognition) {
                                 safeStartRecognition(true);
                             }
-                        }, 300);
+                        }, 350);
                     }
                 };
 
@@ -3068,7 +3155,7 @@
                         if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession && useRealtimeRecognition) {
                             safeStartRecognition(true);
                         }
-                    }, 400);
+                    }, 450);
                     return;
                 }
 
@@ -3125,6 +3212,7 @@
                 hideNotice();
                 consecutiveErrors = 0;
                 recognitionDisabledForSession = false;
+                speechRecognitionProducedText = false;
                 useRealtimeRecognition = Boolean(realtimeToggle && realtimeToggle.checked);
                 setRealtimeEnabled(useRealtimeRecognition);
 
@@ -3171,12 +3259,21 @@
 
                     if (useRealtimeRecognition) {
                         switchTab('realtime');
+                        startGeminiRealtimeFallback();
                         if (!SpeechRecognitionCtor) {
                             recognitionDisabledForSession = true;
-                            statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
-                            showNotice('このブラウザはリアルタイム音声認識に非対応のため録音のみ行います。停止後に「文字起こし」をご利用ください。', false);
+                            statusText.textContent = getApiKey()
+                                ? '録音・AIリアルタイム認識中...'
+                                : 'マイク録音中（停止後に文字起こし可）';
+                            if (!getApiKey()) {
+                                showNotice('このブラウザは音声認識APIに非対応です。設定からGemini APIキーを登録するとリアルタイム文字起こしが有効になります。', false);
+                            }
                         } else {
-                            safeStartRecognition(true);
+                            setTimeout(function () {
+                                if (isRecording && !isPaused && useRealtimeRecognition) {
+                                    safeStartRecognition(true);
+                                }
+                            }, 250);
                             statusText.textContent = '録音・認識中...';
                         }
                     } else {
@@ -3195,6 +3292,7 @@
                 isPaused = false;
                 isRecognitionStarting = false;
                 clearRecognitionTimers();
+                stopGeminiRealtimeFallback();
                 flushInterimToFinal();
 
                 if (recognition) {
@@ -3230,6 +3328,7 @@
                     isPaused = true;
                     isRecognitionStarting = false;
                     clearRecognitionTimers();
+                    stopGeminiRealtimeFallback();
                     flushInterimToFinal();
                     elapsedBeforePause += Date.now() - startTime;
                     clearInterval(timerInterval);
@@ -3244,9 +3343,14 @@
                     isPaused = false;
                     startTime = Date.now();
                     timerInterval = setInterval(updateTimer, 500);
-                    if (useRealtimeRecognition && !recognitionDisabledForSession) {
-                        safeStartRecognition(true);
-                        statusText.textContent = '録音・認識中...';
+                    if (useRealtimeRecognition) {
+                        startGeminiRealtimeFallback();
+                        if (!recognitionDisabledForSession) {
+                            safeStartRecognition(true);
+                            statusText.textContent = '録音・認識中...';
+                        } else {
+                            statusText.textContent = getApiKey() ? '録音・AIリアルタイム認識中...' : 'マイク録音中（停止後に文字起こし可）';
+                        }
                     } else {
                         statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
                     }
