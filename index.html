@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#ff7f50">
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./icon.png">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <style>
         :root {
             --primary-color: #d84315;
@@ -1100,8 +1101,8 @@
 
                 <div class="drive-group-box" aria-label="Googleドライブ関連">
                     <div class="drive-group-header">
-                        <span class="drive-group-title">Googleドライブ関連</span>
-                        <span id="driveAutoSaveStatus" class="drive-auto-status">自動保存: 有効</span>
+                        <span class="drive-group-title">Googleドライブ（直接API）</span>
+                        <span id="driveAutoSaveStatus" class="drive-auto-status">未接続</span>
                     </div>
                     <div class="drive-group-actions">
                         <button id="openDriveLocationBtn" class="btn-sub full-span" type="button">📂 保存データの場所を開く</button>
@@ -1226,7 +1227,7 @@
                         </div>
                     </div>
                     <div id="minutesOutput" class="minutes-box">文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。
-右上の「⚙」からGemini APIキーやGoogle Drive連携URLを設定できます。</div>
+右上の「⚙」からGemini APIキーやGoogle OAuth クライアントIDを設定できます。</div>
                 </div>
             </section>
         </main>
@@ -1249,13 +1250,15 @@
 
     <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal">
-            <h2 id="modalTitle">設定・Google Drive 共有</h2>
+            <h2 id="modalTitle">設定・Google Drive 直接連携</h2>
 
             <div class="section-block">
-                <label for="gasUrlInput">Google Apps Script ウェブアプリURL（Google Drive 連携用）</label>
-                <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+                <label for="gasUrlInput">Google OAuth クライアント ID（Google Drive API 用）</label>
+                <input id="gasUrlInput" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com">
+                <p class="helper-note">リンク共有を使わず、ご自身のGoogleアカウント認証でDriveフォルダ「TT_VoiceNote_AI」に直接アクセスします。</p>
                 <div class="modal-actions" style="justify-content: flex-start; margin-top: 8px;">
-                    <button id="driveSaveSettingsBtn" class="btn-primary" type="button">Driveへ設定を保存</button>
+                    <button id="googleSignInBtn" class="btn-primary" type="button">Googleアカウント連携</button>
+                    <button id="driveSaveSettingsBtn" class="btn-sub" type="button">Driveへ設定を保存</button>
                     <button id="driveLoadSettingsBtn" class="btn-sub" type="button">Driveから設定を読込</button>
                 </div>
                 <label class="checkbox-row">
@@ -1305,7 +1308,7 @@
     <div id="driveListModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="driveListTitle">
         <div class="modal">
             <h2 id="driveListTitle">Google Drive の保存済み履歴・音声</h2>
-            <p class="helper-note">フォルダ「TT_VoiceNote_AI」内の履歴ファイルおよび音声ファイル（.webm 等）です。音声を開いたあと「文字起こし」を押すと話者推定付きで文字起こしできます。</p>
+            <p class="helper-note">フォルダ「TT_VoiceNote_AI」内の履歴ファイルおよび音声ファイル（.webm 等）です。Google Drive API から直接高速取得します。</p>
             <div id="driveFileList" class="drive-file-list"></div>
             <div class="modal-actions">
                 <button id="closeDriveListBtn" class="btn-sub" type="button">閉じる</button>
@@ -1316,9 +1319,12 @@
     <script>
         (function () {
             const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+            const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+            const DRIVE_FOLDER_NAME = 'TT_VoiceNote_AI';
+            const SETTINGS_FILE_NAME = 'settings.json';
 
             const STORAGE_KEYS = {
-                gasUrl: 'tt_voicenote_gas_url',
+                gasUrl: 'tt_voicenote_google_client_id',
                 apiKey: 'tt_voicenote_api_key',
                 template: 'tt_voicenote_template',
                 speakers: 'tt_voicenote_speakers',
@@ -1341,8 +1347,6 @@
             };
             const AUDIO_EXT_REGEX = /\.(webm|m4a|mp3|wav|ogg|aac)$/i;
             const MAX_RECOGNITION_FAILURES = 5;
-            const AUTO_SAVE_INTERVAL_MS = 60000;
-            const AUTO_SAVE_COOLDOWN_MS = 20000;
 
             const appShell = document.getElementById('appShell');
             const sidebar = document.getElementById('sidebar');
@@ -1367,6 +1371,7 @@
 
             const openDriveLocationBtn = document.getElementById('openDriveLocationBtn');
             const driveAutoSaveStatus = document.getElementById('driveAutoSaveStatus');
+            const googleSignInBtn = document.getElementById('googleSignInBtn');
 
             const newFolderModal = document.getElementById('newFolderModal');
             const modalNewFolderInput = document.getElementById('modalNewFolderInput');
@@ -1497,10 +1502,236 @@
             let isSelectMode = false;
             let selectedSessionIds = new Set();
 
-            let lastAutoSavedContentHash = '';
-            let lastAutoSaveAt = 0;
-            let autoSaveInFlight = false;
-            let autoSaveDebounceTimer = null;
+            // Google Drive API (OAuth) state
+            let googleAccessToken = '';
+            let googleTokenExpiresAt = 0;
+            let driveFolderIdCache = '';
+
+            function getClientId() {
+                return ((gasUrlInput && gasUrlInput.value) || localStorage.getItem(STORAGE_KEYS.gasUrl) || '').trim();
+            }
+
+            function getApiKey() {
+                return ((apiKeyInput && apiKeyInput.value) || localStorage.getItem(STORAGE_KEYS.apiKey) || '').trim();
+            }
+
+            function syncDriveConnectionBadge() {
+                if (!driveAutoSaveStatus) return;
+                const hasToken = Boolean(googleAccessToken && Date.now() < googleTokenExpiresAt - 10000);
+                driveAutoSaveStatus.textContent = hasToken ? 'API接続済' : (getClientId() ? '未連携' : 'ID未設定');
+            }
+
+            function requestGoogleAccessToken(interactive) {
+                return new Promise(function (resolve, reject) {
+                    const clientId = getClientId();
+                    if (!clientId) {
+                        reject(new Error('右上の「⚙」から Google OAuth クライアント ID を入力してください。'));
+                        return;
+                    }
+                    if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+                        reject(new Error('Google 認証ライブラリ（GIS）の読み込みが完了していません。通信環境や広告ブロックをご確認ください。'));
+                        return;
+                    }
+                    const tokenClient = window.google.accounts.oauth2.initTokenClient({
+                        client_id: clientId,
+                        scope: DRIVE_SCOPE,
+                        callback: function (resp) {
+                            if (resp && resp.error) {
+                                reject(new Error('Google 認証エラー: ' + (resp.error_description || resp.error)));
+                                return;
+                            }
+                            if (!resp || !resp.access_token) {
+                                reject(new Error('アクセストークンを取得できませんでした。'));
+                                return;
+                            }
+                            googleAccessToken = resp.access_token;
+                            const expiresInSec = Number(resp.expires_in || 3600);
+                            googleTokenExpiresAt = Date.now() + expiresInSec * 1000;
+                            syncDriveConnectionBadge();
+                            resolve(googleAccessToken);
+                        }
+                    });
+                    tokenClient.requestAccessToken({ prompt: interactive ? 'consent' : '' });
+                });
+            }
+
+            async function ensureGoogleToken(allowInteractive) {
+                if (googleAccessToken && Date.now() < googleTokenExpiresAt - 15000) {
+                    return googleAccessToken;
+                }
+                if (allowInteractive === false) {
+                    throw new Error('Googleアカウントの認証が必要です。「Googleアカウント連携」または各Drive操作からログインしてください。');
+                }
+                try {
+                    return await requestGoogleAccessToken(false);
+                } catch (e) {
+                    return await requestGoogleAccessToken(true);
+                }
+            }
+
+            async function driveApiFetch(url, options) {
+                const token = await ensureGoogleToken(true);
+                const opts = Object.assign({}, options || {});
+                opts.headers = Object.assign({}, opts.headers || {}, {
+                    'Authorization': 'Bearer ' + token
+                });
+                let res = await fetch(url, opts);
+                if (res.status === 401) {
+                    googleAccessToken = '';
+                    googleTokenExpiresAt = 0;
+                    const freshToken = await requestGoogleAccessToken(true);
+                    opts.headers['Authorization'] = 'Bearer ' + freshToken;
+                    res = await fetch(url, opts);
+                }
+                return res;
+            }
+
+            function escapeDriveQuery(str) {
+                return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            }
+
+            async function getOrCreateDriveFolderId() {
+                if (driveFolderIdCache) return driveFolderIdCache;
+                const q = "name = '" + escapeDriveQuery(DRIVE_FOLDER_NAME) +
+                    "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+                const listUrl = 'https://www.googleapis.com/drive/v3/files?q=' +
+                    encodeURIComponent(q) + '&fields=files(id,name)&pageSize=10';
+                const res = await driveApiFetch(listUrl);
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error((data.error && data.error.message) || 'Driveフォルダの検索に失敗しました。');
+                }
+                if (data.files && data.files.length > 0) {
+                    driveFolderIdCache = data.files[0].id;
+                    return driveFolderIdCache;
+                }
+                const createRes = await driveApiFetch('https://www.googleapis.com/drive/v3/files', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: DRIVE_FOLDER_NAME,
+                        mimeType: 'application/vnd.google-apps.folder'
+                    })
+                });
+                const created = await createRes.json();
+                if (!createRes.ok || !created.id) {
+                    throw new Error((created.error && created.error.message) || 'Driveフォルダの作成に失敗しました。');
+                }
+                driveFolderIdCache = created.id;
+                return driveFolderIdCache;
+            }
+
+            async function findDriveFileByName(folderId, fileName) {
+                const q = "name = '" + escapeDriveQuery(fileName) +
+                    "' and '" + escapeDriveQuery(folderId) + "' in parents and trashed = false";
+                const url = 'https://www.googleapis.com/drive/v3/files?q=' +
+                    encodeURIComponent(q) + '&fields=files(id,name,mimeType,size,modifiedTime)&pageSize=10';
+                const res = await driveApiFetch(url);
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error((data.error && data.error.message) || 'Driveファイルの検索に失敗しました。');
+                }
+                return (data.files && data.files[0]) || null;
+            }
+
+            async function upsertDriveTextFile(folderId, fileName, textContent, mimeType) {
+                const existing = await findDriveFileByName(folderId, fileName);
+                const actualMime = mimeType || 'application/json';
+                if (existing && existing.id) {
+                    const upRes = await driveApiFetch(
+                        'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent(existing.id) + '?uploadType=media',
+                        {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': actualMime + '; charset=UTF-8' },
+                            body: textContent
+                        }
+                    );
+                    const upData = await upRes.json();
+                    if (!upRes.ok) {
+                        throw new Error((upData.error && upData.error.message) || 'Driveファイルの更新に失敗しました。');
+                    }
+                    return upData;
+                }
+
+                const boundary = '-------TTVoiceNoteBoundary' + Date.now();
+                const metadata = JSON.stringify({
+                    name: fileName,
+                    parents: [folderId],
+                    mimeType: actualMime
+                });
+                const body =
+                    '--' + boundary + '\r\n' +
+                    'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+                    metadata + '\r\n' +
+                    '--' + boundary + '\r\n' +
+                    'Content-Type: ' + actualMime + '; charset=UTF-8\r\n\r\n' +
+                    textContent + '\r\n' +
+                    '--' + boundary + '--';
+
+                const createRes = await driveApiFetch(
+                    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name',
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
+                        body: body
+                    }
+                );
+                const created = await createRes.json();
+                if (!createRes.ok) {
+                    throw new Error((created.error && created.error.message) || 'Driveファイルの作成に失敗しました。');
+                }
+                return created;
+            }
+
+            async function uploadDriveBlobFile(folderId, fileName, blob) {
+                const boundary = '-------TTVoiceNoteAudioBoundary' + Date.now();
+                const metadataBlob = new Blob(
+                    [JSON.stringify({ name: fileName, parents: [folderId] })],
+                    { type: 'application/json' }
+                );
+                const audioBlob = blob.type ? blob : new Blob([blob], { type: 'audio/webm' });
+                const bodyBlob = new Blob([
+                    '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',
+                    metadataBlob,
+                    '\r\n--' + boundary + '\r\nContent-Type: ' + audioBlob.type + '\r\n\r\n',
+                    audioBlob,
+                    '\r\n--' + boundary + '--'
+                ], { type: 'multipart/related; boundary=' + boundary });
+
+                const res = await driveApiFetch(
+                    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size',
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
+                        body: bodyBlob
+                    }
+                );
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error((data.error && data.error.message) || '音声のDrive保存に失敗しました。');
+                }
+                return data;
+            }
+
+            async function downloadDriveBlobDirect(fileId, fallbackMime) {
+                const url = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media';
+                const res = await driveApiFetch(url);
+                if (!res.ok) {
+                    let errMsg = '音声ダウンロードに失敗しました (' + res.status + ')';
+                    try {
+                        const errJson = await res.json();
+                        if (errJson && errJson.error && errJson.error.message) errMsg = errJson.error.message;
+                    } catch (e) {}
+                    throw new Error(errMsg);
+                }
+                const rawBlob = await res.blob();
+                const type = rawBlob.type || fallbackMime || 'audio/webm';
+                return new Blob([rawBlob], { type: type });
+            }
+
+            function sanitizeFileName(name) {
+                return String(name || 'untitled').replace(/[\\/:*?"<>|]/g, '_').trim() || 'untitled';
+            }
 
             function isMobileViewport() {
                 return window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
@@ -2022,7 +2253,7 @@
                             return;
                         }
                         if (s.id !== currentSessionId) {
-                            persistCurrentSession(false, false);
+                            persistCurrentSession(false);
                         }
                         loadSessionById(s.id);
                         if (isMobileViewport()) {
@@ -2034,80 +2265,7 @@
                 });
             }
 
-            function scheduleAutoSaveToDrive(forceImmediate) {
-                if (!getGasUrl()) return;
-                if (autoSaveDebounceTimer) {
-                    clearTimeout(autoSaveDebounceTimer);
-                    autoSaveDebounceTimer = null;
-                }
-                const delay = forceImmediate ? 300 : 3000;
-                autoSaveDebounceTimer = setTimeout(function () {
-                    runAutoSaveToDrive(false);
-                }, delay);
-            }
-
-            async function runAutoSaveToDrive(isManual) {
-                const url = getGasUrl();
-                const items = getTranscriptItems();
-                if (!url || !items.length) return;
-
-                const title = ((sessionTitleInput && sessionTitleInput.value) || '').trim() || defaultMeetingTitle();
-                const minutes = minutesOutput.textContent || '';
-                const contentSignature = JSON.stringify({
-                    sessionId: currentSessionId,
-                    title: title,
-                    items: items,
-                    minutes: minutes
-                });
-                const now = Date.now();
-
-                if (!isManual) {
-                    if (autoSaveInFlight) return;
-                    if (contentSignature === lastAutoSavedContentHash) return;
-                    if (now - lastAutoSaveAt < AUTO_SAVE_COOLDOWN_MS) return;
-                }
-
-                autoSaveInFlight = true;
-                if (driveAutoSaveStatus) {
-                    driveAutoSaveStatus.textContent = '自動保存中...';
-                }
-                try {
-                    await callGasPost({
-                        action: 'saveTranscript',
-                        sessionId: currentSessionId,
-                        title: title,
-                        data: {
-                            sessionId: currentSessionId,
-                            title: title,
-                            savedAt: new Date().toISOString(),
-                            autoSaved: !isManual,
-                            items: items,
-                            minutes: minutes
-                        }
-                    });
-                    lastAutoSavedContentHash = contentSignature;
-                    lastAutoSaveAt = Date.now();
-                    const hhmm = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-                    if (driveAutoSaveStatus) {
-                        driveAutoSaveStatus.textContent = '自動保存済 ' + hhmm;
-                    }
-                    if (isManual) {
-                        showNotice('Google Drive に履歴「' + title + '」を保存しました。', false);
-                    }
-                } catch (err) {
-                    if (driveAutoSaveStatus) {
-                        driveAutoSaveStatus.textContent = '自動保存: 待機';
-                    }
-                    if (isManual) {
-                        showNotice(err.message, true);
-                    }
-                } finally {
-                    autoSaveInFlight = false;
-                }
-            }
-
-            function persistCurrentSession(forceCreateIfMissing, triggerDriveAutoSave) {
-                const shouldTriggerDrive = Boolean(triggerDriveAutoSave);
+            function persistCurrentSession(forceCreateIfMissing) {
                 if (!currentSessionId) {
                     if (!forceCreateIfMissing) return;
                     currentSessionId = generateSessionId();
@@ -2149,10 +2307,6 @@
                 writeAllSessions(sessions);
                 localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
                 renderSessionList();
-
-                if (shouldTriggerDrive && items.length > 0 && getGasUrl()) {
-                    scheduleAutoSaveToDrive(false);
-                }
             }
 
             function loadSessionById(sessionId) {
@@ -2177,23 +2331,22 @@
                     if (item.type === 'compare') {
                         const purePost = item.postText || (item.selectedChoice !== 'realtime' ? item.text : '') || '';
                         if (purePost) {
-                            addTranscriptCard(String(purePost), item.speaker || speakers[0], item.timestamp || '', true, false, 'post', false);
+                            addTranscriptCard(String(purePost), item.speaker || speakers[0], item.timestamp || '', true, false, 'post');
                         }
                     } else if (item.text && item.source !== 'realtime') {
-                        addTranscriptCard(String(item.text), item.speaker || '', item.timestamp || '', true, false, item.source || 'post', false);
+                        addTranscriptCard(String(item.text), item.speaker || '', item.timestamp || '', true, false, item.source || 'post');
                     }
                 });
 
                 minutesOutput.textContent = (target.minutes && target.minutes.trim())
                     ? target.minutes
-                    : '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle Drive連携URLを設定できます。';
+                    : '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle OAuth クライアントIDを設定できます。';
 
                 setAudioSource(null, '');
                 rebuildRealtimeTabFromItems(target.items || []);
                 if (activeTab === 'summary_merged') {
                     rebuildCompareTabFromData();
                 }
-                lastAutoSavedContentHash = '';
                 renderSessionList();
                 hideNotice();
                 showNotice('ボイスメモ「' + (target.title || '無題の会議') + '」を読み込みました。そのまま編集できます。', false);
@@ -2203,7 +2356,7 @@
                 if (isRecording) {
                     stopRecording();
                 }
-                persistCurrentSession(false, false);
+                persistCurrentSession(false);
 
                 currentSessionId = generateSessionId();
                 localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
@@ -2218,12 +2371,11 @@
                 timeDisplay.textContent = '00:00:00';
                 recordedChunks = [];
                 setAudioSource(null, '');
-                lastAutoSavedContentHash = '';
 
                 if (sessionTitleInput) {
                     sessionTitleInput.value = defaultMeetingTitle();
                 }
-                minutesOutput.textContent = '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle Drive連携URLを設定できます。';
+                minutesOutput.textContent = '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle OAuth クライアントIDを設定できます。';
 
                 renderSessionList();
                 if (isMobileViewport()) {
@@ -2233,14 +2385,6 @@
                     hideNotice();
                     showNotice('新しい会議（新規録音）画面に切り替えました。リアルタイム文字起こしのON/OFFを確認し、「録音開始」を押してください。', false);
                 }
-            }
-
-            function getGasUrl() {
-                return ((gasUrlInput && gasUrlInput.value) || localStorage.getItem(STORAGE_KEYS.gasUrl) || '').trim();
-            }
-
-            function getApiKey() {
-                return ((apiKeyInput && apiKeyInput.value) || localStorage.getItem(STORAGE_KEYS.apiKey) || '').trim();
             }
 
             function loadSettings() {
@@ -2260,10 +2404,7 @@
                 renderFilterFolders();
                 renderClassifyDropdown();
                 syncFilterPeriodUi();
-
-                if (driveAutoSaveStatus) {
-                    driveAutoSaveStatus.textContent = getGasUrl() ? '自動保存: 有効' : '自動保存: URL未設定';
-                }
+                syncDriveConnectionBadge();
 
                 if (summarySourceSelect) {
                     const savedSrc = localStorage.getItem(STORAGE_KEYS.summarySource);
@@ -2299,7 +2440,14 @@
             }
 
             function saveLocalSettingsFromInputs() {
-                localStorage.setItem(STORAGE_KEYS.gasUrl, gasUrlInput.value.trim());
+                const prevClientId = localStorage.getItem(STORAGE_KEYS.gasUrl) || '';
+                const nextClientId = gasUrlInput.value.trim();
+                if (prevClientId !== nextClientId) {
+                    googleAccessToken = '';
+                    googleTokenExpiresAt = 0;
+                    driveFolderIdCache = '';
+                }
+                localStorage.setItem(STORAGE_KEYS.gasUrl, nextClientId);
                 localStorage.setItem(STORAGE_KEYS.apiKey, apiKeyInput.value.trim());
                 localStorage.setItem(STORAGE_KEYS.template, templateSelect.value);
                 const nextSpeakers = speakerInputs.map(function (inp, i) {
@@ -2349,7 +2497,7 @@
                 if (postBox) postBox.classList.toggle('selected', choice === 'post');
                 if (rtBtn) rtBtn.textContent = choice === 'realtime' ? '採用中' : 'リアルタイム採用';
                 if (postBtn) postBtn.textContent = choice === 'post' ? '採用中' : '後者採用';
-                persistCurrentSession(true, true);
+                persistCurrentSession(true);
             }
 
             function finalizeCompareCardKeeping(card, keepChoice) {
@@ -2382,7 +2530,7 @@
                     card.replaceWith(singleCard);
                 }
 
-                persistCurrentSession(true, true);
+                persistCurrentSession(true);
             }
 
             function getCardResolvedText(card) {
@@ -2421,19 +2569,19 @@
                         const idx = speakers.indexOf(speakerTagEl.textContent);
                         const nextIdx = (idx + 1) % speakers.length;
                         speakerTagEl.textContent = speakers[nextIdx];
-                        persistCurrentSession(true, true);
+                        persistCurrentSession(true);
                     });
                 }
                 editableEls.forEach(function (el) {
                     if (el) {
                         el.addEventListener('input', function () {
-                            persistCurrentSession(true, true);
+                            persistCurrentSession(true);
                         });
                     }
                 });
             }
 
-            function addRealtimeUtterance(text, customTimestamp, skipPersist, triggerDrive) {
+            function addRealtimeUtterance(text, customTimestamp, skipPersist) {
                 const cleaned = String(text || '').trim();
                 if (!cleaned) return;
                 if (currentInterimCard) {
@@ -2449,11 +2597,11 @@
                     rebuildCompareTabFromData();
                 }
                 if (!skipPersist) {
-                    persistCurrentSession(true, Boolean(triggerDrive));
+                    persistCurrentSession(true);
                 }
             }
 
-            function addTranscriptCard(text, customSpeaker, customTimestamp, skipPersist, recordRealtime, sourceType, triggerDrive) {
+            function addTranscriptCard(text, customSpeaker, customTimestamp, skipPersist, recordRealtime, sourceType) {
                 const cleaned = String(text || '').trim();
                 if (!cleaned) return;
                 if (currentInterimCard) {
@@ -2491,7 +2639,7 @@
                     rebuildCompareTabFromData();
                 }
                 if (!skipPersist) {
-                    persistCurrentSession(true, Boolean(triggerDrive));
+                    persistCurrentSession(true);
                 }
             }
 
@@ -2579,7 +2727,7 @@
 
             function flushInterimToFinal() {
                 if (lastInterimText && lastInterimText.trim()) {
-                    addRealtimeUtterance(lastInterimText.trim(), null, false, false);
+                    addRealtimeUtterance(lastInterimText.trim(), null, false);
                 } else {
                     if (currentInterimCard) {
                         currentInterimCard.remove();
@@ -2699,7 +2847,7 @@
                 const file = event.target.files && event.target.files[0];
                 if (file) {
                     setAudioSource(file, file.name);
-                    persistCurrentSession(true, false);
+                    persistCurrentSession(true);
                     switchTab('transcribe');
                     showNotice('音声ファイル「' + file.name + '」を読み込みました。「文字起こし」ボタンを押すと話者推定付きで文字起こしします。', false);
                     fileInput.value = '';
@@ -2831,7 +2979,7 @@
                         const rawText = event.results[i][0].transcript;
                         const corrected = applyCustomWordsCorrection(rawText);
                         if (event.results[i].isFinal) {
-                            addRealtimeUtterance(corrected, null, false, false);
+                            addRealtimeUtterance(corrected, null, false);
                         } else {
                             interimTranscript += corrected;
                         }
@@ -2936,7 +3084,7 @@
             function finalizeAudioBlob() {
                 if (!recordedChunks.length) {
                     syncAudioBarState();
-                    persistCurrentSession(true, false);
+                    persistCurrentSession(true);
                     return;
                 }
                 const mime = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
@@ -2944,7 +3092,7 @@
                 const blob = new Blob(recordedChunks, { type: mime });
                 const filename = 'voice_' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
                 setAudioSource(blob, filename);
-                persistCurrentSession(true, false);
+                persistCurrentSession(true);
             }
 
             function startMediaRecorder(stream) {
@@ -3003,7 +3151,7 @@
                         track.onended = function () {
                             if (isRecording) {
                                 finalizeAudioBlob();
-                                persistCurrentSession(true, false);
+                                persistCurrentSession(true);
                                 showNotice('画面オフや自動ロックなどにより端末側のマイク入力が終了したため、録音を停止しました（文字起こし下書きは保持されています）。', true);
                                 stopRecording();
                             }
@@ -3035,7 +3183,7 @@
                         statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
                     }
 
-                    persistCurrentSession(true, false);
+                    persistCurrentSession(true);
                 } catch (error) {
                     showNotice('録音を開始できませんでした: ' + (error && error.message ? error.message : 'マイク権限を確認してください。'), true);
                 }
@@ -3071,8 +3219,7 @@
                 currentInterimCard = null;
                 currentRealtimeInterimCard = null;
                 syncRecorderButtons();
-                persistCurrentSession(true, false);
-                scheduleAutoSaveToDrive(true);
+                persistCurrentSession(true);
 
                 statusText.textContent = '停止中';
             }
@@ -3108,6 +3255,19 @@
                     }
                 }
                 syncRecorderButtons();
+            }
+
+            function blobToBase64(blob) {
+                return new Promise(function (resolve, reject) {
+                    const reader = new FileReader();
+                    reader.onload = function () {
+                        const str = String(reader.result || '');
+                        const idx = str.indexOf(',');
+                        resolve(idx !== -1 ? str.slice(idx + 1) : str);
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(blob);
+                });
             }
 
             async function transcribeRecordedAudio() {
@@ -3185,9 +3345,9 @@
 
                     const nowLabel = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
                     entries.forEach(function (entry) {
-                        addTranscriptCard(entry.text, entry.speaker, nowLabel, true, false, 'post', false);
+                        addTranscriptCard(entry.text, entry.speaker, nowLabel, true, false, 'post');
                     });
-                    persistCurrentSession(true, true);
+                    persistCurrentSession(true);
                     showNotice('話者推定付きの文字起こし（' + entries.length + '件）を作成しました。比較・採用・修正は「文字起こし（まとめ）」タブで行えます。', false);
                 } catch (err) {
                     showNotice('録音音声の文字起こしに失敗しました: ' + err.message, true);
@@ -3199,84 +3359,12 @@
                 }
             }
 
-            async function callGasPost(payload) {
-                const url = getGasUrl();
-                if (!url) {
-                    throw new Error('設定（⚙）で Google Apps Script ウェブアプリURL を保存してください。');
-                }
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json();
-                if (data && data.ok === false) {
-                    throw new Error(data.error || 'Google Drive への保存に失敗しました。');
-                }
-                return data;
-            }
-
-            async function callGasGet(query) {
-                const url = getGasUrl();
-                if (!url) {
-                    throw new Error('設定（⚙）で Google Apps Script ウェブアプリURL を保存してください。');
-                }
-                const sep = url.indexOf('?') === -1 ? '?' : '&';
-                const res = await fetch(url + sep + query);
-                const data = await res.json();
-                if (data && data.ok === false) {
-                    throw new Error(data.error || 'Google Drive からの読み込みに失敗しました。');
-                }
-                return data;
-            }
-
-            function extractDriveFileList(res) {
-                if (Array.isArray(res)) return res;
-                if (res && Array.isArray(res.files)) return res.files;
-                if (res && Array.isArray(res.list)) return res.list;
-                if (res && Array.isArray(res.items)) return res.items;
-                if (res && Array.isArray(res.data)) return res.data;
-                return [];
-            }
-
             function formatBytes(bytes) {
                 const n = Number(bytes);
                 if (!n || n <= 0) return '';
                 if (n < 1024) return n + ' B';
                 if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
                 return (n / (1024 * 1024)).toFixed(1) + ' MB';
-            }
-
-            function blobToBase64(blob) {
-                return new Promise(function (resolve, reject) {
-                    const reader = new FileReader();
-                    reader.onload = function () {
-                        const str = String(reader.result || '');
-                        const idx = str.indexOf(',');
-                        resolve(idx !== -1 ? str.slice(idx + 1) : str);
-                    };
-                    reader.onerror = reject;
-                    reader.readAsDataURL(blob);
-                });
-            }
-
-            async function base64ToBlobFast(base64, mimeType) {
-                const cleanBase64 = String(base64 || '').replace(/[^A-Za-z0-9+/=]/g, '');
-                const type = mimeType || 'audio/webm';
-                try {
-                    const res = await fetch('data:' + type + ';base64,' + cleanBase64);
-                    if (res.ok) {
-                        return await res.blob();
-                    }
-                } catch (e) {}
-
-                const binary = atob(cleanBase64);
-                const len = binary.length;
-                const bytes = new Uint8Array(len);
-                for (let i = 0; i < len; i++) {
-                    bytes[i] = binary.charCodeAt(i);
-                }
-                return new Blob([bytes], { type: type });
             }
 
             function buildTemplateInstruction(tpl) {
@@ -3312,7 +3400,7 @@
                         '## ネクストアクション',
                         '・右上の「⚙」からGemini APIキーを設定すると、AIによる自動まとめが実行されます。'
                     ].join('\n');
-                    persistCurrentSession(true, false);
+                    persistCurrentSession(true);
                     showNotice('Gemini APIキーが未設定のため簡易表示を表示しました。設定からAPIキーを保存するとAIまとめが有効になります。', false);
                     return;
                 }
@@ -3356,7 +3444,7 @@
                         summaryZone.classList.add('highlighted');
                         setTimeout(function () { summaryZone.classList.remove('highlighted'); }, 1500);
                     }
-                    persistCurrentSession(true, true);
+                    persistCurrentSession(true);
                     showNotice('AIまとめを生成しました。', false);
                 } catch (err) {
                     showNotice('AIまとめの生成に失敗しました: ' + err.message, true);
@@ -3367,38 +3455,23 @@
             }
 
             async function handleOpenDriveLocation() {
-                const gasUrl = getGasUrl();
-                if (!gasUrl) {
-                    showNotice('Google Drive の保存場所を開くには、右上の「⚙」から Google Apps Script ウェブアプリURL を設定してください。', true);
-                    return;
-                }
-                if (openDriveLocationBtn) {
-                    openDriveLocationBtn.disabled = true;
-                }
+                if (openDriveLocationBtn) openDriveLocationBtn.disabled = true;
                 const win = window.open('', '_blank');
                 try {
-                    const res = await callGasGet('action=getFolderUrl');
-                    const folderUrl = res && (res.url || res.folderUrl);
-                    if (!folderUrl) {
-                        if (win && !win.closed) win.close();
-                        throw new Error('フォルダURLを取得できませんでした。GAS側を最新バージョンで再デプロイしてください。');
-                    }
+                    const folderId = await getOrCreateDriveFolderId();
+                    const folderUrl = 'https://drive.google.com/drive/folders/' + encodeURIComponent(folderId);
                     if (win && !win.closed) {
-                        try {
-                            win.opener = null;
-                        } catch (e) {}
+                        try { win.opener = null; } catch (e) {}
                         win.location.href = folderUrl;
-                        showNotice('Google Drive の保存フォルダ（' + (res.name || 'TT_VoiceNote_AI') + '）を別ウィンドウで開きました。', false);
+                        showNotice('Google Drive の保存フォルダ（' + DRIVE_FOLDER_NAME + '）を別ウィンドウで開きました。', false);
                     } else {
-                        showNotice('別ウィンドウを開けませんでした。ブラウザのポップアップブロック設定をご確認ください。', true);
+                        showNotice('別ウィンドウを開けませんでした。ポップアップブロック設定をご確認ください。', true);
                     }
                 } catch (err) {
                     if (win && !win.closed) win.close();
                     showNotice('保存場所を開けませんでした: ' + err.message, true);
                 } finally {
-                    if (openDriveLocationBtn) {
-                        openDriveLocationBtn.disabled = false;
-                    }
+                    if (openDriveLocationBtn) openDriveLocationBtn.disabled = false;
                 }
             }
 
@@ -3408,24 +3481,37 @@
                     showNotice('保存する文字起こし履歴がありません。', false);
                     return;
                 }
-                persistCurrentSession(true, false);
+                persistCurrentSession(true);
                 driveSaveTranscriptBtn.disabled = true;
                 driveSaveTranscriptBtn.textContent = '保存中...';
                 try {
-                    await runAutoSaveToDrive(true);
+                    const folderId = await getOrCreateDriveFolderId();
+                    const title = ((sessionTitleInput && sessionTitleInput.value) || '').trim() || defaultMeetingTitle();
+                    const filename = sanitizeFileName(title) + '.json';
+                    const payload = {
+                        sessionId: currentSessionId,
+                        title: title,
+                        savedAt: new Date().toISOString(),
+                        items: items,
+                        minutes: minutesOutput.textContent || ''
+                    };
+                    await upsertDriveTextFile(folderId, filename, JSON.stringify(payload, null, 2), 'application/json');
+                    showNotice('Google Drive に履歴「' + filename + '」を保存しました。', false);
+                } catch (err) {
+                    showNotice('履歴保存に失敗しました: ' + err.message, true);
                 } finally {
                     driveSaveTranscriptBtn.disabled = false;
                     driveSaveTranscriptBtn.textContent = 'ドライブへ履歴保存';
                 }
             }
 
-            async function openDriveAudioFile(fileId, fileName) {
+            async function openDriveAudioFile(fileId, fileName, mimeTypeHint) {
                 if (isRecording) {
                     stopRecording();
                 }
                 const hasExistingWork = transcriptArea.querySelectorAll('.transcript-card').length > 0 || Boolean(lastAudioBlob);
                 if (hasExistingWork) {
-                    persistCurrentSession(false, false);
+                    persistCurrentSession(false);
                     currentSessionId = generateSessionId();
                     localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
                     transcriptArea.innerHTML = '';
@@ -3434,108 +3520,52 @@
                     currentInterimCard = null;
                     currentRealtimeInterimCard = null;
                     lastInterimText = '';
-                    minutesOutput.textContent = '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle Drive連携URLを設定できます。';
+                    minutesOutput.textContent = '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle OAuth クライアントIDを設定できます。';
                 }
 
-                const chunkSize = 2400000;
-                const concurrency = 4;
-                let actualName = fileName || 'recording.webm';
-                let mimeType = 'audio/webm';
-
-                showNotice('Google Drive から音声を読み込み中（1/1）...', false);
-
-                const firstPart = await callGasGet(
-                    'action=loadAudio&fileId=' + encodeURIComponent(fileId) +
-                    '&offset=0&chunkSize=' + encodeURIComponent(String(chunkSize))
-                );
-                if (!firstPart || typeof firstPart.base64Chunk !== 'string') {
-                    throw new Error('音声データの取得に失敗しました。GAS側のデプロイが最新かご確認ください。');
-                }
-                if (firstPart.name) actualName = firstPart.name;
-                if (firstPart.mimeType) mimeType = firstPart.mimeType;
-
-                const effectiveChunkSize = Number(firstPart.chunkSize) || chunkSize;
-                const totalLength = Number(firstPart.totalLength) || firstPart.base64Chunk.length;
-                const offsets = [];
-                for (let pos = firstPart.base64Chunk.length; pos < totalLength; pos += effectiveChunkSize) {
-                    offsets.push(pos);
-                }
-
-                const chunkMap = new Map();
-                chunkMap.set(0, firstPart.base64Chunk);
-
-                const totalChunks = 1 + offsets.length;
-                let completedChunks = 1;
-                if (totalChunks > 1) {
-                    showNotice('Google Drive から音声を読み込み中（' + completedChunks + '/' + totalChunks + '）...', false);
-                }
-
-                let cursor = 0;
-                async function worker() {
-                    while (cursor < offsets.length) {
-                        const idx = cursor++;
-                        const off = offsets[idx];
-                        const part = await callGasGet(
-                            'action=loadAudio&fileId=' + encodeURIComponent(fileId) +
-                            '&offset=' + encodeURIComponent(String(off)) +
-                            '&chunkSize=' + encodeURIComponent(String(effectiveChunkSize))
-                        );
-                        if (!part || typeof part.base64Chunk !== 'string') {
-                            throw new Error('音声チャンクの取得に失敗しました。');
-                        }
-                        if (part.name) actualName = part.name;
-                        if (part.mimeType) mimeType = part.mimeType;
-                        chunkMap.set(off, part.base64Chunk);
-                        completedChunks += 1;
-                        showNotice('Google Drive から音声を読み込み中（' + completedChunks + '/' + totalChunks + '）...', false);
-                    }
-                }
-
-                if (offsets.length > 0) {
-                    const workers = [];
-                    const workerCount = Math.min(concurrency, offsets.length);
-                    for (let w = 0; w < workerCount; w++) {
-                        workers.push(worker());
-                    }
-                    await Promise.all(workers);
-                }
-
-                const orderedParts = [chunkMap.get(0) || ''];
-                offsets.forEach(function (off) {
-                    orderedParts.push(chunkMap.get(off) || '');
-                });
-                const base64Combined = orderedParts.join('');
-                if (!base64Combined) {
-                    throw new Error('音声データが空でした。');
-                }
-
-                showNotice('音声データを展開中...', false);
-                const typedBlob = await base64ToBlobFast(base64Combined, mimeType);
+                const actualName = fileName || 'recording.webm';
+                showNotice('Google Drive から音声「' + actualName + '」を直接取得中...', false);
+                const typedBlob = await downloadDriveBlobDirect(fileId, mimeTypeHint || 'audio/webm');
 
                 if (sessionTitleInput) {
                     sessionTitleInput.value = actualName.replace(AUDIO_EXT_REGEX, '');
                 }
                 setAudioSource(typedBlob, actualName);
-                persistCurrentSession(true, false);
+                persistCurrentSession(true);
                 switchTab('transcribe');
-                showNotice('Google Drive から音声「' + actualName + '」を読み込みました。再生確認や「文字起こし」ボタンから話者推定付き文字起こしができます。', false);
+                showNotice('Google Drive から音声「' + actualName + '」を読み込みました。', false);
             }
 
             async function handleDriveLoadTranscript() {
                 driveLoadTranscriptBtn.disabled = true;
                 driveLoadTranscriptBtn.textContent = '取得中...';
                 try {
-                    const res = await callGasGet('action=list');
-                    const files = extractDriveFileList(res);
+                    const folderId = await getOrCreateDriveFolderId();
+                    const q = "'" + escapeDriveQuery(folderId) + "' in parents and trashed = false";
+                    const listUrl = 'https://www.googleapis.com/drive/v3/files?q=' +
+                        encodeURIComponent(q) +
+                        '&fields=files(id,name,mimeType,size,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=100';
+                    const res = await driveApiFetch(listUrl);
+                    const data = await res.json();
+                    if (!res.ok) {
+                        throw new Error((data.error && data.error.message) || 'ファイル一覧の取得に失敗しました。');
+                    }
+
+                    const files = (data.files || []).filter(function (f) {
+                        const fname = f.name || '';
+                        if (fname === SETTINGS_FILE_NAME || fname === 'tt_voicenote_settings.json') return false;
+                        return /\.json$/i.test(fname) || AUDIO_EXT_REGEX.test(fname);
+                    });
+
                     driveFileList.innerHTML = '';
                     if (!files.length) {
-                        driveFileList.innerHTML = '<p class="helper-note">保存済みの履歴ファイルや音声ファイルが見つかりませんでした。「TT_VoiceNote_AI」フォルダ内にファイルがあるか、GAS側が最新バージョンでデプロイされているかご確認ください。</p>';
+                        driveFileList.innerHTML = '<p class="helper-note">フォルダ「TT_VoiceNote_AI」内に履歴ファイルや音声ファイルが見つかりませんでした。</p>';
                     } else {
                         files.forEach(function (f) {
-                            const fileId = f.id || f.fileId || f.name;
-                            const fileName = f.name || f.title || String(fileId);
-                            const isAudio = f.type === 'audio' || AUDIO_EXT_REGEX.test(fileName);
-                            const updatedLabel = f.updatedAt ? new Date(f.updatedAt).toLocaleString('ja-JP') : '';
+                            const fileId = f.id;
+                            const fileName = f.name || String(fileId);
+                            const isAudio = AUDIO_EXT_REGEX.test(fileName) || String(f.mimeType || '').indexOf('audio/') === 0;
+                            const updatedLabel = f.modifiedTime ? new Date(f.modifiedTime).toLocaleString('ja-JP') : '';
                             const sizeLabel = isAudio ? formatBytes(f.size) : '';
                             const metaText = [updatedLabel, sizeLabel].filter(Boolean).join(' / ');
                             const badgeHtml = isAudio
@@ -3557,11 +3587,14 @@
                                 openBtn.textContent = '読込中...';
                                 try {
                                     if (isAudio) {
-                                        await openDriveAudioFile(fileId, fileName);
+                                        await openDriveAudioFile(fileId, fileName, f.mimeType);
                                         driveListModal.classList.remove('open');
                                     } else {
-                                        const fileRes = await callGasGet('action=loadFile&fileId=' + encodeURIComponent(fileId) + '&name=' + encodeURIComponent(fileName));
-                                        const d = (fileRes && fileRes.data) || fileRes || {};
+                                        const dlRes = await driveApiFetch(
+                                            'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media'
+                                        );
+                                        if (!dlRes.ok) throw new Error('履歴ファイルの読み込みに失敗しました。');
+                                        const d = await dlRes.json();
                                         currentSessionId = generateSessionId();
                                         if (sessionTitleInput) {
                                             sessionTitleInput.value = d.title || fileName.replace(/\.json$/i, '');
@@ -3575,7 +3608,7 @@
                                                 ? ((item.selectedChoice === 'realtime' ? item.realtimeText : item.postText) || item.postText || item.realtimeText || item.text || '')
                                                 : (item.text || '');
                                             if (pureText && item.source !== 'realtime') {
-                                                addTranscriptCard(String(pureText), item.speaker || '', item.timestamp || '', true, false, 'post', false);
+                                                addTranscriptCard(String(pureText), item.speaker || '', item.timestamp || '', true, false, 'post');
                                             }
                                         });
                                         if (typeof d.minutes === 'string' && d.minutes.trim()) {
@@ -3583,7 +3616,7 @@
                                         }
                                         setAudioSource(null, '');
                                         rebuildRealtimeTabFromItems(d.items || []);
-                                        persistCurrentSession(true, false);
+                                        persistCurrentSession(true);
                                         switchTab('transcribe');
                                         driveListModal.classList.remove('open');
                                         showNotice('Google Drive から履歴「' + fileName + '」を読み込みました。', false);
@@ -3719,9 +3752,23 @@
                     openDriveLocationBtn.addEventListener('click', handleOpenDriveLocation);
                 }
 
-                setInterval(function () {
-                    runAutoSaveToDrive(false);
-                }, AUTO_SAVE_INTERVAL_MS);
+                if (googleSignInBtn) {
+                    googleSignInBtn.addEventListener('click', async function () {
+                        saveLocalSettingsFromInputs();
+                        googleSignInBtn.disabled = true;
+                        googleSignInBtn.textContent = '認証中...';
+                        try {
+                            await requestGoogleAccessToken(true);
+                            await getOrCreateDriveFolderId();
+                            showNotice('Googleドライブ（' + DRIVE_FOLDER_NAME + '）との直接連携が完了しました。', false);
+                        } catch (err) {
+                            showNotice(err.message, true);
+                        } finally {
+                            googleSignInBtn.disabled = false;
+                            googleSignInBtn.textContent = 'Googleアカウント連携';
+                        }
+                    });
+                }
 
                 if (toggleSelectModeBtn) {
                     toggleSelectModeBtn.addEventListener('click', function () {
@@ -3813,7 +3860,7 @@
 
                 if (sessionTitleInput) {
                     sessionTitleInput.addEventListener('input', function () {
-                        persistCurrentSession(true, false);
+                        persistCurrentSession(true);
                     });
                 }
 
@@ -3864,12 +3911,12 @@
                         clearRecognitionTimers();
                         isRecognitionStarting = false;
                         flushInterimToFinal();
-                        persistCurrentSession(false, false);
+                        persistCurrentSession(false);
                     } else if (isRecording && !isPaused) {
                         const trackAlive = micStream && micStream.getAudioTracks().some(function (t) { return t.readyState === 'live'; });
                         if (!trackAlive) {
                             finalizeAudioBlob();
-                            persistCurrentSession(true, false);
+                            persistCurrentSession(true);
                             showNotice('画面がオフになった際に端末側のマイク入力が切断されたため、録音を停止しました（文字起こし下書きは保持されています）。', true);
                             stopRecording();
                         } else if (useRealtimeRecognition && !recognitionDisabledForSession) {
@@ -3902,14 +3949,15 @@
                     driveSaveSettingsBtn.disabled = true;
                     driveSaveSettingsBtn.textContent = '保存中...';
                     try {
+                        const folderId = await getOrCreateDriveFolderId();
                         const payload = {
                             template: templateSelect.value,
                             speakers: speakers,
                             customWords: customWordsInput.value.trim(),
                             apiKey: includeApiKeyCheckbox.checked ? apiKeyInput.value.trim() : ''
                         };
-                        await callGasPost({ action: 'saveSettings', data: payload });
-                        showNotice('Google Drive（フォルダ: TT_VoiceNote_AI）に設定を保存しました。', false);
+                        await upsertDriveTextFile(folderId, SETTINGS_FILE_NAME, JSON.stringify(payload, null, 2), 'application/json');
+                        showNotice('Google Drive（フォルダ: ' + DRIVE_FOLDER_NAME + '）に設定を保存しました。', false);
                     } catch (err) {
                         showNotice(err.message, true);
                     } finally {
@@ -3923,11 +3971,16 @@
                     driveLoadSettingsBtn.disabled = true;
                     driveLoadSettingsBtn.textContent = '読込中...';
                     try {
-                        const res = await callGasGet('action=loadSettings');
-                        if (!res.found || !res.data) {
-                            showNotice('Google Drive 上に保存済みの設定ファイルがまだありません。', false);
+                        const folderId = await getOrCreateDriveFolderId();
+                        const file = await findDriveFileByName(folderId, SETTINGS_FILE_NAME);
+                        if (!file || !file.id) {
+                            showNotice('Google Drive 上に保存済みの設定ファイル（settings.json）がまだありません。', false);
                         } else {
-                            const d = res.data;
+                            const dlRes = await driveApiFetch(
+                                'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.id) + '?alt=media'
+                            );
+                            if (!dlRes.ok) throw new Error('設定ファイルの読み込みに失敗しました。');
+                            const d = await dlRes.json();
                             if (d.template) localStorage.setItem(STORAGE_KEYS.template, d.template);
                             if (Array.isArray(d.speakers) && d.speakers.length === 4) {
                                 localStorage.setItem(STORAGE_KEYS.speakers, JSON.stringify(d.speakers));
@@ -3965,14 +4018,10 @@
                     driveSaveAudioBtn.disabled = true;
                     driveSaveAudioBtn.textContent = '送信中...';
                     try {
-                        const b64 = await blobToBase64(lastAudioBlob);
-                        const res = await callGasPost({
-                            action: 'saveAudio',
-                            filename: lastAudioFilename || 'recording.webm',
-                            mimeType: lastAudioBlob.type || 'audio/webm',
-                            base64Data: b64
-                        });
-                        showNotice('Google Drive に音声「' + res.filename + '」を保存しました。', false);
+                        const folderId = await getOrCreateDriveFolderId();
+                        const filename = sanitizeFileName(lastAudioFilename || ('voice_' + Date.now() + '.webm'));
+                        const created = await uploadDriveBlobFile(folderId, filename, lastAudioBlob);
+                        showNotice('Google Drive に音声「' + (created.name || filename) + '」を直接保存しました。', false);
                     } catch (err) {
                         showNotice(err.message, true);
                     } finally {
@@ -3997,10 +4046,10 @@
                 });
 
                 sampleBtn.addEventListener('click', function () {
-                    addRealtimeUtterance('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', null, false, false);
-                    addTranscriptCard('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', speakers[0], null, false, false, 'post', false);
-                    addRealtimeUtterance('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', null, false, false);
-                    addTranscriptCard('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', speakers[1], null, false, false, 'post', true);
+                    addRealtimeUtterance('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', null, false);
+                    addTranscriptCard('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', speakers[0], null, false, false, 'post');
+                    addRealtimeUtterance('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', null, false);
+                    addTranscriptCard('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', speakers[1], null, false, false, 'post');
                     settingsModal.classList.remove('open');
                     hideNotice();
                 });
@@ -4015,7 +4064,7 @@
                     elapsedBeforePause = 0;
                     timeDisplay.textContent = '00:00:00';
                     setAudioSource(null, '');
-                    persistCurrentSession(false, false);
+                    persistCurrentSession(false);
                     settingsModal.classList.remove('open');
                     hideNotice();
                 });
