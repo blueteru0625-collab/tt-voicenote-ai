@@ -3001,8 +3001,7 @@
                 const cards = Array.from(compareArea.querySelectorAll('.transcript-card.compare-card'));
                 if (!cards.length) return getTranscriptText();
                 const lines = cards.map(function (card) {
-                    const speaker = card.querySelector('.
-const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '';
+                    const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '';
                     const timestamp = card.querySelector('.timestamp') ? card.querySelector('.timestamp').textContent.trim() : '';
                     const text = getCardResolvedText(card);
                     if (!text) return '';
@@ -4457,4 +4456,4 @@ const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speake
         })();
     </script>
 </body>
-</html>                                                       
+</html>
