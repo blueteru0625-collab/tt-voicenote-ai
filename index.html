@@ -495,11 +495,11 @@
         }
 
         .workspace-main {
-            padding: 14px 16px 32px;
+            padding: 12px 14px 32px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 10px;
             min-width: 0;
         }
 
@@ -563,11 +563,11 @@
             background: var(--card-bg);
             border: 1.5px solid #ffcc80;
             border-radius: 12px;
-            padding: 12px 14px;
+            padding: 10px 12px;
             box-shadow: var(--shadow);
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
         }
         .zone-header {
             display: flex;
@@ -577,7 +577,7 @@
             gap: 8px;
         }
         .zone-title {
-            font-size: 0.92rem;
+            font-size: 0.9rem;
             font-weight: 700;
             color: var(--primary-color);
             display: inline-flex;
@@ -586,102 +586,136 @@
         }
         .recorder-meter-row {
             display: flex;
-            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
+            gap: 8px;
             background: #232323;
             color: #ffffff;
-            padding: 7px 12px;
+            padding: 6px 10px;
             border-radius: 8px;
-            font-size: 0.84rem;
+            font-size: 0.8rem;
+            flex: 1;
+            min-width: 210px;
         }
         .recorder-meter-left {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
+            min-width: 0;
         }
-        #statusText { font-weight: 600; white-space: nowrap; }
-        #timeDisplay { font-family: monospace; white-space: nowrap; }
-        #audioLevelCanvas { width: 72px; height: 20px; }
+        #statusText {
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #timeDisplay { font-family: monospace; white-space: nowrap; flex-shrink: 0; }
+        #audioLevelCanvas { width: 64px; height: 18px; flex-shrink: 0; }
 
         .recorder-controls-row {
             display: flex;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
+            gap: 6px;
         }
         .recorder-btns {
             display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
+            flex-wrap: nowrap;
+            gap: 6px;
             align-items: center;
+            flex-shrink: 0;
         }
         .rec-action-btn {
-            height: 38px;
-            padding: 0 14px;
+            height: 36px;
+            padding: 0 11px;
             border-radius: 8px;
             border: none;
-            font-size: 0.86rem;
+            font-size: 0.8rem;
             font-weight: 700;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 5px;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
         }
         .rec-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-        #startRecBtn { background: var(--accent-color); color: #ffffff; }
-        #pauseRecBtn { background: var(--soft-orange); color: var(--primary-color); border: 1px solid var(--accent-color); }
-        #stopRecBtn { background: #c62828; color: #ffffff; }
+        .rec-action-btn.state-start {
+            background: var(--accent-color);
+            color: #ffffff;
+        }
+        .rec-action-btn.state-stop {
+            background: #c62828;
+            color: #ffffff;
+        }
+        #pauseRecBtn {
+            background: var(--soft-orange);
+            color: var(--primary-color);
+            border: 1px solid var(--accent-color);
+        }
 
         .realtime-toggle {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            font-size: 0.84rem;
+            gap: 5px;
+            font-size: 0.76rem;
             font-weight: 700;
             color: var(--text-primary);
             background: var(--soft-yellow);
             border: 1px solid #ffe082;
             border-radius: 8px;
-            padding: 7px 11px;
+            height: 36px;
+            padding: 0 8px;
             cursor: pointer;
+            white-space: nowrap;
+            min-width: 0;
+            flex-shrink: 1;
+        }
+        .realtime-toggle span {
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .realtime-toggle input[type="checkbox"] {
-            width: 16px;
-            height: 16px;
+            width: 15px;
+            height: 15px;
             accent-color: var(--accent-color);
             cursor: pointer;
+            flex-shrink: 0;
         }
 
+        /* 4つのタブを画面幅にかかわらず常に1行に収める */
         .mode-tab-bar {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 6px;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 4px;
             background: var(--card-bg);
             border: 1px solid var(--border-color);
-            border-radius: 12px;
-            padding: 6px;
+            border-radius: 10px;
+            padding: 4px;
             box-shadow: var(--shadow);
         }
-        @media (max-width: 680px) {
-            .mode-tab-bar {
-                grid-template-columns: repeat(2, 1fr);
-            }
-        }
         .mode-tab-btn {
-            height: 38px;
+            height: 36px;
             border: 1px solid transparent;
-            border-radius: 8px;
+            border-radius: 7px;
             background: transparent;
             color: var(--text-secondary);
-            font-size: 0.84rem;
+            font-size: 0.74rem;
             font-weight: 700;
             cursor: pointer;
             transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-            padding: 0 6px;
+            padding: 0 3px;
             white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 0;
+        }
+        @media (min-width: 640px) {
+            .mode-tab-btn {
+                font-size: 0.84rem;
+                padding: 0 6px;
+            }
         }
         .mode-tab-btn:hover {
             background: #faf7f4;
@@ -813,7 +847,7 @@
         .audio-bar audio { flex: 1; min-width: 140px; height: 34px; }
         .audio-recording-badge {
             flex: 1;
-            font-size: 0.84rem;
+            font-size: 0.8rem;
             font-weight: 600;
             color: var(--primary-color);
         }
@@ -1172,20 +1206,19 @@
                     <div class="recorder-meter-row">
                         <div class="recorder-meter-left">
                             <span id="statusText">停止中</span>
-                            <canvas id="audioLevelCanvas" width="72" height="20"></canvas>
+                            <canvas id="audioLevelCanvas" width="64" height="18"></canvas>
                         </div>
                         <span id="timeDisplay">00:00:00</span>
                     </div>
                 </div>
                 <div class="recorder-controls-row">
                     <div class="recorder-btns">
-                        <button id="startRecBtn" class="rec-action-btn" type="button">● 録音開始</button>
+                        <button id="toggleRecBtn" class="rec-action-btn state-start" type="button">● 録音開始</button>
                         <button id="pauseRecBtn" class="rec-action-btn" type="button" disabled>一時停止</button>
-                        <button id="stopRecBtn" class="rec-action-btn" type="button" disabled>■ 録音停止</button>
                     </div>
-                    <label class="realtime-toggle" for="realtimeToggle">
+                    <label class="realtime-toggle" for="realtimeToggle" title="リアルタイム文字起こし ON/OFF">
                         <input id="realtimeToggle" type="checkbox" checked>
-                        <span>リアルタイム文字起こし ON/OFF</span>
+                        <span>リアルタイム文字起こし</span>
                     </label>
                 </div>
 
@@ -1443,9 +1476,8 @@
             const copyRealtimeBtn = document.getElementById('copyRealtimeBtn');
             const goSummaryFromRealtimeBtn = document.getElementById('goSummaryFromRealtimeBtn');
 
-            const startRecBtn = document.getElementById('startRecBtn');
+            const toggleRecBtn = document.getElementById('toggleRecBtn');
             const pauseRecBtn = document.getElementById('pauseRecBtn');
-            const stopRecBtn = document.getElementById('stopRecBtn');
 
             const meetingTranscribeBtn = document.getElementById('meetingTranscribeBtn');
             const copyTranscriptBtn = document.getElementById('copyTranscriptBtn');
@@ -2046,18 +2078,39 @@
             }
 
             function syncRecorderButtons() {
+                if (!toggleRecBtn || !pauseRecBtn) return;
                 if (!isRecording) {
-                    startRecBtn.disabled = false;
+                    toggleRecBtn.disabled = false;
+                    toggleRecBtn.textContent = '● 録音開始';
+                    toggleRecBtn.classList.remove('state-stop');
+                    toggleRecBtn.classList.add('state-start');
                     pauseRecBtn.disabled = true;
-                    stopRecBtn.disabled = true;
                     pauseRecBtn.textContent = '一時停止';
                     if (realtimeToggle) realtimeToggle.disabled = false;
-                } else {
-                    startRecBtn.disabled = true;
+                } else if (isPaused) {
+                    toggleRecBtn.disabled = false;
+                    toggleRecBtn.textContent = '● 録音開始';
+                    toggleRecBtn.classList.remove('state-stop');
+                    toggleRecBtn.classList.add('state-start');
                     pauseRecBtn.disabled = false;
-                    stopRecBtn.disabled = false;
-                    pauseRecBtn.textContent = isPaused ? '再開' : '一時停止';
+                    pauseRecBtn.textContent = '再開';
                     if (realtimeToggle) realtimeToggle.disabled = true;
+                } else {
+                    toggleRecBtn.disabled = false;
+                    toggleRecBtn.textContent = '■ 録音停止';
+                    toggleRecBtn.classList.remove('state-start');
+                    toggleRecBtn.classList.add('state-stop');
+                    pauseRecBtn.disabled = false;
+                    pauseRecBtn.textContent = '一時停止';
+                    if (realtimeToggle) realtimeToggle.disabled = true;
+                }
+            }
+
+            function handleToggleRecClick() {
+                if (!isRecording) {
+                    startRecording();
+                } else {
+                    stopRecording();
                 }
             }
 
@@ -2948,7 +3001,8 @@
                 const cards = Array.from(compareArea.querySelectorAll('.transcript-card.compare-card'));
                 if (!cards.length) return getTranscriptText();
                 const lines = cards.map(function (card) {
-                    const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '';
+                    const speaker = card.querySelector('.
+const speaker = card.querySelector('.speaker-tag') ? card.querySelector('.speaker-tag').textContent.trim() : '';
                     const timestamp = card.querySelector('.timestamp') ? card.querySelector('.timestamp').textContent.trim() : '';
                     const text = getCardResolvedText(card);
                     if (!text) return '';
@@ -3418,8 +3472,7 @@
 
                 if (useRealtimeRecognition) {
                     statusText.textContent = '録音・認識準備中...';
-                    if (SpeechRecognitionCtor
-                        if (SpeechRecognitionCtor) {
+                    if (SpeechRecognitionCtor) {
                         safeStartRecognition(false);
                     } else {
                         statusText.textContent = getApiKey()
@@ -4310,9 +4363,12 @@
                 });
             }
 
-            startRecBtn.addEventListener('click', startRecording);
-            pauseRecBtn.addEventListener('click', pauseOrResumeRecording);
-            stopRecBtn.addEventListener('click', stopRecording);
+            if (toggleRecBtn) {
+                toggleRecBtn.addEventListener('click', handleToggleRecClick);
+            }
+            if (pauseRecBtn) {
+                pauseRecBtn.addEventListener('click', pauseOrResumeRecording);
+            }
             if (meetingTranscribeBtn) {
                 meetingTranscribeBtn.addEventListener('click', transcribeAudioWithGemini);
             }
@@ -4401,4 +4457,4 @@
         })();
     </script>
 </body>
-</html>
+</html>                                                       
