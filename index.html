@@ -1255,7 +1255,7 @@
             <div class="section-block">
                 <label for="gasUrlInput">Google OAuth クライアント ID（Google Drive API 用）</label>
                 <input id="gasUrlInput" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com">
-                <p class="helper-note">リンク共有を使わず、ご自身のGoogleアカウント認証でDriveフォルダ「TT_VoiceNote_AI」に直接アクセスします。</p>
+                <p class="helper-note">ご自身のGoogleアカウント認証でDriveフォルダ「TT_VoiceNote_AI」に直接アクセスします（既存ファイルも閲覧・読み込み可能）。</p>
                 <div class="modal-actions" style="justify-content: flex-start; margin-top: 8px;">
                     <button id="googleSignInBtn" class="btn-primary" type="button">Googleアカウント連携</button>
                     <button id="driveSaveSettingsBtn" class="btn-sub" type="button">Driveへ設定を保存</button>
@@ -1319,7 +1319,7 @@
     <script>
         (function () {
             const GEMINI_MODEL = 'gemini-3.5-flash-lite';
-            const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+            const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
             const DRIVE_FOLDER_NAME = 'TT_VoiceNote_AI';
             const SETTINGS_FILE_NAME = 'settings.json';
 
@@ -1476,8 +1476,8 @@
             let lastInterimText = '';
             let speechRecognitionProducedText = false;
 
-            // Gemini chunked realtime fallback state (for Android / devices where SpeechRecognition conflicts with MediaRecorder)
             let geminiRealtimeTimer = null;
+            let geminiRealtimeInitialTimer = null;
             let geminiRealtimeInFlight = false;
             let geminiRealtimeLastChunkIdx = 0;
 
@@ -1508,7 +1508,6 @@
             let isSelectMode = false;
             let selectedSessionIds = new Set();
 
-            // Google Drive API (OAuth) state
             let googleAccessToken = '';
             let googleTokenExpiresAt = 0;
             let driveFolderIdCache = '';
@@ -2081,7 +2080,7 @@
                     currentRealtimeInterimCard.className = 'transcript-card realtime-utterance-card active';
                     currentRealtimeInterimCard.innerHTML =
                         '<div class="card-header">' +
-                            '<span class="utterance-badge">発話中</span>' +
+                            '<span class="utterance-badge">解析中</span>' +
                             '<span class="timestamp">' + escapeHtml(timestamp) + '</span>' +
                         '</div>' +
                         '<div class="card-content"></div>';
@@ -2916,6 +2915,10 @@
             }
 
             function stopGeminiRealtimeFallback() {
+                if (geminiRealtimeInitialTimer) {
+                    clearTimeout(geminiRealtimeInitialTimer);
+                    geminiRealtimeInitialTimer = null;
+                }
                 if (geminiRealtimeTimer) {
                     clearInterval(geminiRealtimeTimer);
                     geminiRealtimeTimer = null;
@@ -2936,9 +2939,12 @@
                 const mime = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
                 const headerChunk = startIdx > 0 && recordedChunks[0] ? [recordedChunks[0]] : [];
                 const sliceBlob = new Blob(headerChunk.concat(newChunks), { type: mime });
-                if (sliceBlob.size < 4000) return;
+                if (sliceBlob.size < 1500) return;
 
                 geminiRealtimeInFlight = true;
+                const ts = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                updateRealtimeInterimCard('音声を文字起こし中...', ts);
+
                 try {
                     const b64 = await blobToBase64(sliceBlob);
                     const words = getCustomWordsList();
@@ -2974,12 +2980,18 @@
                             data.candidates[0].content.parts[0].text) || '';
                         const cleaned = applyCustomWordsCorrection(text.trim());
                         if (cleaned && !speechRecognitionProducedText) {
-                            addRealtimeUtterance(cleaned, null, false);
+                            addRealtimeUtterance(cleaned, ts, false);
+                        } else if (currentRealtimeInterimCard) {
+                            currentRealtimeInterimCard.remove();
+                            currentRealtimeInterimCard = null;
                         }
                         geminiRealtimeLastChunkIdx = recordedChunks.length;
                     }
                 } catch (e) {
-                    // チャンク失敗時は次周期で再試行
+                    if (currentRealtimeInterimCard) {
+                        currentRealtimeInterimCard.remove();
+                        currentRealtimeInterimCard = null;
+                    }
                 } finally {
                     geminiRealtimeInFlight = false;
                 }
@@ -2988,9 +3000,12 @@
             function startGeminiRealtimeFallback() {
                 stopGeminiRealtimeFallback();
                 geminiRealtimeLastChunkIdx = 0;
+                geminiRealtimeInitialTimer = setTimeout(function () {
+                    runGeminiRealtimeChunkCheck();
+                }, 1500);
                 geminiRealtimeTimer = setInterval(function () {
                     runGeminiRealtimeChunkCheck();
-                }, 6500);
+                }, 3000);
             }
 
             function clearRecognitionTimers() {
@@ -3155,256 +3170,240 @@
                         if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession && useRealtimeRecognition) {
                             safeStartRecognition(true);
                         }
-                    }, 450);
+                    }, 350);
                     return;
                 }
 
                 startWatchdogTimer = setTimeout(function () {
-                    if (isRecording && !isPaused && !document.hidden && isRecognitionStarting && !recognitionDisabledForSession && useRealtimeRecognition) {
+                    if (isRecording && !isPaused && !document.hidden && !recognitionDisabledForSession && useRealtimeRecognition && isRecognitionStarting) {
                         isRecognitionStarting = false;
-                        if (!handleRecognitionFailure('timeout')) return;
-                        safeStartRecognition(true);
+                        if (handleRecognitionFailure('start-timeout')) {
+                            safeStartRecognition(true);
+                        }
                     }
-                }, 4500);
+                }, 2200);
+            }
+            function pauseRecognition() {
+                clearRecognitionTimers();
+                isRecognitionStarting = false;
+                flushInterimToFinal();
+                if (recognition) {
+                    try { recognition.stop(); } catch (e) {}
+                }
             }
 
-            function finalizeAudioBlob() {
-                if (!recordedChunks.length) {
-                    syncAudioBarState();
-                    persistCurrentSession(true);
-                    return;
+            function stopRecognition() {
+                clearRecognitionTimers();
+                stopGeminiRealtimeFallback();
+                isRecognitionStarting = false;
+                flushInterimToFinal();
+                if (recognition) {
+                    try {
+                        recognition.onstart = null;
+                        recognition.onresult = null;
+                        recognition.onend = null;
+                        recognition.onerror = null;
+                        recognition.abort();
+                    } catch (e) {}
+                    recognition = null;
                 }
-                const mime = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
-                const ext = mime.indexOf('mp4') !== -1 ? 'm4a' : 'webm';
-                const blob = new Blob(recordedChunks, { type: mime });
-                const filename = 'voice_' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
-                setAudioSource(blob, filename);
-                persistCurrentSession(true);
-            }
-
-            function startMediaRecorder(stream) {
-                if (!window.MediaRecorder) return;
-                recordedChunks = [];
-                let options = {};
-                if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-                    options = { mimeType: 'audio/webm;codecs=opus' };
-                } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
-                    options = { mimeType: 'audio/mp4' };
-                }
-                try {
-                    mediaRecorder = new MediaRecorder(stream, options);
-                } catch (e) {
-                    mediaRecorder = new MediaRecorder(stream);
-                }
-                mediaRecorder.ondataavailable = function (e) {
-                    if (e.data && e.data.size > 0) {
-                        recordedChunks.push(e.data);
-                    }
-                };
-                mediaRecorder.onstop = function () {
-                    finalizeAudioBlob();
-                };
-                mediaRecorder.start(1000);
             }
 
             async function startRecording() {
                 if (isRecording) return;
                 hideNotice();
-                consecutiveErrors = 0;
-                recognitionDisabledForSession = false;
-                speechRecognitionProducedText = false;
-                useRealtimeRecognition = Boolean(realtimeToggle && realtimeToggle.checked);
-                setRealtimeEnabled(useRealtimeRecognition);
 
-                if (!currentSessionId) {
-                    currentSessionId = generateSessionId();
-                }
-                if (sessionTitleInput && !sessionTitleInput.value.trim()) {
-                    sessionTitleInput.value = defaultMeetingTitle();
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showNotice('このブラウザはマイク録音に対応していません。HTTPS環境や対応ブラウザ（Chrome / Edge / Safari）をご確認ください。', true);
+                    return;
                 }
 
                 try {
-                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                        throw new Error('マイク入力を利用できません。HTTPS環境かブラウザ権限を確認してください。');
-                    }
-                    micStream = await navigator.mediaDevices.getUserMedia({
-                        audio: {
-                            echoCancellation: true,
-                            noiseSuppression: true,
-                            autoGainControl: true
-                        }
-                    });
-
-                    micStream.getAudioTracks().forEach(function (track) {
-                        track.onended = function () {
-                            if (isRecording) {
-                                finalizeAudioBlob();
-                                persistCurrentSession(true);
-                                showNotice('画面オフや自動ロックなどにより端末側のマイク入力が終了したため、録音を停止しました（文字起こし下書きは保持されています）。', true);
-                                stopRecording();
-                            }
-                        };
-                    });
-
-                    setupAudioVisualization(micStream);
-                    startMediaRecorder(micStream);
-
-                    isRecording = true;
-                    isPaused = false;
-                    syncRecorderButtons();
-                    syncAudioBarState();
-                    elapsedBeforePause = 0;
-                    startTime = Date.now();
-                    timerInterval = setInterval(updateTimer, 500);
-
-                    if (useRealtimeRecognition) {
-                        switchTab('realtime');
-                        startGeminiRealtimeFallback();
-                        if (!SpeechRecognitionCtor) {
-                            recognitionDisabledForSession = true;
-                            statusText.textContent = getApiKey()
-                                ? '録音・AIリアルタイム認識中...'
-                                : 'マイク録音中（停止後に文字起こし可）';
-                            if (!getApiKey()) {
-                                showNotice('このブラウザは音声認識APIに非対応です。設定からGemini APIキーを登録するとリアルタイム文字起こしが有効になります。', false);
-                            }
-                        } else {
-                            setTimeout(function () {
-                                if (isRecording && !isPaused && useRealtimeRecognition) {
-                                    safeStartRecognition(true);
-                                }
-                            }, 250);
-                            statusText.textContent = '録音・認識中...';
-                        }
-                    } else {
-                        statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
-                    }
-
-                    persistCurrentSession(true);
-                } catch (error) {
-                    showNotice('録音を開始できませんでした: ' + (error && error.message ? error.message : 'マイク権限を確認してください。'), true);
+                    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                } catch (err) {
+                    showNotice('マイクへのアクセスが許可されませんでした。ブラウザのマイク権限をご確認ください。', true);
+                    return;
                 }
-            }
 
-            function stopRecording() {
-                if (!isRecording && !micStream && !mediaRecorder) return;
-                isRecording = false;
-                isPaused = false;
-                isRecognitionStarting = false;
-                clearRecognitionTimers();
-                stopGeminiRealtimeFallback();
-                flushInterimToFinal();
-
-                if (recognition) {
-                    try { recognition.stop(); } catch (e) {}
-                }
-                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-                    try { mediaRecorder.stop(); } catch (e) {}
-                } else {
-                    finalizeAudioBlob();
-                }
-                if (micStream) {
-                    micStream.getTracks().forEach(function (track) {
-                        track.onended = null;
-                        track.stop();
-                    });
-                    micStream = null;
-                }
-                stopAudioVisualization();
-                clearInterval(timerInterval);
-                timerInterval = null;
-                elapsedBeforePause = 0;
+                recordedChunks = [];
+                recognitionDisabledForSession = false;
+                consecutiveErrors = 0;
+                speechRecognitionProducedText = false;
+                lastInterimText = '';
                 currentInterimCard = null;
                 currentRealtimeInterimCard = null;
-                syncRecorderButtons();
-                persistCurrentSession(true);
+                setAudioSource(null, '');
 
-                statusText.textContent = '停止中';
+                try {
+                    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+                        ? 'audio/webm;codecs=opus'
+                        : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+                    mediaRecorder = mimeType
+                        ? new MediaRecorder(micStream, { mimeType: mimeType })
+                        : new MediaRecorder(micStream);
+                } catch (e) {
+                    mediaRecorder = new MediaRecorder(micStream);
+                }
+
+                mediaRecorder.ondataavailable = function (e) {
+                    if (e.data && e.data.size > 0) {
+                        recordedChunks.push(e.data);
+                    }
+                };
+
+                mediaRecorder.onstop = function () {
+                    const blobType = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
+                    const finalBlob = new Blob(recordedChunks, { type: blobType });
+                    const titlePart = sanitizeFileName((sessionTitleInput && sessionTitleInput.value) || defaultMeetingTitle());
+                    const ext = blobType.indexOf('mp4') !== -1 ? 'm4a' : 'webm';
+                    const filename = titlePart + '_' + Date.now() + '.' + ext;
+                    if (finalBlob.size > 0) {
+                        setAudioSource(finalBlob, filename);
+                    } else {
+                        syncAudioBarState();
+                    }
+                    persistCurrentSession(true);
+                };
+
+                mediaRecorder.start(1000);
+                isRecording = true;
+                isPaused = false;
+                elapsedBeforePause = 0;
+                startTime = Date.now();
+                syncRecorderButtons();
+                syncAudioBarState();
+                setupAudioVisualization(micStream);
+
+                if (timerInterval) clearInterval(timerInterval);
+                timerInterval = setInterval(updateTimer, 250);
+                updateTimer();
+
+                if (useRealtimeRecognition) {
+                    statusText.textContent = '録音・認識準備中...';
+                    if (SpeechRecognitionCtor) {
+                        safeStartRecognition(true);
+                    }
+                    if (getApiKey()) {
+                        stopGeminiRealtimeFallback();
+                        geminiRealtimeLastChunkIdx = 0;
+                        geminiRealtimeInitialTimer = setTimeout(function () {
+                            runGeminiRealtimeChunkCheck();
+                        }, 1500);
+                        geminiRealtimeTimer = setInterval(function () {
+                            runGeminiRealtimeChunkCheck();
+                        }, 3000);
+                    }
+                } else {
+                    statusText.textContent = 'マイク録音中（リアルタイムOFF）';
+                }
             }
 
-            function togglePause() {
+            function togglePauseRecording() {
                 if (!isRecording) return;
                 if (!isPaused) {
                     isPaused = true;
-                    isRecognitionStarting = false;
-                    clearRecognitionTimers();
-                    stopGeminiRealtimeFallback();
-                    flushInterimToFinal();
                     elapsedBeforePause += Date.now() - startTime;
-                    clearInterval(timerInterval);
-                    if (recognition) {
-                        try { recognition.stop(); } catch (e) {}
-                    }
+                    updateTimer();
+                    pauseRecognition();
                     if (mediaRecorder && mediaRecorder.state === 'recording') {
                         try { mediaRecorder.pause(); } catch (e) {}
                     }
                     statusText.textContent = '一時停止中';
+                    syncRecorderButtons();
                 } else {
                     isPaused = false;
                     startTime = Date.now();
-                    timerInterval = setInterval(updateTimer, 500);
-                    if (useRealtimeRecognition) {
-                        startGeminiRealtimeFallback();
-                        if (!recognitionDisabledForSession) {
-                            safeStartRecognition(true);
-                            statusText.textContent = '録音・認識中...';
-                        } else {
-                            statusText.textContent = getApiKey() ? '録音・AIリアルタイム認識中...' : 'マイク録音中（停止後に文字起こし可）';
-                        }
-                    } else {
-                        statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
-                    }
                     if (mediaRecorder && mediaRecorder.state === 'paused') {
                         try { mediaRecorder.resume(); } catch (e) {}
                     }
+                    syncRecorderButtons();
+                    if (useRealtimeRecognition) {
+                        statusText.textContent = '録音・認識再開中...';
+                        if (SpeechRecognitionCtor && !recognitionDisabledForSession) {
+                            safeStartRecognition(true);
+                        }
+                        if (getApiKey()) {
+                            stopGeminiRealtimeFallback();
+                            geminiRealtimeInitialTimer = setTimeout(function () {
+                                runGeminiRealtimeChunkCheck();
+                            }, 1200);
+                            geminiRealtimeTimer = setInterval(function () {
+                                runGeminiRealtimeChunkCheck();
+                            }, 3000);
+                        }
+                    } else {
+                        statusText.textContent = 'マイク録音中（リアルタイムOFF）';
+                    }
                 }
+            }
+
+            function stopRecording() {
+                if (!isRecording) return;
+                isRecording = false;
+                isPaused = false;
+                if (timerInterval) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                }
+                updateTimer();
+                stopRecognition();
+                stopAudioVisualization();
+
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    try { mediaRecorder.stop(); } catch (e) {}
+                }
+                if (micStream) {
+                    micStream.getTracks().forEach(function (t) { t.stop(); });
+                    micStream = null;
+                }
+                statusText.textContent = '停止中';
                 syncRecorderButtons();
+                syncAudioBarState();
             }
 
             function blobToBase64(blob) {
                 return new Promise(function (resolve, reject) {
                     const reader = new FileReader();
-                    reader.onload = function () {
-                        const str = String(reader.result || '');
-                        const idx = str.indexOf(',');
-                        resolve(idx !== -1 ? str.slice(idx + 1) : str);
+                    reader.onloadend = function () {
+                        const res = String(reader.result || '');
+                        const idx = res.indexOf(',');
+                        resolve(idx !== -1 ? res.slice(idx + 1) : res);
                     };
                     reader.onerror = reject;
                     reader.readAsDataURL(blob);
                 });
             }
 
-            async function transcribeRecordedAudio() {
-                if (!lastAudioBlob) {
-                    showNotice('文字起こしする音声データがありません。先に録音するか音声ファイルを読み込んでください。', true);
-                    return;
-                }
+            async function transcribeCurrentAudioWithGemini() {
                 const apiKey = getApiKey();
                 if (!apiKey) {
-                    showNotice('音声の文字起こしには Gemini API キーが必要です。右上の「⚙」から API キーを設定してください。', true);
+                    showNotice('後から文字起こしには Gemini API キーが必要です。右上の「⚙」から設定してください。', true);
+                    return;
+                }
+                if (!lastAudioBlob) {
+                    showNotice('文字起こしする音声がありません。録音停止後または「📁」から音声ファイルを読み込んでください。', false);
                     return;
                 }
 
-                if (meetingTranscribeBtn) {
-                    meetingTranscribeBtn.disabled = true;
-                    meetingTranscribeBtn.textContent = '話者推定・文字起こし中...';
-                }
+                const originalText = meetingTranscribeBtn.textContent;
+                meetingTranscribeBtn.disabled = true;
+                meetingTranscribeBtn.textContent = '文字起こし中...';
                 hideNotice();
 
                 try {
                     const b64 = await blobToBase64(lastAudioBlob);
                     const mimeType = lastAudioBlob.type || 'audio/webm';
                     const words = getCustomWordsList();
-                    const speakerCandidates = speakers.join('、');
+                    const spkList = speakers.join('、');
+
                     const prompt = [
-                        'この音声ファイルの内容を日本語で正確に文字起こししてください。',
-                        '声の高さ・トーン・声色・話し方のテンポ・発話の切り替わり・会話の文脈を手がかりに話者を推定し、発言（会話）ごとに1行ずつ出力してください。',
-                        '話者ラベルの候補は「' + speakerCandidates + '」です（必要に応じて増やしても構いません）。',
-                        '各行は必ず「[' + (speakers[0] || '話者A') + '] 発言内容」のように [話者ラベル] 発言内容 の形式で出力し、前置きや解説・マークダウン記号は一切含めないでください。',
-                        words.length ? ('優先して正確に表記する重要ワード・固有名詞: ' + words.join(', ')) : ''
+                        '以下の音声を日本語で正確に文字起こししてください。',
+                        '話者が複数いる場合は「' + spkList + '」のいずれかのラベルを先頭に付けて、1行1発話形式で出力してください（例: ' + speakers[0] + ': 発言内容）。',
+                        '余分な前置きや解説は不要です。',
+                        words.length ? ('優先的に認識する専門用語・固有名詞: ' + words.join(', ')) : ''
                     ].filter(Boolean).join('\n');
 
-                    const response = await fetch(
+                    const res = await fetch(
                         'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent?key=' + encodeURIComponent(apiKey),
                         {
                             method: 'POST',
@@ -3413,776 +3412,670 @@
                                 contents: [{
                                     parts: [
                                         { text: prompt },
-                                        {
-                                            inlineData: {
-                                                mimeType: mimeType,
-                                                data: b64
-                                            }
-                                        }
+                                        { inlineData: { mimeType: mimeType, data: b64 } }
                                     ]
                                 }]
                             })
                         }
                     );
-                    const data = await response.json();
-                    if (!response.ok) {
-                        throw new Error((data.error && data.error.message) || ('APIエラー (' + response.status + ')'));
+                    const data = await res.json();
+                    if (!res.ok) {
+                        throw new Error((data.error && data.error.message) || 'Gemini API エラー');
                     }
-                    const rawText = (data.candidates &&
+
+                    const rawOut = (data.candidates &&
                         data.candidates[0] &&
                         data.candidates[0].content &&
                         data.candidates[0].content.parts &&
                         data.candidates[0].content.parts[0] &&
                         data.candidates[0].content.parts[0].text) || '';
 
-                    const entries = rawText
-                        .split(/\r?\n+/)
-                        .map(function (line) { return applyCustomWordsCorrection(line.trim()); })
-                        .filter(Boolean)
-                        .map(parseSpeakerUtteranceLine)
-                        .filter(function (entry) { return entry && entry.text; });
-
-                    if (!entries.length) {
-                        showNotice('音声から文字起こしテキストを抽出できませんでした。', false);
+                    const lines = rawOut.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+                    if (!lines.length) {
+                        showNotice('音声から発話テキストを検出できませんでした。', false);
                         return;
                     }
 
-                    const nowLabel = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-                    entries.forEach(function (entry) {
-                        addTranscriptCard(entry.text, entry.speaker, nowLabel, true, false, 'post');
+                    transcriptArea.innerHTML = '';
+                    currentInterimCard = null;
+                    const ts = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                    lines.forEach(function (line) {
+                        const parsed = parseSpeakerUtteranceLine(line);
+                        const corrected = applyCustomWordsCorrection(parsed ? parsed.text : line);
+                        const spk = parsed ? parsed.speaker : speakers[0];
+                        addTranscriptCard(corrected, spk, ts, true, false, 'post');
                     });
+
                     persistCurrentSession(true);
-                    showNotice('話者推定付きの文字起こし（' + entries.length + '件）を作成しました。比較・採用・修正は「文字起こし（まとめ）」タブで行えます。', false);
-                } catch (err) {
-                    showNotice('録音音声の文字起こしに失敗しました: ' + err.message, true);
-                } finally {
-                    if (meetingTranscribeBtn) {
-                        meetingTranscribeBtn.disabled = isRecording;
-                        meetingTranscribeBtn.textContent = '文字起こし';
+                    if (activeTab === 'summary_merged') {
+                        rebuildCompareTabFromData();
                     }
+                    showNotice('後から文字起こし（話者推定）が完了しました。', false);
+                } catch (err) {
+                    showNotice('文字起こしに失敗しました: ' + err.message, true);
+                } finally {
+                    meetingTranscribeBtn.disabled = isRecording;
+                    meetingTranscribeBtn.textContent = originalText;
                 }
             }
 
-            function formatBytes(bytes) {
-                const n = Number(bytes);
-                if (!n || n <= 0) return '';
-                if (n < 1024) return n + ' B';
-                if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
-                return (n / (1024 * 1024)).toFixed(1) + ' MB';
-            }
-
-            function buildTemplateInstruction(tpl) {
+            function buildMinutesPrompt(sourceText, templateKey) {
+                const tpl = templateKey || 'standard';
+                let structureGuide = '【要約】\n【決定事項】\n【ネクストアクション】';
                 if (tpl === 'weekly') {
-                    return '社内定例会議の議事録として「## 進捗共有」「## 課題・懸念」「## 決定事項」「## 次回アクション（担当者・期限）」の構成で整理してください。';
+                    structureGuide = '【進捗共有】\n【課題・懸念】\n【決定事項】\n【次回アクション】';
+                } else if (tpl === 'meeting_memo') {
+                    structureGuide = '【要点】\n【合意事項】\n【確認事項】\n【ToDo】';
                 }
-                if (tpl === 'meeting_memo') {
-                    return '打ち合わせメモとして「## 要点まとめ」「## 合意事項」「## 確認事項」「## ネクストアクション」の構成で簡潔に整理してください。';
-                }
-                return '会議議事録として「## 要約」「## 決定事項」「## ネクストアクション」の構成で整理してください。';
+                return [
+                    '以下の会議の文字起こしテキストから議事録を作成してください。',
+                    '出力構成:\n' + structureGuide,
+                    '箇条書きを活用し、簡潔かつ正確にまとめてください。\n\n--- 文字起こし ---\n' + sourceText
+                ].join('\n');
             }
 
             async function generateMinutes() {
-                const sourceKey = (summarySourceSelect && summarySourceSelect.value) || 'merged';
-                const transcript = getSummarySourceText(sourceKey);
-                if (!transcript) {
-                    showNotice('AIまとめを作成するテキストがありません。選択中のソースに文字起こし内容があるか確認してください。', true);
-                    return;
-                }
-
                 const apiKey = getApiKey();
-                const tpl = localStorage.getItem(STORAGE_KEYS.template) || 'standard';
-                const words = getCustomWordsList();
-
                 if (!apiKey) {
-                    minutesOutput.textContent = [
-                        '## 要約（APIキー未設定のため簡易抽出）',
-                        transcript.split('\n').slice(0, 2).join('\n'),
-                        '',
-                        '## 決定事項',
-                        '・文字起こし内容から合意・決定された事項を確認してください。',
-                        '',
-                        '## ネクストアクション',
-                        '・右上の「⚙」からGemini APIキーを設定すると、AIによる自動まとめが実行されます。'
-                    ].join('\n');
-                    persistCurrentSession(true);
-                    showNotice('Gemini APIキーが未設定のため簡易表示を表示しました。設定からAPIキーを保存するとAIまとめが有効になります。', false);
+                    showNotice('AI議事録の生成には Gemini API キーが必要です。右上の「⚙」から設定してください。', true);
+                    return;
+                }
+                const srcKey = (summarySourceSelect && summarySourceSelect.value) || 'merged';
+                const sourceText = getSummarySourceText(srcKey);
+                if (!sourceText.trim()) {
+                    showNotice('議事録を作成する文字起こしテキストがありません。', false);
                     return;
                 }
 
+                const tpl = localStorage.getItem(STORAGE_KEYS.template) || 'standard';
                 generateMinutesBtn.disabled = true;
                 generateMinutesBtn.textContent = '生成中...';
-                hideNotice();
-
-                const prompt = [
-                    'あなたは優秀な会議アシスタントです。以下の文字起こしをもとにわかりやすくまとめてください。',
-                    buildTemplateInstruction(tpl),
-                    words.length ? ('登録されている重要ワード・固有名詞: ' + words.join(', ')) : '',
-                    '',
-                    '--- 文字起こし ---',
-                    transcript
-                ].filter(Boolean).join('\n');
+                minutesOutput.textContent = 'AI議事録を生成しています...';
 
                 try {
-                    const response = await fetch(
+                    const res = await fetch(
                         'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent?key=' + encodeURIComponent(apiKey),
                         {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
-                                contents: [{ parts: [{ text: prompt }] }]
+                                contents: [{
+                                    parts: [{ text: buildMinutesPrompt(sourceText, tpl) }]
+                                }]
                             })
                         }
                     );
-                    const data = await response.json();
-                    if (!response.ok) {
-                        throw new Error((data.error && data.error.message) || ('APIエラー (' + response.status + ')'));
+                    const data = await res.json();
+                    if (!res.ok) {
+                        throw new Error((data.error && data.error.message) || 'Gemini API エラー');
                     }
-                    const generatedText = (data.candidates &&
+                    const text = (data.candidates &&
                         data.candidates[0] &&
                         data.candidates[0].content &&
                         data.candidates[0].content.parts &&
                         data.candidates[0].content.parts[0] &&
-                        data.candidates[0].content.parts[0].text) || 'AIまとめを生成できませんでした。';
-                    minutesOutput.textContent = generatedText;
-                    if (summaryZone) {
-                        summaryZone.classList.add('highlighted');
-                        setTimeout(function () { summaryZone.classList.remove('highlighted'); }, 1500);
-                    }
+                        data.candidates[0].content.parts[0].text) || '';
+
+                    minutesOutput.textContent = text.trim() || '議事録を生成できませんでした。';
                     persistCurrentSession(true);
-                    showNotice('AIまとめを生成しました。', false);
+                    showNotice('AI議事録を生成しました。', false);
                 } catch (err) {
-                    showNotice('AIまとめの生成に失敗しました: ' + err.message, true);
+                    minutesOutput.textContent = '生成エラー: ' + err.message;
+                    showNotice('AI議事録の生成に失敗しました: ' + err.message, true);
                 } finally {
                     generateMinutesBtn.disabled = false;
                     generateMinutesBtn.textContent = 'AI議事録を生成';
                 }
             }
 
-            async function handleOpenDriveLocation() {
-                if (openDriveLocationBtn) openDriveLocationBtn.disabled = true;
-                const win = window.open('', '_blank');
+            async function saveAudioToDrive() {
+                if (!lastAudioBlob) {
+                    showNotice('保存する音声データがありません。', false);
+                    return;
+                }
+                const orig = driveSaveAudioBtn.textContent;
+                driveSaveAudioBtn.disabled = true;
+                driveSaveAudioBtn.textContent = '保存中...';
                 try {
                     const folderId = await getOrCreateDriveFolderId();
-                    const folderUrl = 'https://drive.google.com/drive/folders/' + encodeURIComponent(folderId);
-                    if (win && !win.closed) {
-                        try { win.opener = null; } catch (e) {}
-                        win.location.href = folderUrl;
-                        showNotice('Google Drive の保存フォルダ（' + DRIVE_FOLDER_NAME + '）を別ウィンドウで開きました。', false);
-                    } else {
-                        showNotice('別ウィンドウを開けませんでした。ポップアップブロック設定をご確認ください。', true);
-                    }
+                    const titlePart = sanitizeFileName((sessionTitleInput && sessionTitleInput.value) || defaultMeetingTitle());
+                    const ext = (lastAudioBlob.type || '').indexOf('mp4') !== -1 ? 'm4a' : 'webm';
+                    const fileName = lastAudioFilename || (titlePart + '_' + Date.now() + '.' + ext);
+                    await uploadDriveBlobFile(folderId, fileName, lastAudioBlob);
+                    showNotice('音声「' + fileName + '」を Google ドライブ（' + DRIVE_FOLDER_NAME + '）に保存しました。', false);
                 } catch (err) {
-                    if (win && !win.closed) win.close();
-                    showNotice('保存場所を開けませんでした: ' + err.message, true);
+                    showNotice('音声のDrive保存に失敗しました: ' + err.message, true);
                 } finally {
-                    if (openDriveLocationBtn) openDriveLocationBtn.disabled = false;
+                    driveSaveAudioBtn.disabled = !lastAudioBlob;
+                    driveSaveAudioBtn.textContent = orig;
                 }
             }
 
-            async function handleDriveSaveTranscript() {
-                const items = getTranscriptItems();
-                if (!items.length) {
-                    showNotice('保存する文字起こし履歴がありません。', false);
-                    return;
-                }
+            async function saveHistoryToDrive() {
                 persistCurrentSession(true);
+                const orig = driveSaveTranscriptBtn.textContent;
                 driveSaveTranscriptBtn.disabled = true;
                 driveSaveTranscriptBtn.textContent = '保存中...';
                 try {
                     const folderId = await getOrCreateDriveFolderId();
-                    const title = ((sessionTitleInput && sessionTitleInput.value) || '').trim() || defaultMeetingTitle();
-                    const filename = sanitizeFileName(title) + '.json';
+                    const titlePart = sanitizeFileName((sessionTitleInput && sessionTitleInput.value) || defaultMeetingTitle());
+                    const fileName = titlePart + '_history_' + Date.now() + '.json';
                     const payload = {
-                        sessionId: currentSessionId,
-                        title: title,
+                        app: 'TT_VoiceNote AI',
                         savedAt: new Date().toISOString(),
-                        items: items,
+                        sessionId: currentSessionId,
+                        title: (sessionTitleInput && sessionTitleInput.value) || defaultMeetingTitle(),
+                        items: getTranscriptItems(),
+                        realtimeText: getRealtimeText(),
                         minutes: minutesOutput.textContent || ''
                     };
-                    await upsertDriveTextFile(folderId, filename, JSON.stringify(payload, null, 2), 'application/json');
-                    showNotice('Google Drive に履歴「' + filename + '」を保存しました。', false);
+                    await upsertDriveTextFile(folderId, fileName, JSON.stringify(payload, null, 2), 'application/json');
+                    showNotice('履歴「' + fileName + '」を Google ドライブ（' + DRIVE_FOLDER_NAME + '）に保存しました。', false);
                 } catch (err) {
-                    showNotice('履歴保存に失敗しました: ' + err.message, true);
+                    showNotice('履歴のDrive保存に失敗しました: ' + err.message, true);
                 } finally {
                     driveSaveTranscriptBtn.disabled = false;
-                    driveSaveTranscriptBtn.textContent = 'ドライブへ履歴保存';
+                    driveSaveTranscriptBtn.textContent = orig;
                 }
             }
 
-            async function openDriveAudioFile(fileId, fileName, mimeTypeHint) {
-                if (isRecording) {
-                    stopRecording();
-                }
-                const hasExistingWork = transcriptArea.querySelectorAll('.transcript-card').length > 0 || Boolean(lastAudioBlob);
-                if (hasExistingWork) {
-                    persistCurrentSession(false);
-                    currentSessionId = generateSessionId();
-                    localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
-                    transcriptArea.innerHTML = '';
-                    if (realtimeArea) realtimeArea.innerHTML = '';
-                    if (compareArea) compareArea.innerHTML = '';
-                    currentInterimCard = null;
-                    currentRealtimeInterimCard = null;
-                    lastInterimText = '';
-                    minutesOutput.textContent = '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle OAuth クライアントIDを設定できます。';
-                }
-
-                const actualName = fileName || 'recording.webm';
-                showNotice('Google Drive から音声「' + actualName + '」を直接取得中...', false);
-                const typedBlob = await downloadDriveBlobDirect(fileId, mimeTypeHint || 'audio/webm');
-
-                if (sessionTitleInput) {
-                    sessionTitleInput.value = actualName.replace(AUDIO_EXT_REGEX, '');
-                }
-                setAudioSource(typedBlob, actualName);
-                persistCurrentSession(true);
-                switchTab('transcribe');
-                showNotice('Google Drive から音声「' + actualName + '」を読み込みました。', false);
+            function formatBytes(bytes) {
+                const n = Number(bytes || 0);
+                if (!n) return '';
+                if (n < 1024) return n + ' B';
+                if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+                return (n / (1024 * 1024)).toFixed(2) + ' MB';
             }
 
-            async function handleDriveLoadTranscript() {
+            async function openDriveHistoryListModal() {
+                const orig = driveLoadTranscriptBtn.textContent;
                 driveLoadTranscriptBtn.disabled = true;
-                driveLoadTranscriptBtn.textContent = '取得中...';
+                driveLoadTranscriptBtn.textContent = '読込中...';
                 try {
                     const folderId = await getOrCreateDriveFolderId();
                     const q = "'" + escapeDriveQuery(folderId) + "' in parents and trashed = false";
-                    const listUrl = 'https://www.googleapis.com/drive/v3/files?q=' +
+                    const url = 'https://www.googleapis.com/drive/v3/files?q=' +
                         encodeURIComponent(q) +
                         '&fields=files(id,name,mimeType,size,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=100';
-                    const res = await driveApiFetch(listUrl);
+                    const res = await driveApiFetch(url);
                     const data = await res.json();
                     if (!res.ok) {
-                        throw new Error((data.error && data.error.message) || 'ファイル一覧の取得に失敗しました。');
+                        throw new Error((data.error && data.error.message) || 'Drive一覧の取得に失敗しました。');
                     }
 
                     const files = (data.files || []).filter(function (f) {
-                        const fname = f.name || '';
-                        if (fname === SETTINGS_FILE_NAME || fname === 'tt_voicenote_settings.json') return false;
-                        return /\.json$/i.test(fname) || AUDIO_EXT_REGEX.test(fname);
+                        return f.name !== SETTINGS_FILE_NAME;
                     });
-
                     driveFileList.innerHTML = '';
+
                     if (!files.length) {
-                        driveFileList.innerHTML = '<p class="helper-note">フォルダ「TT_VoiceNote_AI」内に履歴ファイルや音声ファイルが見つかりませんでした。</p>';
+                        driveFileList.innerHTML = '<p class="helper-note">フォルダ「' + DRIVE_FOLDER_NAME + '」内に表示できるファイルがありません。</p>';
                     } else {
-                        files.forEach(function (f) {
-                            const fileId = f.id;
-                            const fileName = f.name || String(fileId);
-                            const isAudio = AUDIO_EXT_REGEX.test(fileName) || String(f.mimeType || '').indexOf('audio/') === 0;
-                            const updatedLabel = f.modifiedTime ? new Date(f.modifiedTime).toLocaleString('ja-JP') : '';
-                            const sizeLabel = isAudio ? formatBytes(f.size) : '';
-                            const metaText = [updatedLabel, sizeLabel].filter(Boolean).join(' / ');
+                        files.forEach(function (file) {
+                            const item = document.createElement('div');
+                            item.className = 'drive-file-item';
+                            const isAudio = AUDIO_EXT_REGEX.test(file.name) || (file.mimeType && file.mimeType.indexOf('audio/') === 0);
                             const badgeHtml = isAudio
                                 ? '<span class="file-type-badge audio">音声</span>'
-                                : '<span class="file-type-badge transcript">履歴</span>';
+                                : '<span class="file-type-badge transcript">履歴・その他</span>';
+                            const sizeText = formatBytes(file.size);
+                            const timeText = file.modifiedTime ? new Date(file.modifiedTime).toLocaleString('ja-JP') : '';
+                            const metaText = [sizeText, timeText].filter(Boolean).join(' / ');
 
-                            const row = document.createElement('div');
-                            row.className = 'drive-file-item';
-                            row.innerHTML =
+                            item.innerHTML =
                                 '<div>' +
-                                    '<div>' + badgeHtml + '<strong>' + escapeHtml(fileName) + '</strong></div>' +
+                                    '<div>' + badgeHtml + '<strong>' + escapeHtml(file.name) + '</strong></div>' +
                                     '<div class="drive-file-meta">' + escapeHtml(metaText) + '</div>' +
                                 '</div>' +
-                                '<button class="btn-primary" type="button">開く</button>';
+                                '<button class="btn-primary load-drive-file-btn" type="button">読み込む</button>';
 
-                            const openBtn = row.querySelector('button');
-                            openBtn.addEventListener('click', async function () {
-                                openBtn.disabled = true;
-                                openBtn.textContent = '読込中...';
+                            item.querySelector('.load-drive-file-btn').addEventListener('click', async function () {
+                                const btn = this;
+                                btn.disabled = true;
+                                btn.textContent = '取得中...';
                                 try {
                                     if (isAudio) {
-                                        await openDriveAudioFile(fileId, fileName, f.mimeType);
-                                        driveListModal.classList.remove('open');
-                                    } else {
-                                        const dlRes = await driveApiFetch(
-                                            'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media'
-                                        );
-                                        if (!dlRes.ok) throw new Error('履歴ファイルの読み込みに失敗しました。');
-                                        const d = await dlRes.json();
-                                        currentSessionId = generateSessionId();
-                                        if (sessionTitleInput) {
-                                            sessionTitleInput.value = d.title || fileName.replace(/\.json$/i, '');
+                                        const blob = await downloadDriveBlobDirect(file.id, file.mimeType || 'audio/webm');
+                                        setAudioSource(blob, file.name);
+                                        if (sessionTitleInput && !sessionTitleInput.value.trim()) {
+                                            sessionTitleInput.value = file.name.replace(AUDIO_EXT_REGEX, '');
                                         }
-                                        transcriptArea.innerHTML = '';
-                                        currentInterimCard = null;
-                                        lastInterimText = '';
-                                        (d.items || []).forEach(function (item) {
-                                            if (!item) return;
-                                            const pureText = item.type === 'compare'
-                                                ? ((item.selectedChoice === 'realtime' ? item.realtimeText : item.postText) || item.postText || item.realtimeText || item.text || '')
-                                                : (item.text || '');
-                                            if (pureText && item.source !== 'realtime') {
-                                                addTranscriptCard(String(pureText), item.speaker || '', item.timestamp || '', true, false, 'post');
-                                            }
-                                        });
-                                        if (typeof d.minutes === 'string' && d.minutes.trim()) {
-                                            minutesOutput.textContent = d.minutes;
-                                        }
-                                        setAudioSource(null, '');
-                                        rebuildRealtimeTabFromItems(d.items || []);
                                         persistCurrentSession(true);
-                                        switchTab('transcribe');
                                         driveListModal.classList.remove('open');
-                                        showNotice('Google Drive から履歴「' + fileName + '」を読み込みました。', false);
+                                        switchTab('transcribe');
+                                        showNotice('音声ファイル「' + file.name + '」を読み込みました。「文字起こし」または再生をお試しください。', false);
+                                    } else {
+                                        const mediaRes = await driveApiFetch(
+                                            'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.id) + '?alt=media'
+                                        );
+                                        const rawText = await mediaRes.text();
+                                        if (!mediaRes.ok) {
+                                            throw new Error('ファイルの読み込みに失敗しました (' + mediaRes.status + ')');
+                                        }
+                                        let parsed = null;
+                                        try { parsed = JSON.parse(rawText); } catch (e) { parsed = null; }
+
+                                        if (parsed && Array.isArray(parsed.items)) {
+                                            currentSessionId = parsed.sessionId || generateSessionId();
+                                            localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
+                                            if (sessionTitleInput) {
+                                                sessionTitleInput.value = parsed.title || file.name.replace(/\.json$/i, '');
+                                            }
+                                            transcriptArea.innerHTML = '';
+                                            const tsNow = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                                            parsed.items.forEach(function (it) {
+                                                if (it && it.text) {
+                                                    addTranscriptCard(it.text, it.speaker || '', it.timestamp || tsNow, true, false, it.source || 'post');
+                                                }
+                                            });
+                                            if (parsed.minutes) {
+                                                minutesOutput.textContent = parsed.minutes;
+                                            }
+                                            persistCurrentSession(true);
+                                            driveListModal.classList.remove('open');
+                                            showNotice('履歴「' + file.name + '」を読み込みました。', false);
+                                        } else {
+                                            currentSessionId = generateSessionId();
+                                            localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
+                                            if (sessionTitleInput) {
+                                                sessionTitleInput.value = file.name.replace(/\.[^.]+$/, '');
+                                            }
+                                            transcriptArea.innerHTML = '';
+                                            const tsNow = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                                            addTranscriptCard(rawText, '', tsNow, true, false, 'post');
+                                            persistCurrentSession(true);
+                                            driveListModal.classList.remove('open');
+                                            showNotice('テキスト「' + file.name + '」を読み込みました。', false);
+                                        }
                                     }
                                 } catch (err) {
-                                    showNotice(err.message, true);
+                                    showNotice('読み込みエラー: ' + err.message, true);
                                 } finally {
-                                    openBtn.disabled = false;
-                                    openBtn.textContent = '開く';
+                                    btn.disabled = false;
+                                    btn.textContent = '読み込む';
                                 }
                             });
-                            driveFileList.appendChild(row);
+
+                            driveFileList.appendChild(item);
                         });
                     }
+
                     driveListModal.classList.add('open');
                 } catch (err) {
-                    showNotice(err.message, true);
+                    showNotice('Google Drive の一覧取得に失敗しました: ' + err.message, true);
                 } finally {
                     driveLoadTranscriptBtn.disabled = false;
-                    driveLoadTranscriptBtn.textContent = 'ドライブへ履歴読み込み';
+                    driveLoadTranscriptBtn.textContent = orig;
                 }
             }
 
-            function bindEvents() {
-                if (hamburgerBtn) {
-                    hamburgerBtn.addEventListener('click', toggleSidebar);
-                }
-                if (closeSidebarBtn) {
-                    closeSidebarBtn.addEventListener('click', closeSidebar);
-                }
-                if (sidebarBackdrop) {
-                    sidebarBackdrop.addEventListener('click', closeSidebar);
-                }
-                window.addEventListener('resize', syncSidebarVisibility);
-
-                if (memoSearchInput) {
-                    memoSearchInput.addEventListener('input', function () {
-                        searchQuery = memoSearchInput.value || '';
-                        renderSessionList();
-                    });
-                }
-                if (clearSearchBtn) {
-                    clearSearchBtn.addEventListener('click', function () {
-                        searchQuery = '';
-                        if (memoSearchInput) memoSearchInput.value = '';
-                        filterPeriod = 'all';
-                        filterStart = '';
-                        filterEnd = '';
-                        filterFolder = 'ALL';
-                        if (filterStartDate) filterStartDate.value = '';
-                        if (filterEndDate) filterEndDate.value = '';
-                        syncFilterPeriodUi();
-                        renderFilterFolders();
-                        renderSessionList();
-                    });
-                }
-
-                if (filterPeriodSelect) {
-                    filterPeriodSelect.addEventListener('change', function () {
-                        filterPeriod = filterPeriodSelect.value || 'all';
-                        if (filterPeriod !== 'custom') {
-                            filterStart = '';
-                            filterEnd = '';
-                            if (filterStartDate) filterStartDate.value = '';
-                            if (filterEndDate) filterEndDate.value = '';
-                        }
-                        syncFilterPeriodUi();
-                        renderSessionList();
-                    });
-                }
-                if (filterFolderSelect) {
-                    filterFolderSelect.addEventListener('change', function () {
-                        filterFolder = filterFolderSelect.value || 'ALL';
-                        renderSessionList();
-                    });
-                }
-                if (filterStartDate) {
-                    filterStartDate.addEventListener('change', function () {
-                        filterStart = filterStartDate.value || '';
-                        renderSessionList();
-                    });
-                }
-                if (filterEndDate) {
-                    filterEndDate.addEventListener('change', function () {
-                        filterEnd = filterEndDate.value || '';
-                        renderSessionList();
-                    });
-                }
-
-                if (classifyFolderSelect) {
-                    classifyFolderSelect.addEventListener('change', function () {
-                        if (classifyFolderSelect.value === '__NEW_FOLDER__') {
-                            openNewFolderModal();
-                        }
-                    });
-                }
-                if (classifyApplyBtn) {
-                    classifyApplyBtn.addEventListener('click', function () {
-                        const chosen = classifyFolderSelect ? classifyFolderSelect.value : '';
-                        if (chosen === '__NEW_FOLDER__') {
-                            openNewFolderModal();
-                            return;
-                        }
-                        applyFolderToTargets(chosen || folders[0] || '未分類');
-                    });
-                }
-
-                if (cancelNewFolderBtn) {
-                    cancelNewFolderBtn.addEventListener('click', closeNewFolderModal);
-                }
-                if (newFolderModal) {
-                    newFolderModal.addEventListener('click', function (e) {
-                        if (e.target === newFolderModal) closeNewFolderModal();
-                    });
-                }
-                if (confirmNewFolderBtn && modalNewFolderInput) {
-                    const submitNewFolder = function () {
-                        const name = String(modalNewFolderInput.value || '').trim();
-                        if (!name) return;
-                        closeNewFolderModal();
-                        applyFolderToTargets(name);
+            async function saveSettingsToDrive() {
+                saveLocalSettingsFromInputs();
+                const orig = driveSaveSettingsBtn.textContent;
+                driveSaveSettingsBtn.disabled = true;
+                driveSaveSettingsBtn.textContent = '保存中...';
+                try {
+                    const folderId = await getOrCreateDriveFolderId();
+                    const payload = {
+                        app: 'TT_VoiceNote AI',
+                        savedAt: new Date().toISOString(),
+                        template: localStorage.getItem(STORAGE_KEYS.template) || 'standard',
+                        speakers: speakers,
+                        customWords: localStorage.getItem(STORAGE_KEYS.customWords) || '',
+                        realtimeEnabled: useRealtimeRecognition
                     };
-                    confirmNewFolderBtn.addEventListener('click', submitNewFolder);
-                    modalNewFolderInput.addEventListener('keydown', function (e) {
-                        if (e.key === 'Enter') {
-                            e.preventDefault();
-                            submitNewFolder();
-                        }
-                    });
-                }
-
-                if (openDriveLocationBtn) {
-                    openDriveLocationBtn.addEventListener('click', handleOpenDriveLocation);
-                }
-
-                if (googleSignInBtn) {
-                    googleSignInBtn.addEventListener('click', async function () {
-                        saveLocalSettingsFromInputs();
-                        googleSignInBtn.disabled = true;
-                        googleSignInBtn.textContent = '認証中...';
-                        try {
-                            await requestGoogleAccessToken(true);
-                            await getOrCreateDriveFolderId();
-                            showNotice('Googleドライブ（' + DRIVE_FOLDER_NAME + '）との直接連携が完了しました。', false);
-                        } catch (err) {
-                            showNotice(err.message, true);
-                        } finally {
-                            googleSignInBtn.disabled = false;
-                            googleSignInBtn.textContent = 'Googleアカウント連携';
-                        }
-                    });
-                }
-
-                if (toggleSelectModeBtn) {
-                    toggleSelectModeBtn.addEventListener('click', function () {
-                        isSelectMode = !isSelectMode;
-                        if (!isSelectMode) {
-                            selectedSessionIds.clear();
-                        }
-                        renderSessionList();
-                    });
-                }
-
-                if (globalDeleteBtn) {
-                    globalDeleteBtn.addEventListener('click', function () {
-                        const targets = getTargetSessionsForAction();
-                        if (!targets.length) return;
-                        const targetIds = new Set(targets.map(function (s) { return s.id; }));
-                        const remaining = readAllSessions().filter(function (s) { return !targetIds.has(s.id); });
-                        const currentDeleted = targetIds.has(currentSessionId);
-                        selectedSessionIds.clear();
-                        isSelectMode = false;
-                        writeAllSessions(remaining);
-                        if (currentDeleted) {
-                            startNextMeeting(true);
-                        } else {
-                            renderSessionList();
-                        }
-                        showNotice(targets.length + '件のボイスメモを削除しました。', false);
-                    });
-                }
-
-                tabButtons.forEach(function (btn) {
-                    btn.addEventListener('click', function () {
-                        switchTab(btn.getAttribute('data-tab'));
-                    });
-                });
-
-                if (copyRealtimeBtn) {
-                    copyRealtimeBtn.addEventListener('click', function () {
-                        const text = getRealtimeText();
-                        if (!text) {
-                            showNotice('コピーするリアルタイム文字起こしテキストがありません。', false);
-                            return;
-                        }
-                        navigator.clipboard.writeText(text).then(function () {
-                            const prev = copyRealtimeBtn.textContent;
-                            copyRealtimeBtn.textContent = 'コピー済！';
-                            setTimeout(function () { copyRealtimeBtn.textContent = prev; }, 2000);
-                            showNotice('リアルタイム文字起こしテキストをコピーしました。', false);
-                        });
-                    });
-                }
-
-                if (copyMergedBtn) {
-                    copyMergedBtn.addEventListener('click', function () {
-                        const text = getMergedCompareText();
-                        if (!text) {
-                            showNotice('コピーするまとめテキストがありません。', false);
-                            return;
-                        }
-                        navigator.clipboard.writeText(text).then(function () {
-                            const prev = copyMergedBtn.textContent;
-                            copyMergedBtn.textContent = 'コピー済！';
-                            setTimeout(function () { copyMergedBtn.textContent = prev; }, 2000);
-                            showNotice('文字起こし（まとめ）テキストをコピーしました。', false);
-                        });
-                    });
-                }
-
-                if (goSummaryFromRealtimeBtn) {
-                    goSummaryFromRealtimeBtn.addEventListener('click', function () {
-                        openSummaryWithSource('realtime');
-                    });
-                }
-                if (goSummaryFromTranscribeBtn) {
-                    goSummaryFromTranscribeBtn.addEventListener('click', function () {
-                        openSummaryWithSource('transcribe');
-                    });
-                }
-                if (goSummaryFromMergedBtn) {
-                    goSummaryFromMergedBtn.addEventListener('click', function () {
-                        openSummaryWithSource('merged');
-                    });
-                }
-                if (summarySourceSelect) {
-                    summarySourceSelect.addEventListener('change', function () {
-                        try { localStorage.setItem(STORAGE_KEYS.summarySource, summarySourceSelect.value); } catch (e) {}
-                    });
-                }
-
-                if (sessionTitleInput) {
-                    sessionTitleInput.addEventListener('input', function () {
-                        persistCurrentSession(true);
-                    });
-                }
-
-                if (meetingTranscribeBtn) {
-                    meetingTranscribeBtn.addEventListener('click', function () {
-                        if (lastAudioBlob) {
-                            transcribeRecordedAudio();
-                        } else if (transcriptZone) {
-                            transcriptZone.classList.add('highlighted');
-                            setTimeout(function () { transcriptZone.classList.remove('highlighted'); }, 1500);
-                            showNotice('録音音声または「📁」／「ドライブへ履歴読み込み」で読み込んだ音声がある場合は話者推定付きで文字起こしを実行します。', false);
-                        }
-                    });
-                }
-                if (copyTranscriptBtn) {
-                    copyTranscriptBtn.addEventListener('click', copyTranscriptText);
-                }
-
-                if (nextMeetingBtn) {
-                    nextMeetingBtn.addEventListener('click', function () { startNextMeeting(false); });
-                }
-
-                if (realtimeToggle) {
-                    realtimeToggle.addEventListener('change', function () {
-                        setRealtimeEnabled(realtimeToggle.checked);
-                    });
-                }
-
-                if (selectAllRealtimeBtn) {
-                    selectAllRealtimeBtn.addEventListener('click', function () {
-                        const cards = Array.from(compareArea ? compareArea.querySelectorAll('.transcript-card.compare-card') : []);
-                        cards.forEach(function (card) { finalizeCompareCardKeeping(card, 'realtime'); });
-                        rebuildCompareTabFromData();
-                        showNotice('すべて「リアルタイム」を採用しました。', false);
-                    });
-                }
-                if (selectAllPostBtn) {
-                    selectAllPostBtn.addEventListener('click', function () {
-                        const cards = Array.from(compareArea ? compareArea.querySelectorAll('.transcript-card.compare-card') : []);
-                        cards.forEach(function (card) { finalizeCompareCardKeeping(card, 'post'); });
-                        rebuildCompareTabFromData();
-                        showNotice('すべて「後から文字起こし」を採用しました。', false);
-                    });
-                }
-
-                document.addEventListener('visibilitychange', function () {
-                    if (document.hidden) {
-                        clearRecognitionTimers();
-                        isRecognitionStarting = false;
-                        flushInterimToFinal();
-                        persistCurrentSession(false);
-                    } else if (isRecording && !isPaused) {
-                        const trackAlive = micStream && micStream.getAudioTracks().some(function (t) { return t.readyState === 'live'; });
-                        if (!trackAlive) {
-                            finalizeAudioBlob();
-                            persistCurrentSession(true);
-                            showNotice('画面がオフになった際に端末側のマイク入力が切断されたため、録音を停止しました（文字起こし下書きは保持されています）。', true);
-                            stopRecording();
-                        } else if (useRealtimeRecognition && !recognitionDisabledForSession) {
-                            safeStartRecognition(true);
-                        }
+                    if (includeApiKeyCheckbox && includeApiKeyCheckbox.checked) {
+                        payload.apiKey = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
                     }
-                });
+                    await upsertDriveTextFile(folderId, SETTINGS_FILE_NAME, JSON.stringify(payload, null, 2), 'application/json');
+                    showNotice('設定を Google ドライブ（' + DRIVE_FOLDER_NAME + '/' + SETTINGS_FILE_NAME + '）に保存しました。', false);
+                } catch (err) {
+                    showNotice('設定のDrive保存に失敗しました: ' + err.message, true);
+                } finally {
+                    driveSaveSettingsBtn.disabled = false;
+                    driveSaveSettingsBtn.textContent = orig;
+                }
+            }
 
-                startRecBtn.addEventListener('click', startRecording);
-                pauseRecBtn.addEventListener('click', togglePause);
-                stopRecBtn.addEventListener('click', stopRecording);
-
-                importBtn.addEventListener('click', function () { fileInput.click(); });
-                fileInput.addEventListener('change', handleFileImport);
-
-                generateMinutesBtn.addEventListener('click', generateMinutes);
-                copyMinutesBtn.addEventListener('click', function () {
-                    const text = minutesOutput.textContent.trim();
-                    if (!text) return;
-                    navigator.clipboard.writeText(text).then(function () {
-                        const prev = copyMinutesBtn.textContent;
-                        copyMinutesBtn.textContent = 'コピー済！';
-                        setTimeout(function () { copyMinutesBtn.textContent = prev; }, 2000);
-                        showNotice('AIまとめテキストをコピーしました。', false);
-                    });
-                });
-
-                driveSaveSettingsBtn.addEventListener('click', async function () {
-                    saveLocalSettingsFromInputs();
-                    driveSaveSettingsBtn.disabled = true;
-                    driveSaveSettingsBtn.textContent = '保存中...';
-                    try {
-                        const folderId = await getOrCreateDriveFolderId();
-                        const payload = {
-                            template: templateSelect.value,
-                            speakers: speakers,
-                            customWords: customWordsInput.value.trim(),
-                            apiKey: includeApiKeyCheckbox.checked ? apiKeyInput.value.trim() : ''
-                        };
-                        await upsertDriveTextFile(folderId, SETTINGS_FILE_NAME, JSON.stringify(payload, null, 2), 'application/json');
-                        showNotice('Google Drive（フォルダ: ' + DRIVE_FOLDER_NAME + '）に設定を保存しました。', false);
-                    } catch (err) {
-                        showNotice(err.message, true);
-                    } finally {
-                        driveSaveSettingsBtn.disabled = false;
-                        driveSaveSettingsBtn.textContent = 'Driveへ設定を保存';
-                    }
-                });
-
-                driveLoadSettingsBtn.addEventListener('click', async function () {
-                    saveLocalSettingsFromInputs();
-                    driveLoadSettingsBtn.disabled = true;
-                    driveLoadSettingsBtn.textContent = '読込中...';
-                    try {
-                        const folderId = await getOrCreateDriveFolderId();
-                        const file = await findDriveFileByName(folderId, SETTINGS_FILE_NAME);
-                        if (!file || !file.id) {
-                            showNotice('Google Drive 上に保存済みの設定ファイル（settings.json）がまだありません。', false);
-                        } else {
-                            const dlRes = await driveApiFetch(
-                                'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.id) + '?alt=media'
-                            );
-                            if (!dlRes.ok) throw new Error('設定ファイルの読み込みに失敗しました。');
-                            const d = await dlRes.json();
-                            if (d.template) localStorage.setItem(STORAGE_KEYS.template, d.template);
-                            if (Array.isArray(d.speakers) && d.speakers.length === 4) {
-                                localStorage.setItem(STORAGE_KEYS.speakers, JSON.stringify(d.speakers));
-                            }
-                            if (typeof d.customWords === 'string') {
-                                localStorage.setItem(STORAGE_KEYS.customWords, d.customWords);
-                            }
-                            if (typeof d.apiKey === 'string' && d.apiKey.trim()) {
-                                localStorage.setItem(STORAGE_KEYS.apiKey, d.apiKey.trim());
-                            }
-                            loadSettings();
-                            populateSettingsModal();
-                            showNotice('Google Drive から設定を読み込みました。', false);
-                        }
-                    } catch (err) {
-                        showNotice(err.message, true);
-                    } finally {
-                        driveLoadSettingsBtn.disabled = false;
-                        driveLoadSettingsBtn.textContent = 'Driveから設定を読込';
-                    }
-                });
-
-                driveSaveTranscriptBtn.addEventListener('click', handleDriveSaveTranscript);
-                driveLoadTranscriptBtn.addEventListener('click', handleDriveLoadTranscript);
-
-                closeDriveListBtn.addEventListener('click', function () {
-                    driveListModal.classList.remove('open');
-                });
-
-                driveSaveAudioBtn.addEventListener('click', async function () {
-                    if (!lastAudioBlob) {
-                        showNotice('保存する音声データがありません。', false);
+            async function loadSettingsFromDrive() {
+                const orig = driveLoadSettingsBtn.textContent;
+                driveLoadSettingsBtn.disabled = true;
+                driveLoadSettingsBtn.textContent = '読込中...';
+                try {
+                    const folderId = await getOrCreateDriveFolderId();
+                    const file = await findDriveFileByName(folderId, SETTINGS_FILE_NAME);
+                    if (!file || !file.id) {
+                        showNotice('Driveフォルダ内に ' + SETTINGS_FILE_NAME + ' が見つかりませんでした。', false);
                         return;
                     }
-                    driveSaveAudioBtn.disabled = true;
-                    driveSaveAudioBtn.textContent = '送信中...';
-                    try {
-                        const folderId = await getOrCreateDriveFolderId();
-                        const filename = sanitizeFileName(lastAudioFilename || ('voice_' + Date.now() + '.webm'));
-                        const created = await uploadDriveBlobFile(folderId, filename, lastAudioBlob);
-                        showNotice('Google Drive に音声「' + (created.name || filename) + '」を直接保存しました。', false);
-                    } catch (err) {
-                        showNotice(err.message, true);
-                    } finally {
-                        driveSaveAudioBtn.disabled = !lastAudioBlob || isRecording;
-                        driveSaveAudioBtn.textContent = '音声Drive保存';
+                    const res = await driveApiFetch(
+                        'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.id) + '?alt=media'
+                    );
+                    const data = await res.json();
+                    if (!res.ok) {
+                        throw new Error('設定ファイルの読み込みに失敗しました。');
+                    }
+                    if (typeof data.apiKey === 'string' && data.apiKey.trim()) {
+                        localStorage.setItem(STORAGE_KEYS.apiKey, data.apiKey.trim());
+                    }
+                    if (typeof data.template === 'string') {
+                        localStorage.setItem(STORAGE_KEYS.template, data.template);
+                    }
+                    if (Array.isArray(data.speakers) && data.speakers.length === 4) {
+                        localStorage.setItem(STORAGE_KEYS.speakers, JSON.stringify(data.speakers));
+                    }
+                    if (typeof data.customWords === 'string') {
+                        localStorage.setItem(STORAGE_KEYS.customWords, data.customWords);
+                    }
+                    if (typeof data.realtimeEnabled === 'boolean') {
+                        setRealtimeEnabled(data.realtimeEnabled);
+                    }
+                    loadSettings();
+                    populateSettingsModal();
+                    showNotice('Google ドライブから設定を読み込みました。', false);
+                } catch (err) {
+                    showNotice('設定のDrive読み込みに失敗しました: ' + err.message, true);
+                } finally {
+                    driveLoadSettingsBtn.disabled = false;
+                    driveLoadSettingsBtn.textContent = orig;
+                }
+            }
+
+            async function openDriveFolderInBrowser() {
+                try {
+                    const folderId = await getOrCreateDriveFolderId();
+                    window.open('https://drive.google.com/drive/folders/' + encodeURIComponent(folderId), '_blank', 'noopener');
+                } catch (err) {
+                    window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener');
+                }
+            }
+
+            if (hamburgerBtn) hamburgerBtn.addEventListener('click', toggleSidebar);
+            if (closeSidebarBtn) closeSidebarBtn.addEventListener('click', closeSidebar);
+            if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', closeSidebar);
+            window.addEventListener('resize', syncSidebarVisibility);
+
+            tabButtons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    switchTab(btn.getAttribute('data-tab'));
+                });
+            });
+
+            if (memoSearchInput) {
+                memoSearchInput.addEventListener('input', function () {
+                    searchQuery = memoSearchInput.value || '';
+                    renderSessionList();
+                });
+            }
+            if (clearSearchBtn) {
+                clearSearchBtn.addEventListener('click', function () {
+                    searchQuery = '';
+                    if (memoSearchInput) memoSearchInput.value = '';
+                    renderSessionList();
+                });
+            }
+            if (filterPeriodSelect) {
+                filterPeriodSelect.addEventListener('change', function () {
+                    filterPeriod = filterPeriodSelect.value;
+                    syncFilterPeriodUi();
+                    renderSessionList();
+                });
+            }
+            if (filterFolderSelect) {
+                filterFolderSelect.addEventListener('change', function () {
+                    filterFolder = filterFolderSelect.value;
+                    renderSessionList();
+                });
+            }
+            if (filterStartDate) {
+                filterStartDate.addEventListener('change', function () {
+                    filterStart = filterStartDate.value;
+                    renderSessionList();
+                });
+            }
+            if (filterEndDate) {
+                filterEndDate.addEventListener('change', function () {
+                    filterEnd = filterEndDate.value;
+                    renderSessionList();
+                });
+            }
+
+            if (toggleSelectModeBtn) {
+                toggleSelectModeBtn.addEventListener('click', function () {
+                    isSelectMode = !isSelectMode;
+                    if (!isSelectMode) {
+                        selectedSessionIds.clear();
+                    }
+                    renderSessionList();
+                });
+            }
+            if (classifyFolderSelect) {
+                classifyFolderSelect.addEventListener('change', function () {
+                    if (classifyFolderSelect.value === '__NEW_FOLDER__') {
+                        openNewFolderModal();
                     }
                 });
+            }
+            if (classifyApplyBtn) {
+                classifyApplyBtn.addEventListener('click', function () {
+                    const val = classifyFolderSelect ? classifyFolderSelect.value : '';
+                    if (val === '__NEW_FOLDER__') {
+                        openNewFolderModal();
+                        return;
+                    }
+                    if (val) applyFolderToTargets(val);
+                });
+            }
+            if (cancelNewFolderBtn) cancelNewFolderBtn.addEventListener('click', closeNewFolderModal);
+            if (confirmNewFolderBtn) {
+                confirmNewFolderBtn.addEventListener('click', function () {
+                    const name = (modalNewFolderInput && modalNewFolderInput.value || '').trim();
+                    if (!name) return;
+                    if (newFolderModal) newFolderModal.classList.remove('open');
+                    applyFolderToTargets(name);
+                });
+            }
+            if (globalDeleteBtn) {
+                globalDeleteBtn.addEventListener('click', function () {
+                    const targets = getTargetSessionsForAction();
+                    if (!targets.length) return;
+                    if (!confirm(targets.length + '件のボイスメモを削除しますか？')) return;
+                    const delIds = new Set(targets.map(function (s) { return s.id; }));
+                    const remaining = readAllSessions().filter(function (s) { return !delIds.has(s.id); });
+                    writeAllSessions(remaining);
+                    selectedSessionIds.clear();
+                    isSelectMode = false;
 
+                    if (delIds.has(currentSessionId)) {
+                        if (remaining.length > 0) {
+                            loadSessionById(remaining[0].id);
+                        } else {
+                            startNextMeeting(true);
+                        }
+                    } else {
+                        renderSessionList();
+                    }
+                    showNotice(targets.length + '件を削除しました。', false);
+                });
+            }
+
+            if (nextMeetingBtn) nextMeetingBtn.addEventListener('click', function () { startNextMeeting(false); });
+            if (sessionTitleInput) {
+                sessionTitleInput.addEventListener('input', function () {
+                    persistCurrentSession(true);
+                });
+            }
+
+            startRecBtn.addEventListener('click', startRecording);
+            pauseRecBtn.addEventListener('click', togglePauseRecording);
+            stopRecBtn.addEventListener('click', stopRecording);
+
+            if (realtimeToggle) {
+                realtimeToggle.addEventListener('change', function () {
+                    setRealtimeEnabled(realtimeToggle.checked);
+                    if (isRecording && !isPaused) {
+                        if (useRealtimeRecognition) {
+                            statusText.textContent = '録音・認識準備中...';
+                            if (SpeechRecognitionCtor && !recognitionDisabledForSession) {
+                                safeStartRecognition(true);
+                            }
+                            if (getApiKey()) {
+                                startGeminiRealtimeFallback();
+                            }
+                        } else {
+                            stopRecognition();
+                            statusText.textContent = 'マイク録音中（リアルタイムOFF）';
+                        }
+                    }
+                });
+            }
+
+            if (copyRealtimeBtn) {
+                copyRealtimeBtn.addEventListener('click', function () {
+                    const txt = getRealtimeText();
+                    if (!txt) { showNotice('コピーするリアルタイムテキストがありません。', false); return; }
+                    navigator.clipboard.writeText(txt).then(function () {
+                        showNotice('リアルタイム文字起こしをコピーしました。', false);
+                    });
+                });
+            }
+            if (goSummaryFromRealtimeBtn) {
+                goSummaryFromRealtimeBtn.addEventListener('click', function () { openSummaryWithSource('realtime'); });
+            }
+            if (meetingTranscribeBtn) {
+                meetingTranscribeBtn.addEventListener('click', transcribeCurrentAudioWithGemini);
+            }
+            if (copyTranscriptBtn) {
+                copyTranscriptBtn.addEventListener('click', copyTranscriptText);
+            }
+            if (goSummaryFromTranscribeBtn) {
+                goSummaryFromTranscribeBtn.addEventListener('click', function () { openSummaryWithSource('transcribe'); });
+            }
+            if (copyMergedBtn) {
+                copyMergedBtn.addEventListener('click', function () {
+                    const txt = getMergedCompareText();
+                    if (!txt) { showNotice('コピーするまとめテキストがありません。', false); return; }
+                    navigator.clipboard.writeText(txt).then(function () {
+                        showNotice('まとめテキストをコピーしました。', false);
+                    });
+                });
+            }
+            if (goSummaryFromMergedBtn) {
+                goSummaryFromMergedBtn.addEventListener('click', function () { openSummaryWithSource('merged'); });
+            }
+            if (selectAllRealtimeBtn) {
+                selectAllRealtimeBtn.addEventListener('click', function () {
+                    compareArea.querySelectorAll('.transcript-card.compare-card').forEach(function (c) {
+                        setCompareChoice(c, 'realtime');
+                    });
+                    showNotice('すべてリアルタイム側を採用しました。', false);
+                });
+            }
+            if (selectAllPostBtn) {
+                selectAllPostBtn.addEventListener('click', function () {
+                    compareArea.querySelectorAll('.transcript-card.compare-card').forEach(function (c) {
+                        setCompareChoice(c, 'post');
+                    });
+                    showNotice('すべて後から文字起こし側を採用しました。', false);
+                });
+            }
+            if (summarySourceSelect) {
+                summarySourceSelect.addEventListener('change', function () {
+                    try { localStorage.setItem(STORAGE_KEYS.summarySource, summarySourceSelect.value); } catch (e) {}
+                });
+            }
+
+            if (importBtn && fileInput) {
+                importBtn.addEventListener('click', function () { fileInput.click(); });
+                fileInput.addEventListener('change', handleFileImport);
+            }
+            if (driveSaveAudioBtn) driveSaveAudioBtn.addEventListener('click', saveAudioToDrive);
+            if (driveSaveTranscriptBtn) driveSaveTranscriptBtn.addEventListener('click', saveHistoryToDrive);
+            if (driveLoadTranscriptBtn) driveLoadTranscriptBtn.addEventListener('click', openDriveHistoryListModal);
+            if (closeDriveListBtn) {
+                closeDriveListBtn.addEventListener('click', function () { driveListModal.classList.remove('open'); });
+            }
+            if (openDriveLocationBtn) openDriveLocationBtn.addEventListener('click', openDriveFolderInBrowser);
+
+            if (googleSignInBtn) {
+                googleSignInBtn.addEventListener('click', async function () {
+                    saveLocalSettingsFromInputs();
+                    const orig = googleSignInBtn.textContent;
+                    googleSignInBtn.disabled = true;
+                    googleSignInBtn.textContent = '認証中...';
+                    try {
+                        await requestGoogleAccessToken(true);
+                        showNotice('Googleアカウントと連携しました。', false);
+                    } catch (err) {
+                        showNotice('Google連携に失敗しました: ' + err.message, true);
+                    } finally {
+                        googleSignInBtn.disabled = false;
+                        googleSignInBtn.textContent = orig;
+                        syncDriveConnectionBadge();
+                    }
+                });
+            }
+            if (driveSaveSettingsBtn) driveSaveSettingsBtn.addEventListener('click', saveSettingsToDrive);
+            if (driveLoadSettingsBtn) driveLoadSettingsBtn.addEventListener('click', loadSettingsFromDrive);
+
+            if (settingsBtn) {
                 settingsBtn.addEventListener('click', function () {
                     populateSettingsModal();
                     settingsModal.classList.add('open');
                 });
+            }
+            if (closeModalBtn) {
                 closeModalBtn.addEventListener('click', function () { settingsModal.classList.remove('open'); });
-                settingsModal.addEventListener('click', function (e) {
-                    if (e.target === settingsModal) settingsModal.classList.remove('open');
-                });
-
+            }
+            if (saveSettingsBtn) {
                 saveSettingsBtn.addEventListener('click', function () {
                     saveLocalSettingsFromInputs();
                     settingsModal.classList.remove('open');
-                    showNotice('この端末のブラウザに設定を保存しました。', false);
+                    showNotice('設定を保存しました。', false);
                 });
-
+            }
+            if (sampleBtn) {
                 sampleBtn.addEventListener('click', function () {
-                    addRealtimeUtterance('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', null, false);
-                    addTranscriptCard('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', speakers[0], null, false, false, 'post');
-                    addRealtimeUtterance('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', null, false);
-                    addTranscriptCard('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', speakers[1], null, false, false, 'post');
+                    const ts = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                    addTranscriptCard('来週のリリースに向けて最終確認を進めましょう。', speakers[0], ts, false, true, 'post');
+                    addTranscriptCard('UIの調整は完了しています。あとは実機テストのみです。', speakers[1], ts, false, true, 'post');
                     settingsModal.classList.remove('open');
-                    hideNotice();
                 });
-
+            }
+            if (clearBtn) {
                 clearBtn.addEventListener('click', function () {
                     transcriptArea.innerHTML = '';
                     if (realtimeArea) realtimeArea.innerHTML = '';
                     if (compareArea) compareArea.innerHTML = '';
-                    currentInterimCard = null;
-                    currentRealtimeInterimCard = null;
-                    lastInterimText = '';
-                    elapsedBeforePause = 0;
-                    timeDisplay.textContent = '00:00:00';
-                    setAudioSource(null, '');
-                    persistCurrentSession(false);
+                    persistCurrentSession(true);
                     settingsModal.classList.remove('open');
-                    hideNotice();
+                    showNotice('現在の文字起こし内容をクリアしました。', false);
                 });
             }
 
-            try {
-                loadSettings();
-                initSessionState();
-                syncRecorderButtons();
-                syncAudioBarState();
-                bindEvents();
-            } catch (err) {
-                showNotice('初期化中にエラーが発生しました: ' + (err && err.message ? err.message : String(err)), true);
+            if (generateMinutesBtn) generateMinutesBtn.addEventListener('click', generateMinutes);
+            if (copyMinutesBtn) {
+                copyMinutesBtn.addEventListener('click', function () {
+                    const txt = (minutesOutput.textContent || '').trim();
+                    if (!txt) return;
+                    navigator.clipboard.writeText(txt).then(function () {
+                        showNotice('AIまとめをコピーしました。', false);
+                    });
+                });
             }
+
+            document.addEventListener('visibilitychange', function () {
+                if (document.hidden) {
+                    pauseRecognition();
+                } else if (isRecording && !isPaused && useRealtimeRecognition && SpeechRecognitionCtor && !recognitionDisabledForSession) {
+                    safeStartRecognition(true);
+                }
+            });
+
+            loadSettings();
+            initSessionState();
+            syncRecorderButtons();
+            syncAudioBarState();
         })();
     </script>
 </body>
