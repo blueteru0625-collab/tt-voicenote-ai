@@ -183,11 +183,7 @@
             display: flex;
             flex-direction: column;
             gap: 10px;
-        }
-        .sidebar-drive-actions {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
+            flex: 1;
         }
         .search-box-wrap {
             display: flex;
@@ -204,63 +200,46 @@
             background: #fcfbfa;
         }
 
-        .filter-panel {
+        /* 1行コンパクトな絞り込みバー */
+        .filter-compact-bar {
+            display: flex;
+            align-items: center;
+            gap: 5px;
             background: #fcfbfa;
             border: 1px solid var(--border-color);
             border-radius: 8px;
-            padding: 8px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
+            padding: 5px 7px;
         }
-        .filter-panel-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-        }
-        .filter-panel-title {
-            font-size: 0.78rem;
+        .filter-inline-label {
+            font-size: 0.75rem;
             font-weight: 700;
             color: var(--primary-color);
-        }
-        .filter-group-label {
-            font-size: 0.72rem;
-            font-weight: 700;
-            color: var(--text-secondary);
-            margin-bottom: 4px;
-        }
-        .period-preset-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 4px;
-        }
-        .filter-chip {
-            border: 1px solid #d7ccc8;
-            background: #ffffff;
-            color: var(--text-secondary);
-            border-radius: 6px;
-            padding: 4px 5px;
-            font-size: 0.71rem;
-            font-weight: 700;
-            cursor: pointer;
-            text-align: center;
             white-space: nowrap;
+            flex-shrink: 0;
         }
-        .filter-chip.active {
-            background: var(--soft-orange);
-            color: var(--primary-color);
-            border-color: var(--accent-color);
+        .filter-inline-select {
+            flex: 1;
+            min-width: 0;
+            padding: 4px 5px;
+            border: 1px solid #d7ccc8;
+            border-radius: 6px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            background: #ffffff;
+            color: var(--text-primary);
+            cursor: pointer;
         }
         .custom-range-box {
-            margin-top: 6px;
-            background: #ffffff;
+            display: none;
+            background: #fcfbfa;
             border: 1px solid #e6dfd8;
-            border-radius: 6px;
-            padding: 6px;
-            display: flex;
+            border-radius: 8px;
+            padding: 6px 8px;
             flex-direction: column;
             gap: 4px;
+        }
+        .custom-range-box.open {
+            display: flex;
         }
         .custom-range-caption {
             font-size: 0.7rem;
@@ -280,17 +259,12 @@
             border: 1px solid #d7ccc8;
             border-radius: 6px;
             font-size: 0.72rem;
-            background: #fcfbfa;
+            background: #ffffff;
         }
         .custom-range-sep {
             font-size: 0.72rem;
             color: var(--text-secondary);
             font-weight: 700;
-        }
-        .folder-filter-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 5px;
         }
 
         .global-memo-toolbar {
@@ -379,28 +353,11 @@
             padding: 0 2px;
         }
 
-        .storage-location-btn {
-            width: 100%;
-            padding: 7px 10px;
-            border-radius: 8px;
-            border: 1px solid #d7ccc8;
-            background: #faf7f4;
-            color: var(--text-primary);
-            font-size: 0.78rem;
-            font-weight: 700;
-            cursor: pointer;
-            text-align: left;
-        }
-        .storage-location-btn:hover {
-            background: var(--soft-orange);
-            border-color: #ffcc80;
-            color: var(--primary-color);
-        }
-
         .session-list {
             display: flex;
             flex-direction: column;
             gap: 8px;
+            flex: 1;
         }
         .session-card {
             background: #fcfbfa;
@@ -485,6 +442,43 @@
             padding: 2px 7px;
             border-radius: 999px;
         }
+
+        /* サイドバー最下部のGoogleドライブ関連ブロック */
+        .drive-group-box {
+            background: #fcfbfa;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: auto;
+        }
+        .drive-group-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .drive-group-title {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+        }
+        .drive-auto-status {
+            font-size: 0.69rem;
+            color: var(--text-secondary);
+        }
+        .drive-group-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+        .drive-group-actions .btn-sub.full-span {
+            grid-column: 1 / -1;
+            text-align: left;
+        }
+
         .mini-btn {
             padding: 4px 7px;
             border-radius: 6px;
@@ -957,12 +951,6 @@
             font-size: 0.9rem;
             font-family: inherit;
         }
-        .modal textarea.json-preview {
-            font-family: monospace;
-            font-size: 0.78rem;
-            line-height: 1.45;
-            background: #fcfbfa;
-        }
         .checkbox-row {
             display: flex;
             align-items: center;
@@ -985,6 +973,11 @@
             cursor: pointer;
             font-size: 0.8rem;
             white-space: nowrap;
+        }
+        .btn-sub:hover:not(:disabled) {
+            background: var(--soft-orange);
+            border-color: #ffcc80;
+            color: var(--primary-color);
         }
         .btn-primary {
             padding: 7px 12px;
@@ -1069,34 +1062,25 @@
                     <button id="clearSearchBtn" class="mini-btn" type="button">クリア</button>
                 </div>
 
-                <!-- 絞り込み（期間 × フォルダ） -->
-                <div class="filter-panel" aria-label="絞り込み">
-                    <div class="filter-panel-head">
-                        <span class="filter-panel-title">絞り込み</span>
-                        <button id="resetFilterBtn" class="mini-btn" type="button">解除</button>
-                    </div>
+                <!-- 1行コンパクトな絞り込み（絞り込み｜期間プルダウン｜フォルダプルダウン） -->
+                <div class="filter-compact-bar" aria-label="絞り込み">
+                    <span class="filter-inline-label">絞り込み</span>
+                    <select id="filterPeriodSelect" class="filter-inline-select" title="期間で絞り込み" aria-label="期間で絞り込み">
+                        <option value="all">期間（すべて）</option>
+                        <option value="7">過去7日</option>
+                        <option value="30">過去30日</option>
+                        <option value="90">過去90日</option>
+                        <option value="custom">期間選択（任意指定）</option>
+                    </select>
+                    <select id="filterFolderSelect" class="filter-inline-select" title="フォルダで絞り込み" aria-label="フォルダで絞り込み"></select>
+                </div>
 
-                    <div>
-                        <div class="filter-group-label">期間</div>
-                        <div class="period-preset-grid">
-                            <button class="filter-chip active" type="button" data-period="all">すべて</button>
-                            <button class="filter-chip" type="button" data-period="7">過去7日</button>
-                            <button class="filter-chip" type="button" data-period="30">過去30日</button>
-                            <button class="filter-chip" type="button" data-period="90">過去90日</button>
-                        </div>
-                        <div class="custom-range-box">
-                            <span class="custom-range-caption">期間選択（任意指定）</span>
-                            <div class="custom-range-inputs">
-                                <input id="filterStartDate" type="date" aria-label="開始日">
-                                <span class="custom-range-sep">〜</span>
-                                <input id="filterEndDate" type="date" aria-label="終了日">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div>
-                        <div class="filter-group-label">フォルダ（クリックで絞り込み）</div>
-                        <div id="filterFolderList" class="folder-filter-list"></div>
+                <div id="customRangeBox" class="custom-range-box">
+                    <span class="custom-range-caption">期間選択（任意指定）</span>
+                    <div class="custom-range-inputs">
+                        <input id="filterStartDate" type="date" aria-label="開始日">
+                        <span class="custom-range-sep">〜</span>
+                        <input id="filterEndDate" type="date" aria-label="終了日">
                     </div>
                 </div>
 
@@ -1116,14 +1100,20 @@
                     </div>
                 </div>
 
-                <button id="openStorageLocationBtn" class="storage-location-btn" type="button">📂 保存データの場所を開く</button>
-
-                <div class="sidebar-drive-actions">
-                    <button id="driveSaveTranscriptBtn" class="btn-primary" type="button">Driveへ履歴保存</button>
-                    <button id="driveLoadTranscriptBtn" class="btn-sub" type="button">Driveから履歴読込</button>
-                </div>
-
                 <div id="sessionListContainer" class="session-list"></div>
+
+                <!-- 一番左下のGoogleドライブ関連括り -->
+                <div class="drive-group-box" aria-label="Googleドライブ関連">
+                    <div class="drive-group-header">
+                        <span class="drive-group-title">Googleドライブ関連</span>
+                        <span id="driveAutoSaveStatus" class="drive-auto-status">自動保存: 有効</span>
+                    </div>
+                    <div class="drive-group-actions">
+                        <button id="openDriveLocationBtn" class="btn-sub full-span" type="button">📂 保存データの場所を開く</button>
+                        <button id="driveSaveTranscriptBtn" class="btn-sub" type="button">ドライブへ履歴保存</button>
+                        <button id="driveLoadTranscriptBtn" class="btn-sub" type="button">ドライブへ履歴読み込み</button>
+                    </div>
+                </div>
             </div>
         </aside>
 
@@ -1269,25 +1259,6 @@
         </div>
     </div>
 
-    <!-- 保存データの場所を開くモーダル -->
-    <div id="storageLocationModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="storageLocationTitle">
-        <div class="modal">
-            <h2 id="storageLocationTitle">保存データの場所・出力</h2>
-            <p class="helper-note">
-                ブラウザのローカル保存領域（<code>localStorage</code>）はセキュリティ制限によりWindowsエクスプローラー等から直接フォルダを開けないため、ここから保存データ（JSON）のダウンロードやテキストコピーを行えます。
-            </p>
-            <div class="section-block" style="margin-top: 10px;">
-                <label for="storageDataPreview">保存データ（JSON）</label>
-                <textarea id="storageDataPreview" class="json-preview" rows="10" readonly></textarea>
-            </div>
-            <div class="modal-actions">
-                <button id="downloadStorageJsonBtn" class="btn-primary" type="button">JSONファイルをダウンロード</button>
-                <button id="copyStorageJsonBtn" class="btn-sub" type="button">JSONをコピー</button>
-                <button id="closeStorageLocationBtn" class="btn-sub" type="button">閉じる</button>
-            </div>
-        </div>
-    </div>
-
     <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal">
             <h2 id="modalTitle">設定・Google Drive 共有</h2>
@@ -1374,7 +1345,7 @@
             };
 
             const DEFAULT_SPEAKERS = ['話者A', '話者B', '話者C', '話者D'];
-            const DEFAULT_FOLDERS = ['未分類', '定例・会議', 'アイデア・メモ'];
+            const DEFAULT_FOLDERS = ['未分類', '定例', '会議', 'アイデア', 'メモ'];
             const TEMPLATE_LABELS = {
                 standard: '標準',
                 weekly: '社内定例向け',
@@ -1382,6 +1353,8 @@
             };
             const AUDIO_EXT_REGEX = /\.(webm|m4a|mp3|wav|ogg|aac)$/i;
             const MAX_RECOGNITION_FAILURES = 5;
+            const AUTO_SAVE_INTERVAL_MS = 60000;
+            const AUTO_SAVE_COOLDOWN_MS = 20000;
 
             const appShell = document.getElementById('appShell');
             const sidebar = document.getElementById('sidebar');
@@ -1391,11 +1364,11 @@
 
             const memoSearchInput = document.getElementById('memoSearchInput');
             const clearSearchBtn = document.getElementById('clearSearchBtn');
-            const resetFilterBtn = document.getElementById('resetFilterBtn');
-            const periodChips = Array.from(document.querySelectorAll('.filter-chip[data-period]'));
+            const filterPeriodSelect = document.getElementById('filterPeriodSelect');
+            const filterFolderSelect = document.getElementById('filterFolderSelect');
+            const customRangeBox = document.getElementById('customRangeBox');
             const filterStartDate = document.getElementById('filterStartDate');
             const filterEndDate = document.getElementById('filterEndDate');
-            const filterFolderList = document.getElementById('filterFolderList');
 
             const toggleSelectModeBtn = document.getElementById('toggleSelectModeBtn');
             const classifyApplyBtn = document.getElementById('classifyApplyBtn');
@@ -1403,18 +1376,14 @@
             const globalDeleteBtn = document.getElementById('globalDeleteBtn');
             const selectModeHint = document.getElementById('selectModeHint');
             const selectedCountLabel = document.getElementById('selectedCountLabel');
-            const openStorageLocationBtn = document.getElementById('openStorageLocationBtn');
+
+            const openDriveLocationBtn = document.getElementById('openDriveLocationBtn');
+            const driveAutoSaveStatus = document.getElementById('driveAutoSaveStatus');
 
             const newFolderModal = document.getElementById('newFolderModal');
             const modalNewFolderInput = document.getElementById('modalNewFolderInput');
             const cancelNewFolderBtn = document.getElementById('cancelNewFolderBtn');
             const confirmNewFolderBtn = document.getElementById('confirmNewFolderBtn');
-
-            const storageLocationModal = document.getElementById('storageLocationModal');
-            const storageDataPreview = document.getElementById('storageDataPreview');
-            const downloadStorageJsonBtn = document.getElementById('downloadStorageJsonBtn');
-            const copyStorageJsonBtn = document.getElementById('copyStorageJsonBtn');
-            const closeStorageLocationBtn = document.getElementById('closeStorageLocationBtn');
 
             const tabButtons = Array.from(document.querySelectorAll('.mode-tab-btn'));
             const panelRealtime = document.getElementById('panelRealtime');
@@ -1540,6 +1509,11 @@
             let isSelectMode = false;
             let selectedSessionIds = new Set();
 
+            let lastAutoSavedHash = '';
+            let lastAutoSaveAt = 0;
+            let autoSaveInFlight = false;
+            let autoSaveDebounceTimer = null;
+
             function isMobileViewport() {
                 return window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
             }
@@ -1611,43 +1585,35 @@
                 } catch (e) {}
             }
 
-            function syncPeriodChipUi() {
-                periodChips.forEach(function (chip) {
-                    const p = chip.getAttribute('data-period');
-                    chip.classList.toggle('active', !filterStart && !filterEnd && filterPeriod === p);
-                });
+            function syncFilterPeriodUi() {
+                if (filterPeriodSelect) {
+                    filterPeriodSelect.value = filterPeriod;
+                }
+                if (customRangeBox) {
+                    customRangeBox.classList.toggle('open', filterPeriod === 'custom');
+                }
             }
 
             function renderFilterFolders() {
-                if (!filterFolderList) return;
+                if (!filterFolderSelect) return;
                 if (filterFolder !== 'ALL' && folders.indexOf(filterFolder) === -1) {
                     filterFolder = 'ALL';
                 }
-                filterFolderList.innerHTML = '';
+                filterFolderSelect.innerHTML = '';
 
-                const allBtn = document.createElement('button');
-                allBtn.type = 'button';
-                allBtn.className = 'filter-chip' + (filterFolder === 'ALL' ? ' active' : '');
-                allBtn.textContent = 'すべて';
-                allBtn.addEventListener('click', function () {
-                    filterFolder = 'ALL';
-                    renderFilterFolders();
-                    renderSessionList();
-                });
-                filterFolderList.appendChild(allBtn);
+                const defaultOpt = document.createElement('option');
+                defaultOpt.value = 'ALL';
+                defaultOpt.textContent = 'フォルダ（すべて）';
+                filterFolderSelect.appendChild(defaultOpt);
 
                 folders.forEach(function (fname) {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'filter-chip' + (filterFolder === fname ? ' active' : '');
-                    btn.textContent = fname;
-                    btn.addEventListener('click', function () {
-                        filterFolder = (filterFolder === fname) ? 'ALL' : fname;
-                        renderFilterFolders();
-                        renderSessionList();
-                    });
-                    filterFolderList.appendChild(btn);
+                    const opt = document.createElement('option');
+                    opt.value = fname;
+                    opt.textContent = fname;
+                    filterFolderSelect.appendChild(opt);
                 });
+
+                filterFolderSelect.value = filterFolder;
             }
 
             function renderClassifyDropdown() {
@@ -1951,7 +1917,7 @@
 
                 const updatedTs = s.updatedAt ? new Date(s.updatedAt).getTime() : NaN;
                 if (!Number.isNaN(updatedTs)) {
-                    if (filterStart || filterEnd) {
+                    if (filterPeriod === 'custom') {
                         if (filterStart) {
                             const startMs = new Date(filterStart + 'T00:00:00').getTime();
                             if (!Number.isNaN(startMs) && updatedTs < startMs) return false;
@@ -2027,7 +1993,7 @@
 
                 sessionListContainer.innerHTML = '';
                 if (!sessions.length) {
-                    sessionListContainer.innerHTML = '<div class="session-card"><div class="session-card-meta">該当するボイスメモがありません。絞り込み条件や検索を変更するか、「＋ 新規録音（次の会議へ）」から作成してください。</div></div>';
+                    sessionListContainer.innerHTML = '<div class="session-card"><div class="session-card-meta">該当するボイスメモがありません。「＋ 新規録音（次の会議へ）」から作成してください。</div></div>';
                     return;
                 }
                 sessions.forEach(function (s) {
@@ -2080,6 +2046,75 @@
                 });
             }
 
+            function scheduleAutoSaveToDrive(forceImmediate) {
+                if (autoSaveDebounceTimer) {
+                    clearTimeout(autoSaveDebounceTimer);
+                    autoSaveDebounceTimer = null;
+                }
+                const delay = forceImmediate ? 250 : 2500;
+                autoSaveDebounceTimer = setTimeout(function () {
+                    runAutoSaveToDrive(false);
+                }, delay);
+            }
+
+            async function runAutoSaveToDrive(isManual) {
+                const url = getGasUrl();
+                const items = getTranscriptItems();
+                if (!url || !items.length) return;
+
+                const title = ((sessionTitleInput && sessionTitleInput.value) || '').trim() || defaultMeetingTitle();
+                const minutes = minutesOutput.textContent || '';
+                const payloadObj = {
+                    title: title,
+                    items: items,
+                    minutes: minutes
+                };
+                const currentHash = JSON.stringify(payloadObj);
+                const now = Date.now();
+
+                if (!isManual) {
+                    if (autoSaveInFlight) return;
+                    if (currentHash === lastAutoSavedHash) return;
+                    if (now - lastAutoSaveAt < AUTO_SAVE_COOLDOWN_MS) return;
+                }
+
+                autoSaveInFlight = true;
+                if (driveAutoSaveStatus) {
+                    driveAutoSaveStatus.textContent = '自動保存中...';
+                }
+                try {
+                    await callGasPost({
+                        action: 'saveTranscript',
+                        title: title,
+                        data: {
+                            title: title,
+                            savedAt: new Date().toISOString(),
+                            autoSaved: !isManual,
+                            items: items,
+                            minutes: minutes
+                        }
+                    });
+                    lastAutoSavedHash = currentHash;
+                    lastAutoSaveAt = Date.now();
+                    const hhmm = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                    if (driveAutoSaveStatus) {
+                        driveAutoSaveStatus.textContent = '自動保存済 ' + hhmm;
+                    }
+                    if (isManual) {
+                        showNotice('Google Drive に履歴「' + title + '」を保存しました。', false);
+                    }
+                } catch (err) {
+                    if (driveAutoSaveStatus) {
+                        driveAutoSaveStatus.textContent = '自動保存: 待機';
+                    }
+                    if (isManual) {
+                        showNotice(err.message, true);
+                    }
+                } finally {
+                    autoSaveInFlight = false;
+                }
+            }
+
             function persistCurrentSession(forceCreateIfMissing) {
                 if (!currentSessionId) {
                     if (!forceCreateIfMissing) return;
@@ -2122,6 +2157,10 @@
                 writeAllSessions(sessions);
                 localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
                 renderSessionList();
+
+                if (items.length > 0 && getGasUrl()) {
+                    scheduleAutoSaveToDrive(false);
+                }
             }
 
             function loadSessionById(sessionId) {
@@ -2162,6 +2201,7 @@
                 if (activeTab === 'summary_merged') {
                     rebuildCompareTabFromData();
                 }
+                lastAutoSavedHash = '';
                 renderSessionList();
                 hideNotice();
                 showNotice('ボイスメモ「' + (target.title || '無題の会議') + '」を読み込みました。そのまま編集できます。', false);
@@ -2186,6 +2226,7 @@
                 timeDisplay.textContent = '00:00:00';
                 recordedChunks = [];
                 setAudioSource(null, '');
+                lastAutoSavedHash = '';
 
                 if (sessionTitleInput) {
                     sessionTitleInput.value = defaultMeetingTitle();
@@ -2226,7 +2267,11 @@
                 folders = readFolders();
                 renderFilterFolders();
                 renderClassifyDropdown();
-                syncPeriodChipUi();
+                syncFilterPeriodUi();
+
+                if (driveAutoSaveStatus) {
+                    driveAutoSaveStatus.textContent = getGasUrl() ? '自動保存: 有効' : '自動保存: URL未設定';
+                }
 
                 if (summarySourceSelect) {
                     const savedSrc = localStorage.getItem(STORAGE_KEYS.summarySource);
@@ -3035,6 +3080,7 @@
                 currentRealtimeInterimCard = null;
                 syncRecorderButtons();
                 persistCurrentSession(true);
+                scheduleAutoSaveToDrive(true);
 
                 statusText.textContent = '停止中';
             }
@@ -3328,6 +3374,22 @@
                 }
             }
 
+            async function handleOpenDriveLocation() {
+                const gasUrl = getGasUrl();
+                if (!gasUrl) {
+                    showNotice('Google Drive の保存場所を開くには、右上の「⚙」から Google Apps Script ウェブアプリURL を設定してください。', true);
+                    return;
+                }
+                const sep = gasUrl.indexOf('?') === -1 ? '?' : '&';
+                const targetUrl = gasUrl + sep + 'action=openLocation';
+                const win = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                if (!win) {
+                    showNotice('別ウィンドウが開けませんでした。ブラウザのポップアップブロック設定をご確認ください。', true);
+                } else {
+                    showNotice('Google Drive の保存ロケーションを別ウィンドウで開きました。', false);
+                }
+            }
+
             async function handleDriveSaveTranscript() {
                 const items = getTranscriptItems();
                 if (!items.length) {
@@ -3338,23 +3400,10 @@
                 driveSaveTranscriptBtn.disabled = true;
                 driveSaveTranscriptBtn.textContent = '保存中...';
                 try {
-                    const title = ((sessionTitleInput && sessionTitleInput.value) || '').trim() || defaultMeetingTitle();
-                    const res = await callGasPost({
-                        action: 'saveTranscript',
-                        title: title,
-                        data: {
-                            title: title,
-                            savedAt: new Date().toISOString(),
-                            items: items,
-                            minutes: minutesOutput.textContent
-                        }
-                    });
-                    showNotice('Google Drive に履歴「' + (res.filename || title) + '」を保存しました。', false);
-                } catch (err) {
-                    showNotice(err.message, true);
+                    await runAutoSaveToDrive(true);
                 } finally {
                     driveSaveTranscriptBtn.disabled = false;
-                    driveSaveTranscriptBtn.textContent = 'Driveへ履歴保存';
+                    driveSaveTranscriptBtn.textContent = 'ドライブへ履歴保存';
                 }
             }
 
@@ -3513,7 +3562,7 @@
                     showNotice(err.message, true);
                 } finally {
                     driveLoadTranscriptBtn.disabled = false;
-                    driveLoadTranscriptBtn.textContent = 'Driveから履歴読込';
+                    driveLoadTranscriptBtn.textContent = 'ドライブへ履歴読み込み';
                 }
             }
 
@@ -3539,45 +3588,46 @@
                     clearSearchBtn.addEventListener('click', function () {
                         searchQuery = '';
                         if (memoSearchInput) memoSearchInput.value = '';
-                        renderSessionList();
-                    });
-                }
-
-                periodChips.forEach(function (chip) {
-                    chip.addEventListener('click', function () {
-                        filterPeriod = chip.getAttribute('data-period') || 'all';
-                        filterStart = '';
-                        filterEnd = '';
-                        if (filterStartDate) filterStartDate.value = '';
-                        if (filterEndDate) filterEndDate.value = '';
-                        syncPeriodChipUi();
-                        renderSessionList();
-                    });
-                });
-                if (filterStartDate) {
-                    filterStartDate.addEventListener('change', function () {
-                        filterStart = filterStartDate.value || '';
-                        syncPeriodChipUi();
-                        renderSessionList();
-                    });
-                }
-                if (filterEndDate) {
-                    filterEndDate.addEventListener('change', function () {
-                        filterEnd = filterEndDate.value || '';
-                        syncPeriodChipUi();
-                        renderSessionList();
-                    });
-                }
-                if (resetFilterBtn) {
-                    resetFilterBtn.addEventListener('click', function () {
                         filterPeriod = 'all';
                         filterStart = '';
                         filterEnd = '';
                         filterFolder = 'ALL';
                         if (filterStartDate) filterStartDate.value = '';
                         if (filterEndDate) filterEndDate.value = '';
-                        syncPeriodChipUi();
+                        syncFilterPeriodUi();
                         renderFilterFolders();
+                        renderSessionList();
+                    });
+                }
+
+                if (filterPeriodSelect) {
+                    filterPeriodSelect.addEventListener('change', function () {
+                        filterPeriod = filterPeriodSelect.value || 'all';
+                        if (filterPeriod !== 'custom') {
+                            filterStart = '';
+                            filterEnd = '';
+                            if (filterStartDate) filterStartDate.value = '';
+                            if (filterEndDate) filterEndDate.value = '';
+                        }
+                        syncFilterPeriodUi();
+                        renderSessionList();
+                    });
+                }
+                if (filterFolderSelect) {
+                    filterFolderSelect.addEventListener('change', function () {
+                        filterFolder = filterFolderSelect.value || 'ALL';
+                        renderSessionList();
+                    });
+                }
+                if (filterStartDate) {
+                    filterStartDate.addEventListener('change', function () {
+                        filterStart = filterStartDate.value || '';
+                        renderSessionList();
+                    });
+                }
+                if (filterEndDate) {
+                    filterEndDate.addEventListener('change', function () {
+                        filterEnd = filterEndDate.value || '';
                         renderSessionList();
                     });
                 }
@@ -3624,54 +3674,13 @@
                     });
                 }
 
-                if (openStorageLocationBtn && storageLocationModal) {
-                    openStorageLocationBtn.addEventListener('click', function () {
-                        persistCurrentSession(false);
-                        const exportObj = {
-                            exportedAt: new Date().toISOString(),
-                            origin: window.location.origin || 'local',
-                            folders: folders,
-                            sessions: readAllSessions()
-                        };
-                        if (storageDataPreview) {
-                            storageDataPreview.value = JSON.stringify(exportObj, null, 2);
-                        }
-                        storageLocationModal.classList.add('open');
-                    });
+                if (openDriveLocationBtn) {
+                    openDriveLocationBtn.addEventListener('click', handleOpenDriveLocation);
                 }
-                if (closeStorageLocationBtn && storageLocationModal) {
-                    closeStorageLocationBtn.addEventListener('click', function () {
-                        storageLocationModal.classList.remove('open');
-                    });
-                    storageLocationModal.addEventListener('click', function (e) {
-                        if (e.target === storageLocationModal) storageLocationModal.classList.remove('open');
-                    });
-                }
-                if (downloadStorageJsonBtn && storageDataPreview) {
-                    downloadStorageJsonBtn.addEventListener('click', function () {
-                        const jsonStr = storageDataPreview.value || '{}';
-                        const blob = new Blob([jsonStr], { type: 'application/json' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-                        a.href = url;
-                        a.download = 'TT_VoiceNote_Backup_' + stamp + '.json';
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-                        showNotice('保存データ（JSON）をダウンロードしました。', false);
-                    });
-                }
-                if (copyStorageJsonBtn && storageDataPreview) {
-                    copyStorageJsonBtn.addEventListener('click', function () {
-                        const text = storageDataPreview.value || '';
-                        if (!text) return;
-                        navigator.clipboard.writeText(text).then(function () {
-                            showNotice('保存データ（JSON）をクリップボードにコピーしました。', false);
-                        });
-                    });
-                }
+
+                setInterval(function () {
+                    runAutoSaveToDrive(false);
+                }, AUTO_SAVE_INTERVAL_MS);
 
                 if (toggleSelectModeBtn) {
                     toggleSelectModeBtn.addEventListener('click', function () {
@@ -3774,7 +3783,7 @@
                         } else if (transcriptZone) {
                             transcriptZone.classList.add('highlighted');
                             setTimeout(function () { transcriptZone.classList.remove('highlighted'); }, 1500);
-                            showNotice('録音音声または「📁」／「Driveから履歴読込」で読み込んだ音声がある場合は話者推定付きで文字起こしを実行します。', false);
+                            showNotice('録音音声または「📁」／「ドライブへ履歴読み込み」で読み込んだ音声がある場合は話者推定付きで文字起こしを実行します。', false);
                         }
                     });
                 }
@@ -3815,6 +3824,7 @@
                         isRecognitionStarting = false;
                         flushInterimToFinal();
                         persistCurrentSession(false);
+                        runAutoSaveToDrive(false);
                     } else if (isRecording && !isPaused) {
                         const trackAlive = micStream && micStream.getAudioTracks().some(function (t) { return t.readyState === 'live'; });
                         if (!trackAlive) {
