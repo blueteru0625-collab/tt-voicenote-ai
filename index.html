@@ -3437,45 +3437,74 @@
                     minutesOutput.textContent = '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle Drive連携URLを設定できます。';
                 }
 
-                let offset = 0;
-                let hasMore = true;
-                const chunks = [];
+                const chunkSize = 2400000;
+                const concurrency = 4;
                 let actualName = fileName || 'recording.webm';
                 let mimeType = 'audio/webm';
-                let chunkCount = 0;
-                let lastNoticeAt = 0;
 
-                showNotice('Google Drive から音声を読み込み中...', false);
+                showNotice('Google Drive から音声を読み込み中（1/1）...', false);
 
-                while (hasMore) {
-                    chunkCount += 1;
-                    const part = await callGasGet(
-                        'action=loadAudio&fileId=' + encodeURIComponent(fileId) +
-                        '&offset=' + encodeURIComponent(String(offset))
-                    );
-                    if (!part || typeof part.base64Chunk !== 'string') {
-                        throw new Error('音声データの取得に失敗しました。GAS側のデプロイが最新かご確認ください。');
-                    }
-                    if (part.name) actualName = part.name;
-                    if (part.mimeType) mimeType = part.mimeType;
+                const firstPart = await callGasGet(
+                    'action=loadAudio&fileId=' + encodeURIComponent(fileId) +
+                    '&offset=0&chunkSize=' + encodeURIComponent(String(chunkSize))
+                );
+                if (!firstPart || typeof firstPart.base64Chunk !== 'string') {
+                    throw new Error('音声データの取得に失敗しました。GAS側のデプロイが最新かご確認ください。');
+                }
+                if (firstPart.name) actualName = firstPart.name;
+                if (firstPart.mimeType) mimeType = firstPart.mimeType;
 
-                    chunks.push(part.base64Chunk);
-                    hasMore = Boolean(part.hasMore);
-                    offset = typeof part.nextOffset === 'number'
-                        ? part.nextOffset
-                        : (offset + part.base64Chunk.length);
+                const effectiveChunkSize = Number(firstPart.chunkSize) || chunkSize;
+                const totalLength = Number(firstPart.totalLength) || firstPart.base64Chunk.length;
+                const offsets = [];
+                for (let pos = firstPart.base64Chunk.length; pos < totalLength; pos += effectiveChunkSize) {
+                    offsets.push(pos);
+                }
 
-                    const now = Date.now();
-                    if (hasMore && now - lastNoticeAt > 350) {
-                        lastNoticeAt = now;
-                        const pctText = part.totalLength
-                            ? ('（' + Math.min(99, Math.round((offset / part.totalLength) * 100)) + '% / ' + chunkCount + '分割目）')
-                            : ('（' + chunkCount + '分割目を取得中）');
-                        showNotice('Google Drive から音声を読み込み中...' + pctText, false);
+                const chunkMap = new Map();
+                chunkMap.set(0, firstPart.base64Chunk);
+
+                const totalChunks = 1 + offsets.length;
+                let completedChunks = 1;
+                if (totalChunks > 1) {
+                    showNotice('Google Drive から音声を読み込み中（' + completedChunks + '/' + totalChunks + '）...', false);
+                }
+
+                let cursor = 0;
+                async function worker() {
+                    while (cursor < offsets.length) {
+                        const idx = cursor++;
+                        const off = offsets[idx];
+                        const part = await callGasGet(
+                            'action=loadAudio&fileId=' + encodeURIComponent(fileId) +
+                            '&offset=' + encodeURIComponent(String(off)) +
+                            '&chunkSize=' + encodeURIComponent(String(effectiveChunkSize))
+                        );
+                        if (!part || typeof part.base64Chunk !== 'string') {
+                            throw new Error('音声チャンクの取得に失敗しました。');
+                        }
+                        if (part.name) actualName = part.name;
+                        if (part.mimeType) mimeType = part.mimeType;
+                        chunkMap.set(off, part.base64Chunk);
+                        completedChunks += 1;
+                        showNotice('Google Drive から音声を読み込み中（' + completedChunks + '/' + totalChunks + '）...', false);
                     }
                 }
 
-                const base64Combined = chunks.join('');
+                if (offsets.length > 0) {
+                    const workers = [];
+                    const workerCount = Math.min(concurrency, offsets.length);
+                    for (let w = 0; w < workerCount; w++) {
+                        workers.push(worker());
+                    }
+                    await Promise.all(workers);
+                }
+
+                const orderedParts = [chunkMap.get(0) || ''];
+                offsets.forEach(function (off) {
+                    orderedParts.push(chunkMap.get(off) || '');
+                });
+                const base64Combined = orderedParts.join('');
                 if (!base64Combined) {
                     throw new Error('音声データが空でした。');
                 }
