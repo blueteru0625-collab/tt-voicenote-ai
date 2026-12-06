@@ -710,10 +710,6 @@
             flex-direction: column;
             gap: 12px;
         }
-        .section-card.highlighted {
-            outline: 2px solid var(--accent-color);
-            background: #fffdf9;
-        }
 
         .meeting-name-row {
             display: flex;
@@ -1221,7 +1217,7 @@
             </section>
 
             <section id="panelTranscribe" class="tab-panel active" role="tabpanel" aria-labelledby="tabTranscribeBtn">
-                <div id="transcriptZone" class="section-card">
+                <div class="section-card">
                     <div class="zone-header">
                         <span class="zone-title">文字起こし（後から文字起こし・話者推定・編集）</span>
                         <div class="section-action-group">
@@ -1232,8 +1228,8 @@
                     </div>
 
                     <div class="meeting-name-row">
-                        <label class="meeting-name-label" for="sessionTitleInput">録音された会議名</label>
-                        <input id="sessionTitleInput" class="session-title-input" type="text" placeholder="例: 定例ミーティング">
+                        <label class="meeting-name-label" for="sessionTitleInput">ボイスメモ名</label>
+                        <input id="sessionTitleInput" class="session-title-input" type="text" placeholder="例: 2026-12-06 (日) 21:01 ボイスメモ">
                     </div>
 
                     <div id="transcriptArea" class="transcript-container"></div>
@@ -1250,7 +1246,7 @@
                         </div>
                     </div>
 
-                    <div id="compareBulkBar" class="compare-bulk-bar">
+                    <div class="compare-bulk-bar">
                         <span class="compare-bulk-label">一括採用・箇所ごとのテキストクリックで直接修正／話者タグクリックで話者変更</span>
                         <div class="compare-bulk-actions">
                             <button id="toggleSimpleAdoptedBtn" class="simple-view-toggle-btn" type="button" aria-pressed="false">採用済みのみシンプル表示</button>
@@ -1264,7 +1260,7 @@
             </section>
 
             <section id="panelSummary" class="tab-panel" role="tabpanel" aria-labelledby="tabSummaryBtn">
-                <div id="summaryZone" class="section-card">
+                <div class="section-card">
                     <div class="zone-header">
                         <span class="zone-title">AIまとめ</span>
                         <span id="activeTemplateBadge" class="template-badge">テンプレート: 標準</span>
@@ -1398,6 +1394,7 @@
 
             const DEFAULT_SPEAKERS = ['話者A', '話者B', '話者C', '話者D'];
             const DEFAULT_FOLDERS = ['未分類', '定例', '会議', 'アイデア', 'メモ'];
+            const WEEKDAY_NAMES_JA = ['日', '月', '火', '水', '木', '金', '土'];
             const TEMPLATE_LABELS = {
                 standard: '標準',
                 weekly: '社内定例向け',
@@ -1488,7 +1485,6 @@
             const driveFileList = document.getElementById('driveFileList');
             const closeDriveListBtn = document.getElementById('closeDriveListBtn');
 
-            const audioBar = document.getElementById('audioBar');
             const audioRecordingBadge = document.getElementById('audioRecordingBadge');
             const recordedAudioPlayer = document.getElementById('recordedAudioPlayer');
             const driveSaveAudioBtn = document.getElementById('driveSaveAudioBtn');
@@ -1504,8 +1500,6 @@
             const customWordsInput = document.getElementById('customWordsInput');
             const activeTemplateBadge = document.getElementById('activeTemplateBadge');
 
-            const transcriptZone = document.getElementById('transcriptZone');
-            const summaryZone = document.getElementById('summaryZone');
             const generateMinutesBtn = document.getElementById('generateMinutesBtn');
             const copyMinutesBtn = document.getElementById('copyMinutesBtn');
             const minutesOutput = document.getElementById('minutesOutput');
@@ -1799,6 +1793,11 @@
                 return String(name || 'untitled').replace(/[\\/:*?"<>|]/g, '_').trim() || 'untitled';
             }
 
+            function getCurrentMemoBaseName() {
+                const rawTitle = ((sessionTitleInput && sessionTitleInput.value) || '').trim() || defaultMeetingTitle();
+                return sanitizeFileName(rawTitle);
+            }
+
             function isMobileViewport() {
                 return window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
             }
@@ -2051,11 +2050,13 @@
 
             function defaultMeetingTitle() {
                 const now = new Date();
+                const yyyy = String(now.getFullYear());
                 const mm = String(now.getMonth() + 1).padStart(2, '0');
                 const dd = String(now.getDate()).padStart(2, '0');
+                const dayName = WEEKDAY_NAMES_JA[now.getDay()] || '';
                 const hh = String(now.getHours()).padStart(2, '0');
                 const mi = String(now.getMinutes()).padStart(2, '0');
-                return '会議 ' + mm + '/' + dd + ' ' + hh + ':' + mi;
+                return yyyy + '-' + mm + '-' + dd + ' (' + dayName + ') ' + hh + ':' + mi + ' ボイスメモ';
             }
 
             function readAllSessions() {
@@ -2309,7 +2310,7 @@
                         '<div class="session-card-top">' +
                             '<div class="session-card-title-wrap">' +
                                 '<input class="session-checkbox" type="checkbox"' + (isSelected ? ' checked' : '') + ' title="選択">' +
-                                '<div class="session-card-title">' + escapeHtml(s.title || '無題の会議') + '</div>' +
+                                '<div class="session-card-title">' + escapeHtml(s.title || defaultMeetingTitle()) + '</div>' +
                             '</div>' +
                             '<span class="session-folder-badge">' + escapeHtml(sFolder) + '</span>' +
                         '</div>' +
@@ -2430,7 +2431,7 @@
                 }
                 renderSessionList();
                 hideNotice();
-                showNotice('ボイスメモ「' + (target.title || '無題の会議') + '」を読み込みました。そのまま編集できます。', false);
+                showNotice('ボイスメモ「' + (target.title || defaultMeetingTitle()) + '」を読み込みました。そのまま編集できます。', false);
             }
 
             function startNextMeeting(silent) {
@@ -2464,7 +2465,7 @@
                 }
                 if (!silent) {
                     hideNotice();
-                    showNotice('新しい会議（新規録音）画面に切り替えました。リアルタイム文字起こしのON/OFFを確認し、「録音開始」を押してください。', false);
+                    showNotice('新しいボイスメモ（新規録音）画面に切り替えました。リアルタイム文字起こしのON/OFFを確認し、「録音開始」を押してください。', false);
                 }
             }
 
@@ -2815,6 +2816,7 @@
                 setCompareChoice(card, initialChoice);
                 return card;
             }
+
             function parseSpeakerUtteranceLine(line) {
                 const trimmed = String(line || '').trim();
                 if (!trimmed) return null;
@@ -3373,9 +3375,9 @@
                 mediaRecorder.onstop = function () {
                     const blobType = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
                     const finalBlob = new Blob(recordedChunks, { type: blobType });
-                    const titlePart = sanitizeFileName((sessionTitleInput && sessionTitleInput.value) || defaultMeetingTitle());
+                    const baseName = getCurrentMemoBaseName();
                     const ext = blobType.indexOf('mp4') !== -1 ? 'm4a' : 'webm';
-                    const filename = titlePart + '_' + Date.now() + '.' + ext;
+                    const filename = baseName + '.' + ext;
                     if (finalBlob.size > 0) {
                         setAudioSource(finalBlob, filename);
                     } else {
@@ -3657,9 +3659,12 @@
                 driveSaveAudioBtn.textContent = '保存中...';
                 try {
                     const folderId = await getOrCreateDriveFolderId();
-                    const titlePart = sanitizeFileName((sessionTitleInput && sessionTitleInput.value) || defaultMeetingTitle());
-                    const ext = (lastAudioBlob.type || '').indexOf('mp4') !== -1 ? 'm4a' : 'webm';
-                    const fileName = lastAudioFilename || (titlePart + '_' + Date.now() + '.' + ext);
+                    const baseName = getCurrentMemoBaseName();
+                    const extMatch = lastAudioFilename && lastAudioFilename.match(AUDIO_EXT_REGEX);
+                    const ext = extMatch
+                        ? extMatch[1].toLowerCase()
+                        : ((lastAudioBlob.type || '').indexOf('mp4') !== -1 ? 'm4a' : 'webm');
+                    const fileName = baseName + '.' + ext;
                     await uploadDriveBlobFile(folderId, fileName, lastAudioBlob);
                     showNotice('音声「' + fileName + '」を Google ドライブ（' + DRIVE_FOLDER_NAME + '）に保存しました。', false);
                 } catch (err) {
@@ -3677,13 +3682,14 @@
                 driveSaveTranscriptBtn.textContent = '保存中...';
                 try {
                     const folderId = await getOrCreateDriveFolderId();
-                    const titlePart = sanitizeFileName((sessionTitleInput && sessionTitleInput.value) || defaultMeetingTitle());
-                    const fileName = titlePart + '_history_' + Date.now() + '.json';
+                    const baseName = getCurrentMemoBaseName();
+                    const fileName = baseName + '_history.json';
+                    const title = ((sessionTitleInput && sessionTitleInput.value) || '').trim() || defaultMeetingTitle();
                     const payload = {
                         app: 'TT_VoiceNote AI',
                         savedAt: new Date().toISOString(),
                         sessionId: currentSessionId,
-                        title: (sessionTitleInput && sessionTitleInput.value) || defaultMeetingTitle(),
+                        title: title,
                         items: getTranscriptItems(),
                         realtimeText: getRealtimeText(),
                         minutes: minutesOutput.textContent || ''
@@ -3778,7 +3784,7 @@
                                             currentSessionId = parsed.sessionId || generateSessionId();
                                             localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
                                             if (sessionTitleInput) {
-                                                sessionTitleInput.value = parsed.title || file.name.replace(/\.json$/i, '');
+                                                sessionTitleInput.value = parsed.title || file.name.replace(/_history\.json$/i, '').replace(/\.json$/i, '');
                                             }
                                             transcriptArea.innerHTML = '';
                                             const tsNow = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
