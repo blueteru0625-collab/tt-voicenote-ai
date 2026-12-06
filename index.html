@@ -237,48 +237,56 @@
             font-size: 0.8rem;
         }
 
-        .bulk-toolbar {
-            background: #fff8e1;
-            border: 1px solid #ffe082;
+        .global-memo-toolbar {
+            background: #fcfbfa;
+            border: 1px solid var(--border-color);
             border-radius: 8px;
-            padding: 8px;
+            padding: 7px;
             display: flex;
             flex-direction: column;
             gap: 6px;
         }
-        .bulk-toolbar-top {
+        .global-memo-btns {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 4px;
+        }
+        .global-action-btn {
+            padding: 6px 4px;
+            border-radius: 6px;
+            border: 1px solid #d7ccc8;
+            background: #f5f5f5;
+            color: var(--text-primary);
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.72rem;
+            white-space: nowrap;
+        }
+        .global-action-btn:hover:not(:disabled) {
+            background: var(--soft-orange);
+            border-color: #ffcc80;
+        }
+        .global-action-btn.active-mode {
+            background: var(--accent-color);
+            color: #ffffff;
+            border-color: var(--accent-color);
+        }
+        .global-action-btn.danger:hover:not(:disabled) {
+            background: #ffebee;
+            border-color: #ef9a9a;
+            color: #b71c1c;
+        }
+        .global-action-btn:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+        .selection-status-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 6px;
-            font-size: 0.76rem;
-            font-weight: 700;
-            color: #5d4037;
-        }
-        .bulk-select-all-label {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            cursor: pointer;
-        }
-        .bulk-folder-row {
-            display: flex;
-            gap: 5px;
-            align-items: center;
-        }
-        .bulk-folder-select {
-            flex: 1;
-            min-width: 0;
-            padding: 5px 6px;
-            border: 1px solid #d7ccc8;
-            border-radius: 6px;
-            font-size: 0.75rem;
-            background: #ffffff;
-        }
-        .bulk-actions-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 4px;
+            font-size: 0.72rem;
+            color: var(--text-secondary);
+            padding: 0 2px;
         }
 
         .session-list {
@@ -309,6 +317,7 @@
         }
         .session-card.selected-item {
             outline: 2px solid #ff9800;
+            background: #fffdf5;
         }
         .session-card-top {
             display: flex;
@@ -323,12 +332,16 @@
             min-width: 0;
         }
         .session-checkbox {
+            display: none;
             width: 16px;
             height: 16px;
             margin-top: 2px;
             accent-color: var(--accent-color);
             cursor: pointer;
             flex-shrink: 0;
+        }
+        .sidebar.select-mode .session-checkbox {
+            display: inline-block;
         }
         .session-card-title {
             font-size: 0.88rem;
@@ -346,17 +359,23 @@
             white-space: nowrap;
             flex-shrink: 0;
         }
+        .session-card-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
         .session-card-meta {
             font-size: 0.74rem;
             color: var(--text-secondary);
-            padding-left: 22px;
         }
-        .session-card-actions {
-            display: flex;
-            gap: 4px;
-            justify-content: flex-end;
-            align-items: center;
-            flex-wrap: wrap;
+        .session-active-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--primary-color);
+            background: var(--soft-orange);
+            padding: 2px 7px;
+            border-radius: 999px;
         }
         .mini-btn {
             padding: 4px 7px;
@@ -372,24 +391,6 @@
         .mini-btn:hover:not(:disabled) {
             background: var(--soft-orange);
             border-color: #ffcc80;
-        }
-        .mini-btn.danger:hover:not(:disabled) {
-            background: #ffebee;
-            border-color: #ef9a9a;
-            color: #b71c1c;
-        }
-        .mini-btn:disabled {
-            opacity: 0.42;
-            cursor: not-allowed;
-        }
-        .session-active-badge {
-            font-size: 0.72rem;
-            font-weight: 700;
-            color: var(--primary-color);
-            background: var(--soft-orange);
-            padding: 2px 7px;
-            border-radius: 999px;
-            margin-right: auto;
         }
 
         .workspace-main {
@@ -960,23 +961,17 @@
                     <button id="addFolderBtn" class="mini-btn" type="button">＋ フォルダ</button>
                 </div>
 
-                <div class="bulk-toolbar" aria-label="選択したメモの一括操作">
-                    <div class="bulk-toolbar-top">
-                        <label class="bulk-select-all-label" for="selectAllMemosCheckbox">
-                            <input id="selectAllMemosCheckbox" type="checkbox">
-                            <span>表示中を全選択</span>
-                        </label>
-                        <span id="selectedCountLabel">0件選択中</span>
+                <div class="global-memo-toolbar" aria-label="メモ一覧の操作">
+                    <div class="global-memo-btns">
+                        <button id="toggleSelectModeBtn" class="global-action-btn" type="button">選択</button>
+                        <button id="globalCopyBtn" class="global-action-btn" type="button">コピー</button>
+                        <button id="globalDuplicateBtn" class="global-action-btn" type="button">複製</button>
+                        <button id="globalPasteBtn" class="global-action-btn" type="button">貼付</button>
+                        <button id="globalDeleteBtn" class="global-action-btn danger" type="button">削除</button>
                     </div>
-                    <div class="bulk-folder-row">
-                        <select id="bulkFolderSelect" class="bulk-folder-select" title="まとめて分類するフォルダ"></select>
-                        <button id="bulkAssignFolderBtn" class="mini-btn" type="button" disabled>まとめて分類</button>
-                    </div>
-                    <div class="bulk-actions-grid">
-                        <button id="bulkCopyBtn" class="mini-btn" type="button" disabled>まとめてコピー</button>
-                        <button id="bulkDuplicateBtn" class="mini-btn" type="button" disabled>まとめて複製</button>
-                        <button id="bulkPasteBtn" class="mini-btn" type="button" disabled>まとめて貼付</button>
-                        <button id="bulkDeleteBtn" class="mini-btn danger" type="button" disabled>まとめて削除</button>
+                    <div class="selection-status-row">
+                        <span id="selectModeHint">対象: 編集中メモ</span>
+                        <span id="selectedCountLabel">0件選択</span>
                     </div>
                 </div>
 
@@ -1223,14 +1218,13 @@
             const newFolderInput = document.getElementById('newFolderInput');
             const addFolderBtn = document.getElementById('addFolderBtn');
 
-            const selectAllMemosCheckbox = document.getElementById('selectAllMemosCheckbox');
+            const toggleSelectModeBtn = document.getElementById('toggleSelectModeBtn');
+            const globalCopyBtn = document.getElementById('globalCopyBtn');
+            const globalDuplicateBtn = document.getElementById('globalDuplicateBtn');
+            const globalPasteBtn = document.getElementById('globalPasteBtn');
+            const globalDeleteBtn = document.getElementById('globalDeleteBtn');
+            const selectModeHint = document.getElementById('selectModeHint');
             const selectedCountLabel = document.getElementById('selectedCountLabel');
-            const bulkFolderSelect = document.getElementById('bulkFolderSelect');
-            const bulkAssignFolderBtn = document.getElementById('bulkAssignFolderBtn');
-            const bulkCopyBtn = document.getElementById('bulkCopyBtn');
-            const bulkDuplicateBtn = document.getElementById('bulkDuplicateBtn');
-            const bulkPasteBtn = document.getElementById('bulkPasteBtn');
-            const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
 
             const tabButtons = Array.from(document.querySelectorAll('.mode-tab-btn'));
             const panelRealtime = document.getElementById('panelRealtime');
@@ -1350,6 +1344,7 @@
             let selectedFolder = 'ALL';
             let searchQuery = '';
             let currentSessionId = '';
+            let isSelectMode = false;
             let selectedSessionIds = new Set();
 
             function isMobileViewport() {
@@ -1423,17 +1418,6 @@
                 } catch (e) {}
             }
 
-            function syncBulkFolderOptions() {
-                if (!bulkFolderSelect) return;
-                const currentVal = bulkFolderSelect.value;
-                bulkFolderSelect.innerHTML = folders.map(function (fname) {
-                    return '<option value="' + escapeHtml(fname) + '">' + escapeHtml(fname) + '</option>';
-                }).join('');
-                if (currentVal && folders.indexOf(currentVal) !== -1) {
-                    bulkFolderSelect.value = currentVal;
-                }
-            }
-
             function renderFolderChips() {
                 if (!folderChipsContainer) return;
                 folderChipsContainer.innerHTML = '';
@@ -1459,10 +1443,21 @@
                         localStorage.setItem(STORAGE_KEYS.selectedFolder, selectedFolder);
                         renderFolderChips();
                         renderSessionList();
+                        if (isSelectMode) {
+                            const all = readAllSessions();
+                            all.forEach(function (s) {
+                                if (selectedSessionIds.has(s.id)) {
+                                    s.folder = fname;
+                                    s.updatedAt = new Date().toISOString();
+                                }
+                            });
+                            writeAllSessions(all);
+                            renderSessionList();
+                            showNotice('選択中のメモをフォルダ「' + fname + '」に移動しました。', false);
+                        }
                     });
                     folderChipsContainer.appendChild(chip);
                 });
-                syncBulkFolderOptions();
             }
 
             function switchTab(tabName) {
@@ -1719,48 +1714,37 @@
                 return lines.join('\n');
             }
 
-            function syncBulkToolbarState(visibleSessions) {
-                const count = selectedSessionIds.size;
-                if (selectedCountLabel) {
-                    selectedCountLabel.textContent = count + '件選択中';
+            function getTargetSessionsForAction() {
+                const all = readAllSessions();
+                if (selectedSessionIds.size > 0) {
+                    return all.filter(function (s) { return selectedSessionIds.has(s.id); });
                 }
-                if (bulkAssignFolderBtn) bulkAssignFolderBtn.disabled = count === 0;
-                if (bulkCopyBtn) bulkCopyBtn.disabled = count === 0;
-                if (bulkDuplicateBtn) bulkDuplicateBtn.disabled = count === 0;
-                if (bulkPasteBtn) bulkPasteBtn.disabled = count === 0;
-                if (bulkDeleteBtn) bulkDeleteBtn.disabled = count === 0;
-
-                if (selectAllMemosCheckbox) {
-                    if (!visibleSessions.length) {
-                        selectAllMemosCheckbox.checked = false;
-                        selectAllMemosCheckbox.indeterminate = false;
-                    } else {
-                        const allChecked = visibleSessions.every(function (s) { return selectedSessionIds.has(s.id); });
-                        const someChecked = visibleSessions.some(function (s) { return selectedSessionIds.has(s.id); });
-                        selectAllMemosCheckbox.checked = allChecked;
-                        selectAllMemosCheckbox.indeterminate = !allChecked && someChecked;
-                    }
-                }
+                const cur = all.find(function (s) { return s.id === currentSessionId; });
+                return cur ? [cur] : [];
             }
 
-            function duplicateSession(sessionId) {
-                persistCurrentSession(false);
-                const sessions = readAllSessions();
-                const src = sessions.find(function (s) { return s.id === sessionId; });
-                if (!src) return;
-                const copyRecord = {
-                    id: generateSessionId(),
-                    title: (src.title || '無題の会議') + '（コピー）',
-                    folder: src.folder || '未分類',
-                    updatedAt: new Date().toISOString(),
-                    items: Array.isArray(src.items) ? JSON.parse(JSON.stringify(src.items)) : [],
-                    minutes: src.minutes || '',
-                    hasAudio: false
-                };
-                sessions.unshift(copyRecord);
-                writeAllSessions(sessions);
-                renderSessionList();
-                showNotice('ボイスメモ「' + copyRecord.title + '」を複製しました。', false);
+            function syncGlobalMemoToolbar() {
+                if (sidebar) {
+                    sidebar.classList.toggle('select-mode', isSelectMode);
+                }
+                if (toggleSelectModeBtn) {
+                    toggleSelectModeBtn.classList.toggle('active-mode', isSelectMode);
+                    toggleSelectModeBtn.textContent = isSelectMode ? '選択中' : '選択';
+                }
+                const count = selectedSessionIds.size;
+                if (selectedCountLabel) {
+                    selectedCountLabel.textContent = count + '件選択';
+                }
+                if (selectModeHint) {
+                    selectModeHint.textContent = count > 0
+                        ? ('対象: 選択した' + count + '件')
+                        : (isSelectMode ? 'チェックで複数選択' : '対象: 編集中メモ');
+                }
+                const hasTarget = count > 0 || Boolean(currentSessionId);
+                if (globalCopyBtn) globalCopyBtn.disabled = !hasTarget;
+                if (globalDuplicateBtn) globalDuplicateBtn.disabled = !hasTarget;
+                if (globalPasteBtn) globalPasteBtn.disabled = !hasTarget;
+                if (globalDeleteBtn) globalDeleteBtn.disabled = !hasTarget;
             }
 
             function pasteSessionIntoCurrent(sessionId, mode) {
@@ -1791,7 +1775,6 @@
                 rebuildRealtimeTabFromItems(getTranscriptItems());
                 if (activeTab === 'summary_merged') rebuildCompareTabFromData();
                 persistCurrentSession(true);
-                showNotice('「' + (src.title || '無題の会議') + '」の内容を現在の画面に貼り付けました。', false);
             }
 
             function renderSessionList() {
@@ -1803,7 +1786,7 @@
                 });
 
                 const sessions = allSessions.filter(sessionMatchesFilter);
-                syncBulkToolbarState(sessions);
+                syncGlobalMemoToolbar();
 
                 sessionListContainer.innerHTML = '';
                 if (!sessions.length) {
@@ -1819,6 +1802,11 @@
                     const count = Array.isArray(s.items) ? s.items.length : 0;
                     const updatedLabel = s.updatedAt ? new Date(s.updatedAt).toLocaleString('ja-JP') : '';
 
+                    const folderOptionsHtml = folders.map(function (fname) {
+                        const sel = fname === sFolder ? ' selected' : '';
+                        return '<option value="' + escapeHtml(fname) + '"' + sel + '>' + escapeHtml(fname) + '</option>';
+                    }).join('');
+
                     row.innerHTML =
                         '<div class="session-card-top">' +
                             '<div class="session-card-title-wrap">' +
@@ -1828,26 +1816,26 @@
                             '<span class="session-folder-badge">' + escapeHtml(sFolder) + '</span>' +
                         '</div>' +
                         '<div class="session-card-meta">' + escapeHtml(updatedLabel) + ' / ' + count + '件' + (s.hasAudio ? ' / 音声あり' : '') + '</div>' +
-                        '<div class="session-card-actions">' +
-                            (isCurrent ? '<span class="session-active-badge">編集中</span>' : '<span class="session-card-meta">押して開く</span>') +
-                            '<button class="mini-btn copy-memo-btn" type="button" title="テキストをコピー">コピー</button>' +
-                            '<button class="mini-btn dup-memo-btn" type="button" title="メモを複製">複製</button>' +
-                            (!isCurrent ? '<button class="mini-btn paste-memo-btn" type="button" title="現在の会議へ貼り付け">貼付</button>' : '') +
-                            '<button class="mini-btn danger del-session-btn" type="button">削除</button>' +
+                        '<div class="session-card-footer">' +
+                            (isCurrent ? '<span class="session-active-badge">編集中</span>' : '<span></span>') +
+                            '<select class="mini-btn" title="フォルダ移動">' + folderOptionsHtml + '</select>' +
                         '</div>';
 
                     const chk = row.querySelector('.session-checkbox');
-                    chk.addEventListener('click', function (e) {
-                        e.stopPropagation();
-                        if (chk.checked) {
-                            selectedSessionIds.add(s.id);
-                        } else {
-                            selectedSessionIds.delete(s.id);
-                        }
+                    chk.addEventListener('click', function (e) { e.stopPropagation(); });
+                    chk.addEventListener('change', function () {
+                        if (chk.checked) selectedSessionIds.add(s.id);
+                        else selectedSessionIds.delete(s.id);
                         renderSessionList();
                     });
 
                     row.addEventListener('click', function () {
+                        if (isSelectMode) {
+                            if (selectedSessionIds.has(s.id)) selectedSessionIds.delete(s.id);
+                            else selectedSessionIds.add(s.id);
+                            renderSessionList();
+                            return;
+                        }
                         if (s.id !== currentSessionId) {
                             persistCurrentSession(false);
                         }
@@ -1857,34 +1845,19 @@
                         }
                     });
 
-                    row.querySelector('.copy-memo-btn').addEventListener('click', function (e) {
-                        e.stopPropagation();
-                        const plain = formatSessionAsPlainText(s);
-                        navigator.clipboard.writeText(plain).then(function () {
-                            showNotice('「' + (s.title || '無題の会議') + '」をクリップボードにコピーしました。', false);
-                        }).catch(function () {
-                            showNotice('コピーに失敗しました。', true);
-                        });
-                    });
-
-                    row.querySelector('.dup-memo-btn').addEventListener('click', function (e) {
-                        e.stopPropagation();
-                        duplicateSession(s.id);
-                    });
-
-                    const pasteBtn = row.querySelector('.paste-memo-btn');
-                    if (pasteBtn) {
-                        pasteBtn.addEventListener('click', function (e) {
-                            e.stopPropagation();
-                            pasteSessionIntoCurrent(s.id, 'append');
-                            if (isMobileViewport()) closeSidebar();
-                        });
-                    }
-
-                    row.querySelector('.del-session-btn').addEventListener('click', function (e) {
-                        e.stopPropagation();
-                        selectedSessionIds.delete(s.id);
-                        deleteSessionById(s.id);
+                    const folderSelect = row.querySelector('select');
+                    folderSelect.addEventListener('click', function (e) { e.stopPropagation(); });
+                    folderSelect.addEventListener('change', function () {
+                        const nextFolder = folderSelect.value || '未分類';
+                        const all = readAllSessions();
+                        const target = all.find(function (item) { return item.id === s.id; });
+                        if (target) {
+                            target.folder = nextFolder;
+                            target.updatedAt = new Date().toISOString();
+                            writeAllSessions(all);
+                            renderSessionList();
+                            showNotice('「' + (target.title || '無題の会議') + '」をフォルダ「' + nextFolder + '」に移動しました。', false);
+                        }
                     });
 
                     sessionListContainer.appendChild(row);
@@ -1949,7 +1922,6 @@
                     sessionTitleInput.value = target.title || defaultMeetingTitle();
                 }
 
-                // 「文字起こし」タブには純粋な文字起こしのみを表示する
                 transcriptArea.innerHTML = '';
                 currentInterimCard = null;
                 lastInterimText = '';
@@ -1977,16 +1949,6 @@
                 renderSessionList();
                 hideNotice();
                 showNotice('ボイスメモ「' + (target.title || '無題の会議') + '」を読み込みました。そのまま編集できます。', false);
-            }
-
-            function deleteSessionById(sessionId) {
-                const sessions = readAllSessions().filter(function (s) { return s.id !== sessionId; });
-                writeAllSessions(sessions);
-                if (sessionId === currentSessionId) {
-                    startNextMeeting(true);
-                } else {
-                    renderSessionList();
-                }
             }
 
             function startNextMeeting(silent) {
@@ -3392,58 +3354,36 @@
                     });
                 }
 
-                if (selectAllMemosCheckbox) {
-                    selectAllMemosCheckbox.addEventListener('change', function () {
-                        const visible = readAllSessions().filter(sessionMatchesFilter);
-                        if (selectAllMemosCheckbox.checked) {
-                            visible.forEach(function (s) { selectedSessionIds.add(s.id); });
-                        } else {
-                            visible.forEach(function (s) { selectedSessionIds.delete(s.id); });
+                if (toggleSelectModeBtn) {
+                    toggleSelectModeBtn.addEventListener('click', function () {
+                        isSelectMode = !isSelectMode;
+                        if (!isSelectMode) {
+                            selectedSessionIds.clear();
                         }
                         renderSessionList();
                     });
                 }
 
-                if (bulkAssignFolderBtn && bulkFolderSelect) {
-                    bulkAssignFolderBtn.addEventListener('click', function () {
-                        if (!selectedSessionIds.size) return;
-                        const targetFolder = bulkFolderSelect.value || '未分類';
-                        const all = readAllSessions();
-                        let updatedCount = 0;
-                        all.forEach(function (s) {
-                            if (selectedSessionIds.has(s.id)) {
-                                s.folder = targetFolder;
-                                s.updatedAt = new Date().toISOString();
-                                updatedCount += 1;
-                            }
-                        });
-                        writeAllSessions(all);
-                        renderSessionList();
-                        showNotice(updatedCount + '件のボイスメモをフォルダ「' + targetFolder + '」に分類しました。', false);
-                    });
-                }
-
-                if (bulkCopyBtn) {
-                    bulkCopyBtn.addEventListener('click', function () {
-                        if (!selectedSessionIds.size) return;
-                        const all = readAllSessions();
-                        const targets = all.filter(function (s) { return selectedSessionIds.has(s.id); });
-                        if (!targets.length) return;
-                        const combined = targets.map(formatSessionAsPlainText).join('\n\n====================\n\n');
-                        navigator.clipboard.writeText(combined).then(function () {
-                            showNotice(targets.length + '件のボイスメモをまとめてクリップボードにコピーしました。', false);
-                        }).catch(function () {
-                            showNotice('まとめてコピーに失敗しました。', true);
-                        });
-                    });
-                }
-
-                if (bulkDuplicateBtn) {
-                    bulkDuplicateBtn.addEventListener('click', function () {
-                        if (!selectedSessionIds.size) return;
+                if (globalCopyBtn) {
+                    globalCopyBtn.addEventListener('click', function () {
                         persistCurrentSession(false);
+                        const targets = getTargetSessionsForAction();
+                        if (!targets.length) return;
+                        const text = targets.map(formatSessionAsPlainText).join('\n\n====================\n\n');
+                        navigator.clipboard.writeText(text).then(function () {
+                            showNotice(targets.length + '件のボイスメモをコピーしました。', false);
+                        }).catch(function () {
+                            showNotice('コピーに失敗しました。', true);
+                        });
+                    });
+                }
+
+                if (globalDuplicateBtn) {
+                    globalDuplicateBtn.addEventListener('click', function () {
+                        persistCurrentSession(false);
+                        const targets = getTargetSessionsForAction();
+                        if (!targets.length) return;
                         const all = readAllSessions();
-                        const targets = all.filter(function (s) { return selectedSessionIds.has(s.id); });
                         const copies = targets.map(function (src) {
                             return {
                                 id: generateSessionId(),
@@ -3457,37 +3397,41 @@
                         });
                         writeAllSessions(copies.concat(all));
                         renderSessionList();
-                        showNotice(copies.length + '件のボイスメモをまとめて複製しました。', false);
+                        showNotice(copies.length + '件のボイスメモを複製しました。', false);
                     });
                 }
 
-                if (bulkPasteBtn) {
-                    bulkPasteBtn.addEventListener('click', function () {
-                        if (!selectedSessionIds.size) return;
-                        const all = readAllSessions();
-                        const targets = all.filter(function (s) { return selectedSessionIds.has(s.id); });
+                if (globalPasteBtn) {
+                    globalPasteBtn.addEventListener('click', function () {
+                        const targets = getTargetSessionsForAction().filter(function (s) { return s.id !== currentSessionId; });
+                        if (!targets.length) {
+                            showNotice('貼り付け元の別のボイスメモを選択してください。', false);
+                            return;
+                        }
                         targets.forEach(function (src) {
                             pasteSessionIntoCurrent(src.id, 'append');
                         });
                         if (isMobileViewport()) closeSidebar();
-                        showNotice(targets.length + '件のボイスメモを現在の画面にまとめて貼り付けました。', false);
+                        showNotice(targets.length + '件の内容を現在の画面に貼り付けました。', false);
                     });
                 }
 
-                if (bulkDeleteBtn) {
-                    bulkDeleteBtn.addEventListener('click', function () {
-                        if (!selectedSessionIds.size) return;
-                        const count = selectedSessionIds.size;
-                        const remaining = readAllSessions().filter(function (s) { return !selectedSessionIds.has(s.id); });
-                        const currentDeleted = selectedSessionIds.has(currentSessionId);
+                if (globalDeleteBtn) {
+                    globalDeleteBtn.addEventListener('click', function () {
+                        const targets = getTargetSessionsForAction();
+                        if (!targets.length) return;
+                        const targetIds = new Set(targets.map(function (s) { return s.id; }));
+                        const remaining = readAllSessions().filter(function (s) { return !targetIds.has(s.id); });
+                        const currentDeleted = targetIds.has(currentSessionId);
                         selectedSessionIds.clear();
+                        isSelectMode = false;
                         writeAllSessions(remaining);
                         if (currentDeleted) {
                             startNextMeeting(true);
                         } else {
                             renderSessionList();
                         }
-                        showNotice(count + '件のボイスメモを削除しました。', false);
+                        showNotice(targets.length + '件のボイスメモを削除しました。', false);
                     });
                 }
 
@@ -3736,8 +3680,8 @@
                 });
 
                 sampleBtn.addEventListener('click', function () {
-                    addRealtimeUtterance('本日の定例会議を始めます。来月のスケジュールと優先順位を確認しましょう。', null, false);
-                    addTranscriptCard('本日の定例会議を始めます。来月のスケジュールと優先順位を確認しましょう。', speakers[0], null, false, false, 'post');
+                    addRealtimeUtterance('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', null, false);
+                    addTranscriptCard('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', speakers[0], null, false, false, 'post');
                     addRealtimeUtterance('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', null, false);
                     addTranscriptCard('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', speakers[1], null, false, false, 'post');
                     settingsModal.classList.remove('open');
