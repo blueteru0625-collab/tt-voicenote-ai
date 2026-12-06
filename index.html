@@ -200,7 +200,6 @@
             background: #fcfbfa;
         }
 
-        /* 1行コンパクトな絞り込みバー */
         .filter-compact-bar {
             display: flex;
             align-items: center;
@@ -443,7 +442,6 @@
             border-radius: 999px;
         }
 
-        /* サイドバー最下部のGoogleドライブ関連ブロック */
         .drive-group-box {
             background: #fcfbfa;
             border: 1px solid var(--border-color);
@@ -1062,7 +1060,6 @@
                     <button id="clearSearchBtn" class="mini-btn" type="button">クリア</button>
                 </div>
 
-                <!-- 1行コンパクトな絞り込み（絞り込み｜期間プルダウン｜フォルダプルダウン） -->
                 <div class="filter-compact-bar" aria-label="絞り込み">
                     <span class="filter-inline-label">絞り込み</span>
                     <select id="filterPeriodSelect" class="filter-inline-select" title="期間で絞り込み" aria-label="期間で絞り込み">
@@ -1084,7 +1081,6 @@
                     </div>
                 </div>
 
-                <!-- 選択・分類（＋プルダウン）・削除 -->
                 <div class="global-memo-toolbar" aria-label="メモ一覧の操作">
                     <div class="global-memo-btns">
                         <button id="toggleSelectModeBtn" class="global-action-btn" type="button">選択</button>
@@ -1102,7 +1098,6 @@
 
                 <div id="sessionListContainer" class="session-list"></div>
 
-                <!-- 一番左下のGoogleドライブ関連括り -->
                 <div class="drive-group-box" aria-label="Googleドライブ関連">
                     <div class="drive-group-header">
                         <span class="drive-group-title">Googleドライブ関連</span>
@@ -1118,7 +1113,6 @@
         </aside>
 
         <main class="workspace-main">
-            <!-- 録音領域 -->
             <section class="recorder-zone" aria-label="今現在録音する領域">
                 <div class="zone-header">
                     <span class="zone-title">録音コントロール</span>
@@ -1143,7 +1137,6 @@
                 </div>
             </section>
 
-            <!-- 録音下部のタブ切り替え -->
             <nav id="modeTabBar" class="mode-tab-bar" role="tablist" aria-label="表示モード切り替え">
                 <button id="tabRealtimeBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="realtime">リアルタイム</button>
                 <button id="tabTranscribeBtn" class="mode-tab-btn active" type="button" role="tab" aria-selected="true" data-tab="transcribe">文字起こし</button>
@@ -1151,7 +1144,6 @@
                 <button id="tabSummaryBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary">AIまとめ</button>
             </nav>
 
-            <!-- タブ①：「リアルタイム」 -->
             <section id="panelRealtime" class="tab-panel" role="tabpanel" aria-labelledby="tabRealtimeBtn">
                 <div class="section-card">
                     <div class="zone-header">
@@ -1165,7 +1157,6 @@
                 </div>
             </section>
 
-            <!-- タブ②：「文字起こし」（純粋な文字起こしのみ） -->
             <section id="panelTranscribe" class="tab-panel active" role="tabpanel" aria-labelledby="tabTranscribeBtn">
                 <div id="transcriptZone" class="section-card">
                     <div class="zone-header">
@@ -1192,7 +1183,6 @@
                 </div>
             </section>
 
-            <!-- タブ③：「文字起こし（まとめ）」（比較・採用・箇所ごとの修正） -->
             <section id="panelSummaryMerged" class="tab-panel" role="tabpanel" aria-labelledby="tabSummaryMergedBtn">
                 <div class="section-card">
                     <div class="zone-header">
@@ -1215,7 +1205,6 @@
                 </div>
             </section>
 
-            <!-- タブ④：「AIまとめ」 -->
             <section id="panelSummary" class="tab-panel" role="tabpanel" aria-labelledby="tabSummaryBtn">
                 <div id="summaryZone" class="section-card">
                     <div class="zone-header">
@@ -1243,7 +1232,6 @@
         </main>
     </div>
 
-    <!-- 新規フォルダ名入力モーダル -->
     <div id="newFolderModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="newFolderModalTitle">
         <div class="modal narrow">
             <h2 id="newFolderModalTitle">＋新しいフォルダ</h2>
@@ -3380,13 +3368,27 @@
                     showNotice('Google Drive の保存場所を開くには、右上の「⚙」から Google Apps Script ウェブアプリURL を設定してください。', true);
                     return;
                 }
-                const sep = gasUrl.indexOf('?') === -1 ? '?' : '&';
-                const targetUrl = gasUrl + sep + 'action=openLocation';
-                const win = window.open(targetUrl, '_blank', 'noopener,noreferrer');
-                if (!win) {
-                    showNotice('別ウィンドウが開けませんでした。ブラウザのポップアップブロック設定をご確認ください。', true);
-                } else {
-                    showNotice('Google Drive の保存ロケーションを別ウィンドウで開きました。', false);
+                if (openDriveLocationBtn) {
+                    openDriveLocationBtn.disabled = true;
+                }
+                try {
+                    const res = await callGasGet('action=getFolderUrl');
+                    const folderUrl = res && (res.url || res.folderUrl);
+                    if (!folderUrl) {
+                        throw new Error('フォルダURLを取得できませんでした。GAS側を最新バージョンで再デプロイしてください。');
+                    }
+                    const win = window.open(folderUrl, '_blank', 'noopener,noreferrer');
+                    if (!win) {
+                        showNotice('別ウィンドウが開けませんでした。ブラウザのポップアップブロック設定をご確認ください。', true);
+                    } else {
+                        showNotice('Google Drive の保存フォルダ（' + (res.name || 'TT_VoiceNote_AI') + '）を別ウィンドウで開きました。', false);
+                    }
+                } catch (err) {
+                    showNotice('保存場所を開けませんでした: ' + err.message, true);
+                } finally {
+                    if (openDriveLocationBtn) {
+                        openDriveLocationBtn.disabled = false;
+                    }
                 }
             }
 
