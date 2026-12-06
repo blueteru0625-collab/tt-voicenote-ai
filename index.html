@@ -1497,7 +1497,7 @@
             let isSelectMode = false;
             let selectedSessionIds = new Set();
 
-            let lastAutoSavedHash = '';
+            let lastAutoSavedContentHash = '';
             let lastAutoSaveAt = 0;
             let autoSaveInFlight = false;
             let autoSaveDebounceTimer = null;
@@ -2022,7 +2022,7 @@
                             return;
                         }
                         if (s.id !== currentSessionId) {
-                            persistCurrentSession(false);
+                            persistCurrentSession(false, false);
                         }
                         loadSessionById(s.id);
                         if (isMobileViewport()) {
@@ -2035,11 +2035,12 @@
             }
 
             function scheduleAutoSaveToDrive(forceImmediate) {
+                if (!getGasUrl()) return;
                 if (autoSaveDebounceTimer) {
                     clearTimeout(autoSaveDebounceTimer);
                     autoSaveDebounceTimer = null;
                 }
-                const delay = forceImmediate ? 250 : 2500;
+                const delay = forceImmediate ? 300 : 3000;
                 autoSaveDebounceTimer = setTimeout(function () {
                     runAutoSaveToDrive(false);
                 }, delay);
@@ -2052,17 +2053,17 @@
 
                 const title = ((sessionTitleInput && sessionTitleInput.value) || '').trim() || defaultMeetingTitle();
                 const minutes = minutesOutput.textContent || '';
-                const payloadObj = {
+                const contentSignature = JSON.stringify({
+                    sessionId: currentSessionId,
                     title: title,
                     items: items,
                     minutes: minutes
-                };
-                const currentHash = JSON.stringify(payloadObj);
+                });
                 const now = Date.now();
 
                 if (!isManual) {
                     if (autoSaveInFlight) return;
-                    if (currentHash === lastAutoSavedHash) return;
+                    if (contentSignature === lastAutoSavedContentHash) return;
                     if (now - lastAutoSaveAt < AUTO_SAVE_COOLDOWN_MS) return;
                 }
 
@@ -2073,8 +2074,10 @@
                 try {
                     await callGasPost({
                         action: 'saveTranscript',
+                        sessionId: currentSessionId,
                         title: title,
                         data: {
+                            sessionId: currentSessionId,
                             title: title,
                             savedAt: new Date().toISOString(),
                             autoSaved: !isManual,
@@ -2082,7 +2085,7 @@
                             minutes: minutes
                         }
                     });
-                    lastAutoSavedHash = currentHash;
+                    lastAutoSavedContentHash = contentSignature;
                     lastAutoSaveAt = Date.now();
                     const hhmm = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
                     if (driveAutoSaveStatus) {
@@ -2103,7 +2106,8 @@
                 }
             }
 
-            function persistCurrentSession(forceCreateIfMissing) {
+            function persistCurrentSession(forceCreateIfMissing, triggerDriveAutoSave) {
+                const shouldTriggerDrive = Boolean(triggerDriveAutoSave);
                 if (!currentSessionId) {
                     if (!forceCreateIfMissing) return;
                     currentSessionId = generateSessionId();
@@ -2146,7 +2150,7 @@
                 localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
                 renderSessionList();
 
-                if (items.length > 0 && getGasUrl()) {
+                if (shouldTriggerDrive && items.length > 0 && getGasUrl()) {
                     scheduleAutoSaveToDrive(false);
                 }
             }
@@ -2173,10 +2177,10 @@
                     if (item.type === 'compare') {
                         const purePost = item.postText || (item.selectedChoice !== 'realtime' ? item.text : '') || '';
                         if (purePost) {
-                            addTranscriptCard(String(purePost), item.speaker || speakers[0], item.timestamp || '', true, false, 'post');
+                            addTranscriptCard(String(purePost), item.speaker || speakers[0], item.timestamp || '', true, false, 'post', false);
                         }
                     } else if (item.text && item.source !== 'realtime') {
-                        addTranscriptCard(String(item.text), item.speaker || '', item.timestamp || '', true, false, item.source || 'post');
+                        addTranscriptCard(String(item.text), item.speaker || '', item.timestamp || '', true, false, item.source || 'post', false);
                     }
                 });
 
@@ -2189,7 +2193,7 @@
                 if (activeTab === 'summary_merged') {
                     rebuildCompareTabFromData();
                 }
-                lastAutoSavedHash = '';
+                lastAutoSavedContentHash = '';
                 renderSessionList();
                 hideNotice();
                 showNotice('ボイスメモ「' + (target.title || '無題の会議') + '」を読み込みました。そのまま編集できます。', false);
@@ -2199,7 +2203,7 @@
                 if (isRecording) {
                     stopRecording();
                 }
-                persistCurrentSession(false);
+                persistCurrentSession(false, false);
 
                 currentSessionId = generateSessionId();
                 localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
@@ -2214,7 +2218,7 @@
                 timeDisplay.textContent = '00:00:00';
                 recordedChunks = [];
                 setAudioSource(null, '');
-                lastAutoSavedHash = '';
+                lastAutoSavedContentHash = '';
 
                 if (sessionTitleInput) {
                     sessionTitleInput.value = defaultMeetingTitle();
@@ -2345,7 +2349,7 @@
                 if (postBox) postBox.classList.toggle('selected', choice === 'post');
                 if (rtBtn) rtBtn.textContent = choice === 'realtime' ? '採用中' : 'リアルタイム採用';
                 if (postBtn) postBtn.textContent = choice === 'post' ? '採用中' : '後者採用';
-                persistCurrentSession(true);
+                persistCurrentSession(true, true);
             }
 
             function finalizeCompareCardKeeping(card, keepChoice) {
@@ -2378,7 +2382,7 @@
                     card.replaceWith(singleCard);
                 }
 
-                persistCurrentSession(true);
+                persistCurrentSession(true, true);
             }
 
             function getCardResolvedText(card) {
@@ -2417,19 +2421,19 @@
                         const idx = speakers.indexOf(speakerTagEl.textContent);
                         const nextIdx = (idx + 1) % speakers.length;
                         speakerTagEl.textContent = speakers[nextIdx];
-                        persistCurrentSession(true);
+                        persistCurrentSession(true, true);
                     });
                 }
                 editableEls.forEach(function (el) {
                     if (el) {
                         el.addEventListener('input', function () {
-                            persistCurrentSession(true);
+                            persistCurrentSession(true, true);
                         });
                     }
                 });
             }
 
-            function addRealtimeUtterance(text, customTimestamp, skipPersist) {
+            function addRealtimeUtterance(text, customTimestamp, skipPersist, triggerDrive) {
                 const cleaned = String(text || '').trim();
                 if (!cleaned) return;
                 if (currentInterimCard) {
@@ -2445,11 +2449,11 @@
                     rebuildCompareTabFromData();
                 }
                 if (!skipPersist) {
-                    persistCurrentSession(true);
+                    persistCurrentSession(true, Boolean(triggerDrive));
                 }
             }
 
-            function addTranscriptCard(text, customSpeaker, customTimestamp, skipPersist, recordRealtime, sourceType) {
+            function addTranscriptCard(text, customSpeaker, customTimestamp, skipPersist, recordRealtime, sourceType, triggerDrive) {
                 const cleaned = String(text || '').trim();
                 if (!cleaned) return;
                 if (currentInterimCard) {
@@ -2487,7 +2491,7 @@
                     rebuildCompareTabFromData();
                 }
                 if (!skipPersist) {
-                    persistCurrentSession(true);
+                    persistCurrentSession(true, Boolean(triggerDrive));
                 }
             }
 
@@ -2575,7 +2579,7 @@
 
             function flushInterimToFinal() {
                 if (lastInterimText && lastInterimText.trim()) {
-                    addRealtimeUtterance(lastInterimText.trim(), null, false);
+                    addRealtimeUtterance(lastInterimText.trim(), null, false, false);
                 } else {
                     if (currentInterimCard) {
                         currentInterimCard.remove();
@@ -2695,7 +2699,7 @@
                 const file = event.target.files && event.target.files[0];
                 if (file) {
                     setAudioSource(file, file.name);
-                    persistCurrentSession(true);
+                    persistCurrentSession(true, false);
                     switchTab('transcribe');
                     showNotice('音声ファイル「' + file.name + '」を読み込みました。「文字起こし」ボタンを押すと話者推定付きで文字起こしします。', false);
                     fileInput.value = '';
@@ -2827,7 +2831,7 @@
                         const rawText = event.results[i][0].transcript;
                         const corrected = applyCustomWordsCorrection(rawText);
                         if (event.results[i].isFinal) {
-                            addRealtimeUtterance(corrected, null, false);
+                            addRealtimeUtterance(corrected, null, false, false);
                         } else {
                             interimTranscript += corrected;
                         }
@@ -2932,7 +2936,7 @@
             function finalizeAudioBlob() {
                 if (!recordedChunks.length) {
                     syncAudioBarState();
-                    persistCurrentSession(true);
+                    persistCurrentSession(true, false);
                     return;
                 }
                 const mime = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
@@ -2940,7 +2944,7 @@
                 const blob = new Blob(recordedChunks, { type: mime });
                 const filename = 'voice_' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
                 setAudioSource(blob, filename);
-                persistCurrentSession(true);
+                persistCurrentSession(true, false);
             }
 
             function startMediaRecorder(stream) {
@@ -2999,7 +3003,7 @@
                         track.onended = function () {
                             if (isRecording) {
                                 finalizeAudioBlob();
-                                persistCurrentSession(true);
+                                persistCurrentSession(true, false);
                                 showNotice('画面オフや自動ロックなどにより端末側のマイク入力が終了したため、録音を停止しました（文字起こし下書きは保持されています）。', true);
                                 stopRecording();
                             }
@@ -3031,7 +3035,7 @@
                         statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
                     }
 
-                    persistCurrentSession(true);
+                    persistCurrentSession(true, false);
                 } catch (error) {
                     showNotice('録音を開始できませんでした: ' + (error && error.message ? error.message : 'マイク権限を確認してください。'), true);
                 }
@@ -3067,7 +3071,7 @@
                 currentInterimCard = null;
                 currentRealtimeInterimCard = null;
                 syncRecorderButtons();
-                persistCurrentSession(true);
+                persistCurrentSession(true, false);
                 scheduleAutoSaveToDrive(true);
 
                 statusText.textContent = '停止中';
@@ -3181,9 +3185,9 @@
 
                     const nowLabel = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
                     entries.forEach(function (entry) {
-                        addTranscriptCard(entry.text, entry.speaker, nowLabel, true, false, 'post');
+                        addTranscriptCard(entry.text, entry.speaker, nowLabel, true, false, 'post', false);
                     });
-                    persistCurrentSession(true);
+                    persistCurrentSession(true, true);
                     showNotice('話者推定付きの文字起こし（' + entries.length + '件）を作成しました。比較・採用・修正は「文字起こし（まとめ）」タブで行えます。', false);
                 } catch (err) {
                     showNotice('録音音声の文字起こしに失敗しました: ' + err.message, true);
@@ -3308,7 +3312,7 @@
                         '## ネクストアクション',
                         '・右上の「⚙」からGemini APIキーを設定すると、AIによる自動まとめが実行されます。'
                     ].join('\n');
-                    persistCurrentSession(true);
+                    persistCurrentSession(true, false);
                     showNotice('Gemini APIキーが未設定のため簡易表示を表示しました。設定からAPIキーを保存するとAIまとめが有効になります。', false);
                     return;
                 }
@@ -3352,7 +3356,7 @@
                         summaryZone.classList.add('highlighted');
                         setTimeout(function () { summaryZone.classList.remove('highlighted'); }, 1500);
                     }
-                    persistCurrentSession(true);
+                    persistCurrentSession(true, true);
                     showNotice('AIまとめを生成しました。', false);
                 } catch (err) {
                     showNotice('AIまとめの生成に失敗しました: ' + err.message, true);
@@ -3404,7 +3408,7 @@
                     showNotice('保存する文字起こし履歴がありません。', false);
                     return;
                 }
-                persistCurrentSession(true);
+                persistCurrentSession(true, false);
                 driveSaveTranscriptBtn.disabled = true;
                 driveSaveTranscriptBtn.textContent = '保存中...';
                 try {
@@ -3421,7 +3425,7 @@
                 }
                 const hasExistingWork = transcriptArea.querySelectorAll('.transcript-card').length > 0 || Boolean(lastAudioBlob);
                 if (hasExistingWork) {
-                    persistCurrentSession(false);
+                    persistCurrentSession(false, false);
                     currentSessionId = generateSessionId();
                     localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
                     transcriptArea.innerHTML = '';
@@ -3483,7 +3487,7 @@
                     sessionTitleInput.value = actualName.replace(AUDIO_EXT_REGEX, '');
                 }
                 setAudioSource(typedBlob, actualName);
-                persistCurrentSession(true);
+                persistCurrentSession(true, false);
                 switchTab('transcribe');
                 showNotice('Google Drive から音声「' + actualName + '」を読み込みました。再生確認や「文字起こし」ボタンから話者推定付き文字起こしができます。', false);
             }
@@ -3542,7 +3546,7 @@
                                                 ? ((item.selectedChoice === 'realtime' ? item.realtimeText : item.postText) || item.postText || item.realtimeText || item.text || '')
                                                 : (item.text || '');
                                             if (pureText && item.source !== 'realtime') {
-                                                addTranscriptCard(String(pureText), item.speaker || '', item.timestamp || '', true, false, 'post');
+                                                addTranscriptCard(String(pureText), item.speaker || '', item.timestamp || '', true, false, 'post', false);
                                             }
                                         });
                                         if (typeof d.minutes === 'string' && d.minutes.trim()) {
@@ -3550,7 +3554,7 @@
                                         }
                                         setAudioSource(null, '');
                                         rebuildRealtimeTabFromItems(d.items || []);
-                                        persistCurrentSession(true);
+                                        persistCurrentSession(true, false);
                                         switchTab('transcribe');
                                         driveListModal.classList.remove('open');
                                         showNotice('Google Drive から履歴「' + fileName + '」を読み込みました。', false);
@@ -3780,7 +3784,7 @@
 
                 if (sessionTitleInput) {
                     sessionTitleInput.addEventListener('input', function () {
-                        persistCurrentSession(true);
+                        persistCurrentSession(true, false);
                     });
                 }
 
@@ -3831,13 +3835,12 @@
                         clearRecognitionTimers();
                         isRecognitionStarting = false;
                         flushInterimToFinal();
-                        persistCurrentSession(false);
-                        runAutoSaveToDrive(false);
+                        persistCurrentSession(false, false);
                     } else if (isRecording && !isPaused) {
                         const trackAlive = micStream && micStream.getAudioTracks().some(function (t) { return t.readyState === 'live'; });
                         if (!trackAlive) {
                             finalizeAudioBlob();
-                            persistCurrentSession(true);
+                            persistCurrentSession(true, false);
                             showNotice('画面がオフになった際に端末側のマイク入力が切断されたため、録音を停止しました（文字起こし下書きは保持されています）。', true);
                             stopRecording();
                         } else if (useRealtimeRecognition && !recognitionDisabledForSession) {
@@ -3965,10 +3968,10 @@
                 });
 
                 sampleBtn.addEventListener('click', function () {
-                    addRealtimeUtterance('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', null, false);
-                    addTranscriptCard('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', speakers[0], null, false, false, 'post');
-                    addRealtimeUtterance('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', null, false);
-                    addTranscriptCard('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', speakers[1], null, false, false, 'post');
+                    addRealtimeUtterance('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', null, false, false);
+                    addTranscriptCard('本日の会議を始めます。来月のスケジュールと優先順位を確認しましょう。', speakers[0], null, false, false, 'post', false);
+                    addRealtimeUtterance('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', null, false, false);
+                    addTranscriptCard('設計レビューは来週火曜日までに完了し、関係者に共有することで合意しました。', speakers[1], null, false, false, 'post', true);
                     settingsModal.classList.remove('open');
                     hideNotice();
                 });
@@ -3983,7 +3986,7 @@
                     elapsedBeforePause = 0;
                     timeDisplay.textContent = '00:00:00';
                     setAudioSource(null, '');
-                    persistCurrentSession(false);
+                    persistCurrentSession(false, false);
                     settingsModal.classList.remove('open');
                     hideNotice();
                 });
