@@ -81,15 +81,19 @@
             border: 1px solid #ffcc80;
             border-radius: 8px;
             color: var(--primary-color);
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             height: 34px;
             padding: 0 10px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            gap: 4px;
             cursor: pointer;
             font-weight: 700;
             white-space: nowrap;
+        }
+        .header-icon:hover {
+            background: #ffe0b2;
         }
 
         .notice-bar {
@@ -505,6 +509,7 @@
 
         .workspace-top-bar {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
@@ -530,6 +535,22 @@
             background: var(--soft-orange);
             border-color: #ffcc80;
             color: var(--primary-color);
+        }
+        .active-preset-chip {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            height: 28px;
+            padding: 0 10px;
+            border-radius: 999px;
+            background: var(--soft-orange);
+            border: 1px solid #ffcc80;
+            color: var(--primary-color);
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .active-preset-chip.show {
+            display: inline-flex;
         }
 
         @media (max-width: 900px) {
@@ -1072,6 +1093,20 @@
             white-space: nowrap;
         }
         .btn-primary:disabled, .btn-sub:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-danger-sub {
+            padding: 5px 8px;
+            border-radius: 6px;
+            border: 1px solid #ef9a9a;
+            background: #ffebee;
+            color: #b71c1c;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.75rem;
+            white-space: nowrap;
+        }
+        .btn-danger-sub:hover {
+            background: #ffcdd2;
+        }
         .drive-file-list {
             display: flex;
             flex-direction: column;
@@ -1108,6 +1143,69 @@
             background: var(--soft-orange);
             color: var(--primary-color);
         }
+
+        /* 会議プリセットモーダル用スタイル */
+        .preset-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 270px;
+            overflow-y: auto;
+            margin-bottom: 12px;
+        }
+        .preset-item {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px;
+            background: #fcfbfa;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .preset-item.active-preset {
+            border-color: var(--accent-color);
+            background: #fffaf5;
+        }
+        .preset-item-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .preset-item-title {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .preset-item-meta {
+            font-size: 0.76rem;
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+        .preset-item-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            justify-content: flex-end;
+        }
+        .preset-editor-box {
+            border-top: 1px dashed #d7ccc8;
+            padding-top: 12px;
+            margin-top: 4px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .preset-editor-heading {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+        .preset-row-2col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
         #fileInput { display: none; }
     </style>
 </head>
@@ -1119,6 +1217,7 @@
             <h1>TT_VoiceNote AI</h1>
         </div>
         <div class="header-icons">
+            <button id="meetingPresetBtn" class="header-icon" title="定例会議プリセットを選択・管理" type="button">📅 会議</button>
             <button id="importAudioBtn" class="header-icon" title="音声ファイルを読み込む" type="button">📁
                 <input type="file" id="fileInput" accept="audio/*">
             </button>
@@ -1198,6 +1297,7 @@
         <main class="workspace-main">
             <div class="workspace-top-bar">
                 <button id="nextMeetingInlineBtn" class="subtle-next-meeting-btn" type="button" title="次の会議へ進む">＋ 新規録音（次の会議へ）</button>
+                <span id="activePresetChip" class="active-preset-chip"></span>
             </div>
 
             <section class="recorder-zone" aria-label="今現在録音する領域">
@@ -1319,6 +1419,71 @@
         </main>
     </div>
 
+    <div id="meetingPresetModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="meetingPresetModalTitle">
+        <div class="modal">
+            <h2 id="meetingPresetModalTitle">📅 定例会議プリセット</h2>
+            <p class="helper-note" style="margin-bottom: 10px;">
+                よく行う会議の「会議名・フォルダ・議事録テンプレート・参加者（話者ラベル）・専門用語」をプリセット登録し、ワンタップで適用できます。
+            </p>
+
+            <div id="presetListContainer" class="preset-list"></div>
+
+            <div class="preset-editor-box">
+                <div id="presetEditorHeading" class="preset-editor-heading">＋ 新しい会議プリセットを追加</div>
+                <input id="presetEditIdInput" type="hidden" value="">
+
+                <div>
+                    <label for="presetNameInput">会議プリセット名（例: 週間定例MTG）</label>
+                    <input id="presetNameInput" type="text" placeholder="例: 事業部定例会議">
+                </div>
+
+                <div class="preset-row-2col">
+                    <div>
+                        <label for="presetFolderSelect">自動分類フォルダ</label>
+                        <select id="presetFolderSelect"></select>
+                    </div>
+                    <div>
+                        <label for="presetTemplateSelect">議事録テンプレート</label>
+                        <select id="presetTemplateSelect">
+                            <option value="standard">標準（要約・決定事項・ネクストアクション）</option>
+                            <option value="weekly">社内定例向け（進捗共有・課題・決定事項・次回アクション）</option>
+                            <option value="meeting_memo">打ち合わせメモ向け（要点・合意事項・確認事項・ToDo）</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label>参加者・話者ラベル（4名まで）</label>
+                    <div class="speaker-grid">
+                        <input id="presetSpeaker0Input" type="text" placeholder="話者A">
+                        <input id="presetSpeaker1Input" type="text" placeholder="話者B">
+                        <input id="presetSpeaker2Input" type="text" placeholder="話者C">
+                        <input id="presetSpeaker3Input" type="text" placeholder="話者D">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="presetCustomWordsInput">この会議特有の専門用語・固有名詞（任意・カンマ/改行区切り）</label>
+                    <textarea id="presetCustomWordsInput" rows="2" placeholder="例: 駅街区基盤整備, 西口地下広場, TT_VoiceNote AI"></textarea>
+                </div>
+
+                <div class="checkbox-row" style="margin-top: 0;">
+                    <input id="presetPrefixDateCheckbox" type="checkbox" checked>
+                    <span>適用時にボイスメモ名へ日付・時刻（YYYY-MM-DD (曜) HH:MM）を自動付与する</span>
+                </div>
+
+                <div class="modal-actions" style="margin-top: 4px;">
+                    <button id="presetResetEditorBtn" class="btn-sub" type="button" style="display:none;">新規作成に戻す</button>
+                    <button id="savePresetBtn" class="btn-primary" type="button">プリセットを保存</button>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button id="closeMeetingPresetModalBtn" class="btn-sub" type="button">閉じる</button>
+            </div>
+        </div>
+    </div>
+
     <div id="newFolderModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="newFolderModalTitle">
         <div class="modal narrow">
             <h2 id="newFolderModalTitle">＋新しいフォルダ</h2>
@@ -1422,11 +1587,43 @@
                 currentSessionId: 'tt_voicenote_current_session_id_v1',
                 folders: 'tt_voicenote_folders_v1',
                 summarySource: 'tt_voicenote_summary_source_v1',
-                compareSimpleView: 'tt_voicenote_compare_simple_view_v1'
+                compareSimpleView: 'tt_voicenote_compare_simple_view_v1',
+                meetingPresets: 'tt_voicenote_meeting_presets_v1',
+                activePresetId: 'tt_voicenote_active_preset_id_v1'
             };
 
             const DEFAULT_SPEAKERS = ['話者A', '話者B', '話者C', '話者D'];
             const DEFAULT_FOLDERS = ['未分類', '定例', '会議', 'アイデア', 'メモ'];
+            const DEFAULT_MEETING_PRESETS = [
+                {
+                    id: 'preset_default_weekly',
+                    name: '週間定例ミーティング',
+                    folder: '定例',
+                    template: 'weekly',
+                    speakers: ['進行役', '担当者A', '担当者B', '担当者C'],
+                    customWords: '',
+                    prefixDate: true
+                },
+                {
+                    id: 'preset_default_1on1',
+                    name: '1on1 ミーティング',
+                    folder: '会議',
+                    template: 'meeting_memo',
+                    speakers: ['マネージャー', 'メンバー', '話者C', '話者D'],
+                    customWords: '',
+                    prefixDate: true
+                },
+                {
+                    id: 'preset_default_client',
+                    name: '社外打ち合わせ・商談',
+                    folder: '会議',
+                    template: 'standard',
+                    speakers: ['自社担当', '先方担当A', '先方担当B', '話者D'],
+                    customWords: '',
+                    prefixDate: true
+                }
+            ];
+
             const WEEKDAY_NAMES_JA = ['日', '月', '火', '水', '木', '金', '土'];
             const TEMPLATE_LABELS = {
                 standard: '標準',
@@ -1460,6 +1657,27 @@
             const openDriveLocationBtn = document.getElementById('openDriveLocationBtn');
             const driveAutoSaveStatus = document.getElementById('driveAutoSaveStatus');
             const googleSignInBtn = document.getElementById('googleSignInBtn');
+
+            const meetingPresetBtn = document.getElementById('meetingPresetBtn');
+            const meetingPresetModal = document.getElementById('meetingPresetModal');
+            const closeMeetingPresetModalBtn = document.getElementById('closeMeetingPresetModalBtn');
+            const presetListContainer = document.getElementById('presetListContainer');
+            const presetEditorHeading = document.getElementById('presetEditorHeading');
+            const presetEditIdInput = document.getElementById('presetEditIdInput');
+            const presetNameInput = document.getElementById('presetNameInput');
+            const presetFolderSelect = document.getElementById('presetFolderSelect');
+            const presetTemplateSelect = document.getElementById('presetTemplateSelect');
+            const presetSpeakerInputs = [
+                document.getElementById('presetSpeaker0Input'),
+                document.getElementById('presetSpeaker1Input'),
+                document.getElementById('presetSpeaker2Input'),
+                document.getElementById('presetSpeaker3Input')
+            ];
+            const presetCustomWordsInput = document.getElementById('presetCustomWordsInput');
+            const presetPrefixDateCheckbox = document.getElementById('presetPrefixDateCheckbox');
+            const presetResetEditorBtn = document.getElementById('presetResetEditorBtn');
+            const savePresetBtn = document.getElementById('savePresetBtn');
+            const activePresetChip = document.getElementById('activePresetChip');
 
             const newFolderModal = document.getElementById('newFolderModal');
             const modalNewFolderInput = document.getElementById('modalNewFolderInput');
@@ -1586,6 +1804,8 @@
 
             let speakers = DEFAULT_SPEAKERS.slice();
             let folders = DEFAULT_FOLDERS.slice();
+            let meetingPresets = [];
+            let activePresetId = '';
             let filterPeriod = 'all';
             let filterStart = '';
             let filterEnd = '';
@@ -1916,6 +2136,265 @@
                 try {
                     localStorage.setItem(STORAGE_KEYS.folders, JSON.stringify(list));
                 } catch (e) {}
+            }
+
+            function readMeetingPresets() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEYS.meetingPresets);
+                    if (!raw) {
+                        const initial = JSON.parse(JSON.stringify(DEFAULT_MEETING_PRESETS));
+                        writeMeetingPresets(initial);
+                        return initial;
+                    }
+                    const parsed = JSON.parse(raw);
+                    return Array.isArray(parsed) ? parsed : JSON.parse(JSON.stringify(DEFAULT_MEETING_PRESETS));
+                } catch (e) {
+                    return JSON.parse(JSON.stringify(DEFAULT_MEETING_PRESETS));
+                }
+            }
+
+            function writeMeetingPresets(list) {
+                try {
+                    localStorage.setItem(STORAGE_KEYS.meetingPresets, JSON.stringify(list));
+                } catch (e) {}
+            }
+
+            function syncActivePresetChip() {
+                if (!activePresetChip) return;
+                const found = meetingPresets.find(function (p) { return p.id === activePresetId; });
+                if (found) {
+                    activePresetChip.textContent = '📅 会議プリセット: ' + found.name;
+                    activePresetChip.classList.add('show');
+                } else {
+                    activePresetChip.textContent = '';
+                    activePresetChip.classList.remove('show');
+                }
+            }
+
+            function renderPresetFolderOptions(selectedFolder) {
+                if (!presetFolderSelect) return;
+                presetFolderSelect.innerHTML = '';
+                folders.forEach(function (fname) {
+                    const opt = document.createElement('option');
+                    opt.value = fname;
+                    opt.textContent = fname;
+                    presetFolderSelect.appendChild(opt);
+                });
+                const target = selectedFolder && folders.indexOf(selectedFolder) !== -1
+                    ? selectedFolder
+                    : (folders.indexOf('定例') !== -1 ? '定例' : (folders[0] || '未分類'));
+                presetFolderSelect.value = target;
+            }
+
+            function resetPresetEditor() {
+                if (presetEditIdInput) presetEditIdInput.value = '';
+                if (presetEditorHeading) presetEditorHeading.textContent = '＋ 新しい会議プリセットを追加';
+                if (presetNameInput) presetNameInput.value = '';
+                renderPresetFolderOptions('定例');
+                if (presetTemplateSelect) presetTemplateSelect.value = 'weekly';
+                presetSpeakerInputs.forEach(function (inp, idx) {
+                    if (inp) inp.value = DEFAULT_SPEAKERS[idx];
+                });
+                if (presetCustomWordsInput) presetCustomWordsInput.value = '';
+                if (presetPrefixDateCheckbox) presetPrefixDateCheckbox.checked = true;
+                if (presetResetEditorBtn) presetResetEditorBtn.style.display = 'none';
+            }
+
+            function loadPresetIntoEditor(preset) {
+                if (!preset) return;
+                if (presetEditIdInput) presetEditIdInput.value = preset.id;
+                if (presetEditorHeading) presetEditorHeading.textContent = '✎ プリセットを編集: ' + preset.name;
+                if (presetNameInput) presetNameInput.value = preset.name || '';
+                renderPresetFolderOptions(preset.folder || '定例');
+                if (presetTemplateSelect) presetTemplateSelect.value = preset.template || 'standard';
+                const spList = Array.isArray(preset.speakers) ? preset.speakers : DEFAULT_SPEAKERS;
+                presetSpeakerInputs.forEach(function (inp, idx) {
+                    if (inp) inp.value = spList[idx] || DEFAULT_SPEAKERS[idx];
+                });
+                if (presetCustomWordsInput) presetCustomWordsInput.value = preset.customWords || '';
+                if (presetPrefixDateCheckbox) presetPrefixDateCheckbox.checked = preset.prefixDate !== false;
+                if (presetResetEditorBtn) presetResetEditorBtn.style.display = 'inline-block';
+            }
+
+            function renderMeetingPresetList() {
+                if (!presetListContainer) return;
+                presetListContainer.innerHTML = '';
+                if (!meetingPresets.length) {
+                    presetListContainer.innerHTML = '<p class="helper-note">登録済みの会議プリセットはありません。下のフォームから作成できます。</p>';
+                    return;
+                }
+                meetingPresets.forEach(function (preset) {
+                    const isApplied = preset.id === activePresetId;
+                    const item = document.createElement('div');
+                    item.className = 'preset-item' + (isApplied ? ' active-preset' : '');
+                    const spText = (preset.speakers || DEFAULT_SPEAKERS).filter(Boolean).join(' / ');
+                    const tplLabel = TEMPLATE_LABELS[preset.template] || '標準';
+                    const folderLabel = preset.folder || '未分類';
+
+                    item.innerHTML =
+                        '<div class="preset-item-top">' +
+                            '<span class="preset-item-title">' + escapeHtml(preset.name) + (isApplied ? '（適用中）' : '') + '</span>' +
+                            '<span class="session-folder-badge">' + escapeHtml(folderLabel) + '</span>' +
+                        '</div>' +
+                        '<div class="preset-item-meta">' +
+                            'テンプレート: ' + escapeHtml(tplLabel) + ' ｜ 話者: ' + escapeHtml(spText) +
+                            (preset.customWords ? (' ｜ 用語: ' + escapeHtml(preset.customWords)) : '') +
+                        '</div>' +
+                        '<div class="preset-item-actions">' +
+                            '<button class="btn-sub edit-preset-btn" type="button">編集</button>' +
+                            '<button class="btn-danger-sub del-preset-btn" type="button">削除</button>' +
+                            '<button class="btn-primary apply-preset-btn" type="button">この会議を開始（適用）</button>' +
+                        '</div>';
+
+                    item.querySelector('.apply-preset-btn').addEventListener('click', function () {
+                        applyMeetingPreset(preset, true);
+                    });
+                    item.querySelector('.edit-preset-btn').addEventListener('click', function () {
+                        loadPresetIntoEditor(preset);
+                    });
+                    item.querySelector('.del-preset-btn').addEventListener('click', function () {
+                        if (!window.confirm('プリセット「' + preset.name + '」を削除しますか？')) return;
+                        meetingPresets = meetingPresets.filter(function (p) { return p.id !== preset.id; });
+                        writeMeetingPresets(meetingPresets);
+                        if (activePresetId === preset.id) {
+                            activePresetId = '';
+                            localStorage.removeItem(STORAGE_KEYS.activePresetId);
+                            syncActivePresetChip();
+                        }
+                        if (presetEditIdInput && presetEditIdInput.value === preset.id) {
+                            resetPresetEditor();
+                        }
+                        renderMeetingPresetList();
+                        showNotice('会議プリセット「' + preset.name + '」を削除しました。', false);
+                    });
+
+                    presetListContainer.appendChild(item);
+                });
+            }
+
+            function formatDatePrefixForMeeting() {
+                const now = new Date();
+                const yyyy = String(now.getFullYear());
+                const mm = String(now.getMonth() + 1).padStart(2, '0');
+                const dd = String(now.getDate()).padStart(2, '0');
+                const dayName = WEEKDAY_NAMES_JA[now.getDay()] || '';
+                const hh = String(now.getHours()).padStart(2, '0');
+                const mi = String(now.getMinutes()).padStart(2, '0');
+                return yyyy + '-' + mm + '-' + dd + ' (' + dayName + ') ' + hh + ':' + mi;
+            }
+
+            function applyMeetingPreset(preset, startFreshSession) {
+                if (!preset) return;
+                const folderName = (preset.folder || '定例').trim();
+                if (folderName && folders.indexOf(folderName) === -1) {
+                    folders.push(folderName);
+                    writeFolders(folders);
+                    renderFilterFolders();
+                    renderClassifyDropdown();
+                }
+
+                const nextSpeakers = (Array.isArray(preset.speakers) ? preset.speakers : DEFAULT_SPEAKERS).map(function (s, idx) {
+                    return (s && String(s).trim()) ? String(s).trim() : DEFAULT_SPEAKERS[idx];
+                });
+                localStorage.setItem(STORAGE_KEYS.speakers, JSON.stringify(nextSpeakers));
+
+                const nextTemplate = preset.template || 'standard';
+                localStorage.setItem(STORAGE_KEYS.template, nextTemplate);
+
+                if (preset.customWords && preset.customWords.trim()) {
+                    const existingWords = getCustomWordsList();
+                    const presetWords = preset.customWords.split(/[\n,、]+/).map(function (w) { return w.trim(); }).filter(Boolean);
+                    const mergedWords = existingWords.slice();
+                    presetWords.forEach(function (w) {
+                        if (mergedWords.indexOf(w) === -1) mergedWords.push(w);
+                    });
+                    localStorage.setItem(STORAGE_KEYS.customWords, mergedWords.join(', '));
+                }
+
+                activePresetId = preset.id;
+                localStorage.setItem(STORAGE_KEYS.activePresetId, activePresetId);
+                loadSettings();
+
+                const hasExistingContent = getTranscriptItems().length > 0 || Boolean(lastAudioBlob);
+                if (startFreshSession && hasExistingContent) {
+                    startNextMeeting(true);
+                } else if (!currentSessionId) {
+                    currentSessionId = generateSessionId();
+                    localStorage.setItem(STORAGE_KEYS.currentSessionId, currentSessionId);
+                }
+
+                const nextTitle = (preset.prefixDate !== false)
+                    ? (formatDatePrefixForMeeting() + ' ' + preset.name)
+                    : preset.name;
+                if (sessionTitleInput) {
+                    sessionTitleInput.value = nextTitle;
+                }
+
+                persistCurrentSession(true);
+                if (folderName) {
+                    const all = readAllSessions();
+                    const cur = all.find(function (s) { return s.id === currentSessionId; });
+                    if (cur) {
+                        cur.folder = folderName;
+                        cur.title = nextTitle;
+                        cur.updatedAt = new Date().toISOString();
+                        writeAllSessions(all);
+                        renderSessionList();
+                    }
+                }
+
+                if (meetingPresetModal) {
+                    meetingPresetModal.classList.remove('open');
+                }
+                hideNotice();
+                showNotice('会議プリセット「' + preset.name + '」を適用しました（フォルダ: ' + folderName + ' / 話者: ' + nextSpeakers.join('・') + '）。', false);
+            }
+
+            function saveMeetingPresetFromEditor() {
+                const name = presetNameInput ? presetNameInput.value.trim() : '';
+                if (!name) {
+                    showNotice('会議プリセット名を入力してください。', true);
+                    return;
+                }
+                const editId = presetEditIdInput ? presetEditIdInput.value.trim() : '';
+                const folder = (presetFolderSelect && presetFolderSelect.value) || '定例';
+                const template = (presetTemplateSelect && presetTemplateSelect.value) || 'standard';
+                const spList = presetSpeakerInputs.map(function (inp, idx) {
+                    return (inp && inp.value.trim()) ? inp.value.trim() : DEFAULT_SPEAKERS[idx];
+                });
+                const customWords = presetCustomWordsInput ? presetCustomWordsInput.value.trim() : '';
+                const prefixDate = presetPrefixDateCheckbox ? presetPrefixDateCheckbox.checked : true;
+
+                if (editId) {
+                    const idx = meetingPresets.findIndex(function (p) { return p.id === editId; });
+                    if (idx !== -1) {
+                        meetingPresets[idx] = {
+                            id: editId,
+                            name: name,
+                            folder: folder,
+                            template: template,
+                            speakers: spList,
+                            customWords: customWords,
+                            prefixDate: prefixDate
+                        };
+                    }
+                } else {
+                    meetingPresets.push({
+                        id: 'preset_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                        name: name,
+                        folder: folder,
+                        template: template,
+                        speakers: spList,
+                        customWords: customWords,
+                        prefixDate: prefixDate
+                    });
+                }
+
+                writeMeetingPresets(meetingPresets);
+                resetPresetEditor();
+                renderMeetingPresetList();
+                syncActivePresetChip();
+                showNotice('会議プリセット「' + name + '」を保存しました。', false);
             }
 
             function syncFilterPeriodUi() {
@@ -2437,9 +2916,12 @@
                     return;
                 }
 
+                const activePresetObj = meetingPresets.find(function (p) { return p.id === activePresetId; });
                 const folderValue = (prev && prev.folder)
                     ? prev.folder
-                    : (filterFolder !== 'ALL' ? filterFolder : '未分類');
+                    : (activePresetObj && activePresetObj.folder
+                        ? activePresetObj.folder
+                        : (filterFolder !== 'ALL' ? filterFolder : '未分類'));
 
                 const record = {
                     id: currentSessionId,
@@ -2524,8 +3006,15 @@
                 recordedChunks = [];
                 setAudioSource(null, '');
 
+                const activePresetObj = meetingPresets.find(function (p) { return p.id === activePresetId; });
                 if (sessionTitleInput) {
-                    sessionTitleInput.value = defaultMeetingTitle();
+                    if (activePresetObj) {
+                        sessionTitleInput.value = (activePresetObj.prefixDate !== false)
+                            ? (formatDatePrefixForMeeting() + ' ' + activePresetObj.name)
+                            : activePresetObj.name;
+                    } else {
+                        sessionTitleInput.value = defaultMeetingTitle();
+                    }
                 }
                 minutesOutput.textContent = '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle OAuth クライアントIDを設定できます。';
 
@@ -2553,6 +3042,10 @@
                 } catch (e) {}
 
                 folders = readFolders();
+                meetingPresets = readMeetingPresets();
+                activePresetId = localStorage.getItem(STORAGE_KEYS.activePresetId) || '';
+                syncActivePresetChip();
+
                 renderFilterFolders();
                 renderClassifyDropdown();
                 syncFilterPeriodUi();
@@ -3718,13 +4211,17 @@
                     return;
                 }
 
+                const sessions = readAllSessions();
+                const curSession = sessions.find(function (s) { return s.id === currentSessionId; });
+                const curFolder = (curSession && curSession.folder) || (filterFolder !== 'ALL' ? filterFolder : '未分類');
+
                 driveSaveTranscriptBtn.disabled = true;
                 try {
                     const folderId = await getOrCreateDriveFolderId();
                     const payload = {
                         sessionId: currentSessionId,
                         title: title,
-                        folder: filterFolder !== 'ALL' ? filterFolder : '未分類',
+                        folder: curFolder,
                         savedAt: new Date().toISOString(),
                         items: items,
                         minutes: minutesText
@@ -3882,14 +4379,15 @@
                         }),
                         customWords: customWordsInput.value.trim(),
                         realtimeEnabled: useRealtimeRecognition,
-                        folders: folders
+                        folders: folders,
+                        meetingPresets: meetingPresets
                     };
                     if (includeApiKeyCheckbox && includeApiKeyCheckbox.checked) {
                         settingsPayload.apiKey = apiKeyInput.value.trim();
                     }
                     await upsertDriveTextFile(folderId, SETTINGS_FILE_NAME, JSON.stringify(settingsPayload, null, 2), 'application/json');
                     hideNotice();
-                    showNotice('Google Drive に設定を保存しました（' + SETTINGS_FILE_NAME + '）。', false);
+                    showNotice('Google Drive に設定（会議プリセット含む）を保存しました（' + SETTINGS_FILE_NAME + '）。', false);
                 } catch (err) {
                     showNotice('Drive設定保存エラー: ' + (err.message || err), true);
                 } finally {
@@ -3936,6 +4434,10 @@
                             if (name && folders.indexOf(name) === -1) folders.push(name);
                         });
                         writeFolders(folders);
+                    }
+                    if (Array.isArray(s.meetingPresets) && s.meetingPresets.length) {
+                        meetingPresets = s.meetingPresets;
+                        writeMeetingPresets(meetingPresets);
                     }
                     if (typeof s.realtimeEnabled === 'boolean') {
                         setRealtimeEnabled(s.realtimeEnabled);
@@ -4114,6 +4616,30 @@
                 }
                 renderSessionList();
                 showNotice(targets.length + '件のボイスメモを削除しました。', false);
+            }
+
+            if (meetingPresetBtn) {
+                meetingPresetBtn.addEventListener('click', function () {
+                    resetPresetEditor();
+                    renderMeetingPresetList();
+                    if (meetingPresetModal) meetingPresetModal.classList.add('open');
+                });
+            }
+            if (closeMeetingPresetModalBtn) {
+                closeMeetingPresetModalBtn.addEventListener('click', function () {
+                    if (meetingPresetModal) meetingPresetModal.classList.remove('open');
+                });
+            }
+            if (meetingPresetModal) {
+                meetingPresetModal.addEventListener('click', function (e) {
+                    if (e.target === meetingPresetModal) meetingPresetModal.classList.remove('open');
+                });
+            }
+            if (presetResetEditorBtn) {
+                presetResetEditorBtn.addEventListener('click', resetPresetEditor);
+            }
+            if (savePresetBtn) {
+                savePresetBtn.addEventListener('click', saveMeetingPresetFromEditor);
             }
 
             if (hamburgerBtn) {
