@@ -14,6 +14,7 @@
             --accent-color: #ff5722;
             --soft-orange: #fff3e0;
             --soft-yellow: #fffde7;
+            --active-panel-bg: #fffdf7;
             --bg-color: #f7f5f3;
             --card-bg: #ffffff;
             --text-primary: #2c2c2c;
@@ -750,46 +751,74 @@
             flex-shrink: 0;
         }
 
+        /* タブと下部表示領域の一体化（背景色・枠線を連続させる） */
+        .mode-workspace-group {
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow);
+            border-radius: 12px;
+        }
         .mode-tab-bar {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 4px;
-            background: var(--card-bg);
+            background: #f1ece6;
             border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 4px;
-            box-shadow: var(--shadow);
+            border-bottom: none;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+            padding: 5px 6px 0;
         }
         .mode-tab-btn {
-            height: 36px;
+            height: 44px;
             border: 1px solid transparent;
-            border-radius: 7px;
-            background: transparent;
+            border-bottom: none;
+            border-top-left-radius: 9px;
+            border-top-right-radius: 9px;
+            background: #e9e2da;
             color: var(--text-secondary);
-            font-size: 0.74rem;
+            font-size: 0.68rem;
+            line-height: 1.15;
             font-weight: 700;
             cursor: pointer;
             transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-            padding: 0 3px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            padding: 2px 3px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
             min-width: 0;
+            position: relative;
         }
-        @media (min-width: 640px) {
+        .tab-line-sub {
+            display: block;
+            margin-top: 1px;
+        }
+        @media (min-width: 520px) {
             .mode-tab-btn {
-                font-size: 0.84rem;
+                height: 38px;
+                font-size: 0.82rem;
+                line-height: 1.25;
+                flex-direction: row;
                 padding: 0 6px;
+            }
+            .tab-line-sub {
+                display: inline;
+                margin-top: 0;
             }
         }
         .mode-tab-btn:hover {
-            background: #faf7f4;
+            background: #f5f0ea;
             color: var(--text-primary);
         }
         .mode-tab-btn.active {
-            background: var(--soft-orange);
+            background: var(--active-panel-bg);
             color: var(--primary-color);
             border-color: var(--accent-color);
+            border-bottom-color: var(--active-panel-bg);
+            margin-bottom: -1px;
+            z-index: 2;
         }
 
         .tab-panel {
@@ -800,11 +829,13 @@
         }
 
         .section-card {
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
+            background: var(--active-panel-bg);
+            border: 1px solid var(--accent-color);
+            border-top-left-radius: 0;
+            border-top-right-radius: 0;
+            border-bottom-left-radius: 12px;
+            border-bottom-right-radius: 12px;
             padding: 14px;
-            box-shadow: var(--shadow);
             display: flex;
             flex-direction: column;
             gap: 12px;
@@ -834,6 +865,7 @@
             border-radius: 8px;
             font-size: 0.92rem;
             font-weight: 600;
+            background: #ffffff;
         }
         .section-action-bar {
             display: flex;
@@ -853,7 +885,7 @@
             flex-wrap: wrap;
             align-items: center;
             gap: 8px;
-            background: #fcfbfa;
+            background: #ffffff;
             border: 1px solid var(--border-color);
             border-radius: 8px;
             padding: 8px 10px;
@@ -1061,7 +1093,7 @@
             font-weight: 600;
         }
         .minutes-box {
-            background: #fcfbfa;
+            background: #ffffff;
             border: 1px solid var(--border-color);
             border-radius: 8px;
             padding: 12px;
@@ -1198,7 +1230,6 @@
             color: var(--primary-color);
         }
 
-        /* 会議一覧・＋新規会議・詳細モーダル */
         .meeting-hub-layout {
             display: grid;
             grid-template-columns: 245px 1fr;
@@ -1480,93 +1511,95 @@
                 </div>
             </section>
 
-            <nav id="modeTabBar" class="mode-tab-bar" role="tablist" aria-label="表示モード切り替え">
-                <button id="tabRealtimeBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="realtime">リアルタイム</button>
-                <button id="tabTranscribeBtn" class="mode-tab-btn active" type="button" role="tab" aria-selected="true" data-tab="transcribe">文字起こし</button>
-                <button id="tabSummaryMergedBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary_merged">文字起こし（まとめ）</button>
-                <button id="tabSummaryBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary">AIまとめ</button>
-            </nav>
+            <div class="mode-workspace-group">
+                <nav id="modeTabBar" class="mode-tab-bar" role="tablist" aria-label="表示モード切り替え">
+                    <button id="tabRealtimeBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="realtime">ﾘｱﾙﾀｲﾑ<span class="tab-line-sub">文字起こし</span></button>
+                    <button id="tabTranscribeBtn" class="mode-tab-btn active" type="button" role="tab" aria-selected="true" data-tab="transcribe">後から<span class="tab-line-sub">文字起こし</span></button>
+                    <button id="tabSummaryMergedBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary_merged">文字起こし<span class="tab-line-sub">（まとめ）</span></button>
+                    <button id="tabSummaryBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary">AIまとめ</button>
+                </nav>
 
-            <section id="panelRealtime" class="tab-panel" role="tabpanel" aria-labelledby="tabRealtimeBtn">
-                <div class="section-card">
-                    <div class="zone-header">
-                        <span class="zone-title">リアルタイム文字起こし</span>
-                        <div class="section-action-group">
-                            <button id="copyRealtimeBtn" class="btn-sub" type="button">リアルタイムコピー</button>
-                            <button id="goSummaryFromRealtimeBtn" class="btn-primary" type="button">これでAIまとめ</button>
+                <section id="panelRealtime" class="tab-panel" role="tabpanel" aria-labelledby="tabRealtimeBtn">
+                    <div class="section-card">
+                        <div class="zone-header">
+                            <span class="zone-title">リアルタイム文字起こし</span>
+                            <div class="section-action-group">
+                                <button id="copyRealtimeBtn" class="btn-sub" type="button">リアルタイムコピー</button>
+                                <button id="goSummaryFromRealtimeBtn" class="btn-primary" type="button">これでAIまとめ</button>
+                            </div>
                         </div>
+                        <div id="realtimeArea" class="transcript-container"></div>
                     </div>
-                    <div id="realtimeArea" class="transcript-container"></div>
-                </div>
-            </section>
+                </section>
 
-            <section id="panelTranscribe" class="tab-panel active" role="tabpanel" aria-labelledby="tabTranscribeBtn">
-                <div class="section-card">
-                    <div class="zone-header">
-                        <span class="zone-title">文字起こし（後から文字起こし・話者推定・編集）</span>
-                        <div class="section-action-group">
-                            <button id="meetingTranscribeBtn" class="btn-primary" type="button">文字起こし</button>
-                            <button id="copyTranscriptBtn" class="btn-sub" type="button">文字起こしコピー</button>
-                            <button id="goSummaryFromTranscribeBtn" class="btn-primary" type="button">これでAIまとめ</button>
+                <section id="panelTranscribe" class="tab-panel active" role="tabpanel" aria-labelledby="tabTranscribeBtn">
+                    <div class="section-card">
+                        <div class="zone-header">
+                            <span class="zone-title">文字起こし（後から文字起こし・話者推定・編集）</span>
+                            <div class="section-action-group">
+                                <button id="meetingTranscribeBtn" class="btn-primary" type="button">文字起こし</button>
+                                <button id="copyTranscriptBtn" class="btn-sub" type="button">文字起こしコピー</button>
+                                <button id="goSummaryFromTranscribeBtn" class="btn-primary" type="button">これでAIまとめ</button>
+                            </div>
                         </div>
-                    </div>
 
-                    <div class="meeting-name-row">
-                        <label class="meeting-name-label" for="sessionTitleInput">ボイスメモ名</label>
-                        <input id="sessionTitleInput" class="session-title-input" type="text" placeholder="例: 2026-12-07 (月) 16:10 ボイスメモ">
-                    </div>
-
-                    <div id="transcriptArea" class="transcript-container"></div>
-                </div>
-            </section>
-
-            <section id="panelSummaryMerged" class="tab-panel" role="tabpanel" aria-labelledby="tabSummaryMergedBtn">
-                <div class="section-card">
-                    <div class="zone-header">
-                        <span class="zone-title">文字起こし（まとめ）：リアルタイムと後から文字起こしの比較・採用・修正</span>
-                        <div class="section-action-group">
-                            <button id="copyMergedBtn" class="btn-sub" type="button">まとめテキストコピー</button>
-                            <button id="goSummaryFromMergedBtn" class="btn-primary" type="button">これでAIまとめ</button>
+                        <div class="meeting-name-row">
+                            <label class="meeting-name-label" for="sessionTitleInput">ボイスメモ名</label>
+                            <input id="sessionTitleInput" class="session-title-input" type="text" placeholder="例: 2026-12-07 (月) 16:10 ボイスメモ">
                         </div>
-                    </div>
 
-                    <div class="compare-bulk-bar">
-                        <span class="compare-bulk-label">一括採用・箇所ごとのテキストクリックで直接修正／話者タグクリックで話者変更</span>
-                        <div class="compare-bulk-actions">
-                            <button id="toggleSimpleAdoptedBtn" class="simple-view-toggle-btn" type="button" aria-pressed="false">採用済みのみシンプル表示</button>
-                            <button id="selectAllRealtimeBtn" class="btn-sub" type="button">すべてリアルタイム採用</button>
-                            <button id="selectAllPostBtn" class="btn-primary" type="button">すべて後から文字起こし採用</button>
+                        <div id="transcriptArea" class="transcript-container"></div>
+                    </div>
+                </section>
+
+                <section id="panelSummaryMerged" class="tab-panel" role="tabpanel" aria-labelledby="tabSummaryMergedBtn">
+                    <div class="section-card">
+                        <div class="zone-header">
+                            <span class="zone-title">文字起こし（まとめ）：リアルタイムと後から文字起こしの比較・採用・修正</span>
+                            <div class="section-action-group">
+                                <button id="copyMergedBtn" class="btn-sub" type="button">まとめテキストコピー</button>
+                                <button id="goSummaryFromMergedBtn" class="btn-primary" type="button">これでAIまとめ</button>
+                            </div>
                         </div>
-                    </div>
 
-                    <div id="compareArea" class="transcript-container"></div>
-                </div>
-            </section>
-
-            <section id="panelSummary" class="tab-panel" role="tabpanel" aria-labelledby="tabSummaryBtn">
-                <div class="section-card">
-                    <div class="zone-header">
-                        <span class="zone-title">AIまとめ</span>
-                        <span id="activeTemplateBadge" class="template-badge">テンプレート: 標準</span>
-                    </div>
-                    <div class="summary-source-bar">
-                        <label for="summarySourceSelect"><strong>まとめ対象:</strong></label>
-                        <select id="summarySourceSelect" class="summary-source-select">
-                            <option value="merged">文字起こし（まとめ）</option>
-                            <option value="transcribe">文字起こし（後から文字起こし）</option>
-                            <option value="realtime">リアルタイム文字起こし</option>
-                        </select>
-                    </div>
-                    <div class="section-action-bar">
-                        <div class="section-action-group">
-                            <button id="generateMinutesBtn" class="btn-primary" type="button">AI議事録を生成</button>
-                            <button id="copyMinutesBtn" class="btn-sub" type="button">AIまとめコピー</button>
+                        <div class="compare-bulk-bar">
+                            <span class="compare-bulk-label">一括採用・箇所ごとのテキストクリックで直接修正／話者タグクリックで話者変更</span>
+                            <div class="compare-bulk-actions">
+                                <button id="toggleSimpleAdoptedBtn" class="simple-view-toggle-btn" type="button" aria-pressed="false">採用済みのみシンプル表示</button>
+                                <button id="selectAllRealtimeBtn" class="btn-sub" type="button">すべてリアルタイム採用</button>
+                                <button id="selectAllPostBtn" class="btn-primary" type="button">すべて後から文字起こし採用</button>
+                            </div>
                         </div>
+
+                        <div id="compareArea" class="transcript-container"></div>
                     </div>
-                    <div id="minutesOutput" class="minutes-box">文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。
+                </section>
+
+                <section id="panelSummary" class="tab-panel" role="tabpanel" aria-labelledby="tabSummaryBtn">
+                    <div class="section-card">
+                        <div class="zone-header">
+                            <span class="zone-title">AIまとめ</span>
+                            <span id="activeTemplateBadge" class="template-badge">テンプレート: 標準</span>
+                        </div>
+                        <div class="summary-source-bar">
+                            <label for="summarySourceSelect"><strong>まとめ対象:</strong></label>
+                            <select id="summarySourceSelect" class="summary-source-select">
+                                <option value="merged">文字起こし（まとめ）</option>
+                                <option value="transcribe">文字起こし（後から文字起こし）</option>
+                                <option value="realtime">リアルタイム文字起こし</option>
+                            </select>
+                        </div>
+                        <div class="section-action-bar">
+                            <div class="section-action-group">
+                                <button id="generateMinutesBtn" class="btn-primary" type="button">AI議事録を生成</button>
+                                <button id="copyMinutesBtn" class="btn-sub" type="button">AIまとめコピー</button>
+                            </div>
+                        </div>
+                        <div id="minutesOutput" class="minutes-box">文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。
 右上の「⚙」からGemini APIキーやGoogle OAuth クライアントIDを設定できます。</div>
-                </div>
-            </section>
+                    </div>
+                </section>
+            </div>
         </main>
     </div>
 
@@ -1617,12 +1650,12 @@
                     <div>
                         <label>出席者（登録および削除・選択）</label>
                         <div class="attendee-add-row">
-                            <input id="newAttendeeNameInput" type="text" placeholder="出席者名を入力して登録（例: 田中）">
+                            <input id="newAttendeeNameInput" type="text" placeholder="出席者名を入力（「,」区切りで複数一括登録可）">
                             <button id="addAttendeeBtn" class="btn-sub" type="button">登録</button>
                             <button id="removeSelectedAttendeesBtn" class="btn-danger-sub" type="button">選択を削除</button>
                         </div>
                         <div id="attendeeChipsContainer" class="attendee-chips-wrap"></div>
-                        <p class="helper-note">チェックを入れた出席者が今回の会議の出席者として選択され、話者ラベルに反映されます。各チップの「×」や「選択を削除」で削除できます。</p>
+                        <p class="helper-note">「,」や「、」で区切ると複数人を一括登録できます。チェックを入れた出席者が今回の会議の出席者として選択され、話者ラベルに反映されます。各チップの「×」や「選択を削除」で削除できます。</p>
                     </div>
 
                     <div>
@@ -2531,21 +2564,33 @@
             }
 
             function addAttendeeToPool() {
-                const name = newAttendeeNameInput ? newAttendeeNameInput.value.trim() : '';
-                if (!name) {
-                    showNotice('出席者名を入力してください。', true);
+                const rawInput = newAttendeeNameInput ? newAttendeeNameInput.value : '';
+                const names = String(rawInput || '')
+                    .split(/[,、，]+/)
+                    .map(function (n) { return n.trim(); })
+                    .filter(Boolean);
+                if (!names.length) {
+                    showNotice('出席者名を入力してください（「,」区切りで複数一括登録可）。', true);
                     return;
                 }
-                if (attendeePool.indexOf(name) === -1) {
-                    attendeePool.push(name);
+                let poolChanged = false;
+                const addedNames = [];
+                names.forEach(function (name) {
+                    if (attendeePool.indexOf(name) === -1) {
+                        attendeePool.push(name);
+                        poolChanged = true;
+                    }
+                    if (draftSelectedAttendees.indexOf(name) === -1) {
+                        draftSelectedAttendees.push(name);
+                    }
+                    addedNames.push(name);
+                });
+                if (poolChanged) {
                     writeAttendeePool(attendeePool);
-                }
-                if (draftSelectedAttendees.indexOf(name) === -1) {
-                    draftSelectedAttendees.push(name);
                 }
                 if (newAttendeeNameInput) newAttendeeNameInput.value = '';
                 renderAttendeeChips();
-                syncMeetingsToDriveQuietly('');
+                syncMeetingsToDriveQuietly(addedNames.length > 1 ? (addedNames.length + '名の出席者を登録しました') : '');
             }
 
             function removeSelectedAttendeesFromPool() {
