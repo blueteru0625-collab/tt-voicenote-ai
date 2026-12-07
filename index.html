@@ -5063,3 +5063,268 @@
                 });
             }
             if (classifyFolderSelect) {
+                classifyFolderSelect.addEventListener('change', function () {
+                    if (classifyFolderSelect.value === '__NEW_FOLDER__') {
+                        openNewFolderModal();
+                    }
+                });
+            }
+            if (cancelNewFolderBtn) {
+                cancelNewFolderBtn.addEventListener('click', closeNewFolderModal);
+            }
+            if (confirmNewFolderBtn) {
+                confirmNewFolderBtn.addEventListener('click', function () {
+                    const val = modalNewFolderInput ? modalNewFolderInput.value.trim() : '';
+                    if (!val) {
+                        showNotice('フォルダ名を入力してください。', true);
+                        return;
+                    }
+                    if (newFolderModal) newFolderModal.classList.remove('open');
+                    applyFolderToTargets(val);
+                });
+            }
+            if (modalNewFolderInput) {
+                modalNewFolderInput.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        confirmNewFolderBtn.click();
+                    }
+                });
+            }
+            if (newFolderModal) {
+                newFolderModal.addEventListener('click', function (e) {
+                    if (e.target === newFolderModal) closeNewFolderModal();
+                });
+            }
+            if (globalDeleteBtn) {
+                globalDeleteBtn.addEventListener('click', deleteTargetSessions);
+            }
+
+            if (openDriveLocationBtn) {
+                openDriveLocationBtn.addEventListener('click', async function () {
+                    try {
+                        const folderId = await getOrCreateDriveFolderId();
+                        const folderUrl = 'https://drive.google.com/drive/folders/' + encodeURIComponent(folderId);
+                        window.open(folderUrl, '_blank', 'noopener,noreferrer');
+                    } catch (err) {
+                        showNotice('Google Drive フォルダを開けませんでした: ' + (err.message || err), true);
+                    }
+                });
+            }
+
+            if (googleSignInBtn) {
+                googleSignInBtn.addEventListener('click', async function () {
+                    saveLocalSettingsFromInputs();
+                    googleSignInBtn.disabled = true;
+                    try {
+                        await requestGoogleAccessToken(true);
+                        await getOrCreateDriveFolderId();
+                        hideNotice();
+                        showNotice('Googleアカウントと連携し、フォルダ「' + DRIVE_FOLDER_NAME + '」に接続しました。', false);
+                    } catch (err) {
+                        showNotice('Google連携エラー: ' + (err.message || err), true);
+                    } finally {
+                        googleSignInBtn.disabled = false;
+                        syncDriveConnectionBadge();
+                    }
+                });
+            }
+
+            tabButtons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    switchTab(btn.getAttribute('data-tab'));
+                });
+            });
+            if (goSummaryFromRealtimeBtn) {
+                goSummaryFromRealtimeBtn.addEventListener('click', function () { openSummaryWithSource('realtime'); });
+            }
+            if (goSummaryFromTranscribeBtn) {
+                goSummaryFromTranscribeBtn.addEventListener('click', function () { openSummaryWithSource('transcribe'); });
+            }
+            if (goSummaryFromMergedBtn) {
+                goSummaryFromMergedBtn.addEventListener('click', function () { openSummaryWithSource('merged'); });
+            }
+            if (summarySourceSelect) {
+                summarySourceSelect.addEventListener('change', function () {
+                    try { localStorage.setItem(STORAGE_KEYS.summarySource, summarySourceSelect.value); } catch (e) {}
+                });
+            }
+
+            if (copyRealtimeBtn) {
+                copyRealtimeBtn.addEventListener('click', function () {
+                    const text = getRealtimeText();
+                    if (!text) {
+                        showNotice('コピーするリアルタイム文字起こしテキストがありません。', false);
+                        return;
+                    }
+                    const originalLabel = copyRealtimeBtn.textContent;
+                    navigator.clipboard.writeText(text).then(function () {
+                        copyRealtimeBtn.textContent = 'コピー済！';
+                        setTimeout(function () { copyRealtimeBtn.textContent = originalLabel; }, 2000);
+                        showNotice('リアルタイム文字起こしテキストをコピーしました。', false);
+                    }).catch(function () {
+                        showNotice('クリップボードへのコピーに失敗しました。', true);
+                    });
+                });
+            }
+            if (copyMergedBtn) {
+                copyMergedBtn.addEventListener('click', function () {
+                    const text = getMergedCompareText();
+                    if (!text) {
+                        showNotice('コピーするまとめテキストがありません。', false);
+                        return;
+                    }
+                    const originalLabel = copyMergedBtn.textContent;
+                    navigator.clipboard.writeText(text).then(function () {
+                        copyMergedBtn.textContent = 'コピー済！';
+                        setTimeout(function () { copyMergedBtn.textContent = originalLabel; }, 2000);
+                        showNotice('文字起こし（まとめ）テキストをコピーしました。', false);
+                    }).catch(function () {
+                        showNotice('クリップボードへのコピーに失敗しました。', true);
+                    });
+                });
+            }
+
+            if (toggleSimpleAdoptedBtn) {
+                toggleSimpleAdoptedBtn.addEventListener('click', function () {
+                    isCompareSimpleView = !isCompareSimpleView;
+                    try { localStorage.setItem(STORAGE_KEYS.compareSimpleView, String(isCompareSimpleView)); } catch (e) {}
+                    rebuildCompareTabFromData();
+                });
+            }
+            if (selectAllRealtimeBtn) {
+                selectAllRealtimeBtn.addEventListener('click', function () {
+                    const cards = compareArea ? Array.from(compareArea.querySelectorAll('.transcript-card.compare-card')) : [];
+                    if (!cards.length) {
+                        showNotice('一括採用できる比較項目がありません。', false);
+                        return;
+                    }
+                    cards.forEach(function (card) { setCompareChoice(card, 'realtime'); });
+                    showNotice('すべてリアルタイム採用に切り替えました。', false);
+                });
+            }
+            if (selectAllPostBtn) {
+                selectAllPostBtn.addEventListener('click', function () {
+                    const cards = compareArea ? Array.from(compareArea.querySelectorAll('.transcript-card.compare-card')) : [];
+                    if (!cards.length) {
+                        showNotice('一括採用できる比較項目がありません。', false);
+                        return;
+                    }
+                    cards.forEach(function (card) { setCompareChoice(card, 'post'); });
+                    showNotice('すべて後から文字起こし採用に切り替えました。', false);
+                });
+            }
+
+            if (realtimeToggle) {
+                realtimeToggle.addEventListener('change', function () {
+                    setRealtimeEnabled(realtimeToggle.checked);
+                    if (isRecording && !isPaused) {
+                        if (useRealtimeRecognition) {
+                            recognitionDisabledForSession = false;
+                            consecutiveErrors = 0;
+                            if (SpeechRecognitionCtor) {
+                                safeStartRecognition(true);
+                            }
+                            if (getApiKey()) {
+                                startGeminiRealtimeFallback();
+                            }
+                            showNotice('リアルタイム文字起こしをONにしました。', false);
+                        } else {
+                            stopRecognition();
+                            statusText.textContent = 'マイク録音中（停止後に文字起こし可）';
+                            showNotice('リアルタイム文字起こしをOFFにしました。録音は継続中です。', false);
+                        }
+                    }
+                });
+            }
+
+            if (toggleRecBtn) {
+                toggleRecBtn.addEventListener('click', handleToggleRecClick);
+            }
+            if (pauseRecBtn) {
+                pauseRecBtn.addEventListener('click', pauseOrResumeRecording);
+            }
+            if (meetingTranscribeBtn) {
+                meetingTranscribeBtn.addEventListener('click', transcribeAudioWithGemini);
+            }
+            copyTranscriptBtn.addEventListener('click', copyTranscriptText);
+
+            if (nextMeetingBtn) {
+                nextMeetingBtn.addEventListener('click', function () { startNextMeeting(false); });
+            }
+            if (nextMeetingInlineBtn) {
+                nextMeetingInlineBtn.addEventListener('click', function () { startNextMeeting(false); });
+            }
+
+            settingsBtn.addEventListener('click', function () {
+                populateSettingsModal();
+                settingsModal.classList.add('open');
+            });
+            closeModalBtn.addEventListener('click', function () {
+                settingsModal.classList.remove('open');
+            });
+            settingsModal.addEventListener('click', function (e) {
+                if (e.target === settingsModal) settingsModal.classList.remove('open');
+            });
+            saveSettingsBtn.addEventListener('click', function () {
+                saveLocalSettingsFromInputs();
+                settingsModal.classList.remove('open');
+                hideNotice();
+                showNotice('設定を保存しました。', false);
+            });
+
+            if (driveSaveSettingsBtn) {
+                driveSaveSettingsBtn.addEventListener('click', saveSettingsToDrive);
+            }
+            if (driveLoadSettingsBtn) {
+                driveLoadSettingsBtn.addEventListener('click', loadSettingsFromDrive);
+            }
+
+            driveSaveAudioBtn.addEventListener('click', saveAudioToDrive);
+            driveSaveTranscriptBtn.addEventListener('click', saveTranscriptToDrive);
+            driveLoadTranscriptBtn.addEventListener('click', openDriveTranscriptList);
+            closeDriveListBtn.addEventListener('click', function () {
+                driveListModal.classList.remove('open');
+            });
+            driveListModal.addEventListener('click', function (e) {
+                if (e.target === driveListModal) driveListModal.classList.remove('open');
+            });
+
+            sampleBtn.addEventListener('click', addSampleData);
+            clearBtn.addEventListener('click', clearCurrentContent);
+            generateMinutesBtn.addEventListener('click', generateMinutes);
+            copyMinutesBtn.addEventListener('click', copyMinutesText);
+
+            if (importBtn && fileInput) {
+                importBtn.addEventListener('click', function (e) {
+                    if (e.target !== fileInput) {
+                        fileInput.click();
+                    }
+                });
+                fileInput.addEventListener('change', handleFileImport);
+            }
+
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden && isRecording && !isPaused && useRealtimeRecognition && !recognitionDisabledForSession && SpeechRecognitionCtor) {
+                    restartTimer = setTimeout(function () {
+                        if (!document.hidden && isRecording && !isPaused && useRealtimeRecognition && !recognitionDisabledForSession) {
+                            safeStartRecognition(true);
+                        }
+                    }, 250);
+                }
+            });
+
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function () {
+                    navigator.serviceWorker.register('./sw.js').catch(function () {});
+                });
+            }
+
+            loadSettings();
+            initSessionState();
+            syncRecorderButtons();
+            syncAudioBarState();
+        })();
+    </script>
+</body>
+</html>
