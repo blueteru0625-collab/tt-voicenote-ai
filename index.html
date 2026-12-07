@@ -751,7 +751,6 @@
             flex-shrink: 0;
         }
 
-        /* タブと下部表示領域の一体化（背景色・枠線を連続させる） */
         .mode-workspace-group {
             display: flex;
             flex-direction: column;
@@ -1125,7 +1124,7 @@
             box-shadow: 0 10px 28px rgba(0,0,0,0.22);
         }
         .modal.meeting-hub-modal {
-            max-width: 820px;
+            max-width: 860px;
         }
         .modal.narrow { max-width: 400px; }
         .modal h2 { font-size: 1.1rem; margin-bottom: 12px; color: var(--primary-color); }
@@ -1324,15 +1323,71 @@
             flex: 1;
             min-width: 0;
         }
-        .attendee-add-row {
+
+        .attendee-manager-box {
+            background: #fcfbfa;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 9px 10px;
             display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .group-toolbar-row {
+            display: flex;
+            flex-wrap: wrap;
             gap: 6px;
             align-items: center;
-            margin-bottom: 6px;
+        }
+        .group-toolbar-row input,
+        .group-toolbar-row select {
+            width: auto;
+            flex: 1;
+            min-width: 120px;
+            padding: 6px 8px;
+            font-size: 0.8rem;
+        }
+        .attendee-add-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
         }
         .attendee-add-row input {
-            flex: 1;
-            min-width: 0;
+            flex: 2;
+            min-width: 160px;
+            padding: 7px 9px;
+            font-size: 0.84rem;
+        }
+        .attendee-add-row select {
+            width: auto;
+            min-width: 110px;
+            padding: 7px 8px;
+            font-size: 0.8rem;
+            background: #ffffff;
+        }
+        .attendee-groups-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .attendee-group-section {
+            background: #ffffff;
+            border: 1px solid #e6dfd8;
+            border-radius: 8px;
+            padding: 7px 9px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .attendee-group-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--primary-color);
         }
         .attendee-chips-wrap {
             display: flex;
@@ -1346,7 +1401,7 @@
             padding: 4px 8px;
             border-radius: 999px;
             border: 1px solid #d7ccc8;
-            background: #ffffff;
+            background: #fcfbfa;
             font-size: 0.78rem;
             color: var(--text-primary);
             cursor: pointer;
@@ -1361,6 +1416,13 @@
             width: auto;
             margin: 0;
             accent-color: var(--accent-color);
+        }
+        .attendee-group-mini-select {
+            width: auto !important;
+            padding: 2px 5px !important;
+            font-size: 0.7rem !important;
+            border-radius: 6px !important;
+            background: #ffffff;
         }
         .attendee-chip-remove {
             border: none;
@@ -1545,7 +1607,7 @@
 
                         <div class="meeting-name-row">
                             <label class="meeting-name-label" for="sessionTitleInput">ボイスメモ名</label>
-                            <input id="sessionTitleInput" class="session-title-input" type="text" placeholder="例: 2026-12-07 (月) 16:10 ボイスメモ">
+                            <input id="sessionTitleInput" class="session-title-input" type="text" placeholder="例: 2026-12-07 (月) 10:00 社長定例">
                         </div>
 
                         <div id="transcriptArea" class="transcript-container"></div>
@@ -1622,9 +1684,10 @@
                     <div>
                         <label for="meetingTitleInput">会議名</label>
                         <div class="meeting-name-reflect-row">
-                            <input id="meetingTitleInput" type="text" placeholder="例: 渋谷開発定例・設計レビュー">
+                            <input id="meetingTitleInput" type="text" placeholder="例: 社長定例・渋谷開発定例">
                             <button id="applyMeetingNameToMemoBtn" class="btn-sub" type="button">ボイスメモ名へ反映</button>
                         </div>
+                        <p class="helper-note">反映時は「2026-12-07 (月) 10:00 社長定例」のように日時のあとに会議名が入ります。</p>
                     </div>
 
                     <div class="meeting-meta-2col">
@@ -1648,14 +1711,27 @@
                     </div>
 
                     <div>
-                        <label>出席者（登録および削除・選択）</label>
-                        <div class="attendee-add-row">
-                            <input id="newAttendeeNameInput" type="text" placeholder="出席者名を入力（「,」区切りで複数一括登録可）">
-                            <button id="addAttendeeBtn" class="btn-sub" type="button">登録</button>
-                            <button id="removeSelectedAttendeesBtn" class="btn-danger-sub" type="button">選択を削除</button>
+                        <label>出席者（グループ管理・一括登録・選択）</label>
+                        <div class="attendee-manager-box">
+                            <div class="group-toolbar-row">
+                                <input id="newAttendeeGroupInput" type="text" placeholder="新しいグループ名（例: 報告先, 報告者, 当社, 相手先）">
+                                <button id="addAttendeeGroupBtn" class="btn-sub" type="button">グループ追加</button>
+                                <select id="renameTargetGroupSelect" aria-label="名称変更するグループ"></select>
+                                <input id="renameAttendeeGroupInput" type="text" placeholder="新しいグループ名">
+                                <button id="renameAttendeeGroupBtn" class="btn-sub" type="button">グループ名変更</button>
+                                <button id="deleteAttendeeGroupBtn" class="btn-danger-sub" type="button">グループ削除</button>
+                            </div>
+
+                            <div class="attendee-add-row">
+                                <select id="newAttendeeGroupSelect" aria-label="登録先の出席者グループ"></select>
+                                <input id="newAttendeeNameInput" type="text" placeholder="出席者名を入力（「,」区切りで複数一括登録可）">
+                                <button id="addAttendeeBtn" class="btn-sub" type="button">登録</button>
+                                <button id="removeSelectedAttendeesBtn" class="btn-danger-sub" type="button">選択を削除</button>
+                            </div>
+
+                            <div id="attendeeGroupsContainer" class="attendee-groups-container"></div>
+                            <p class="helper-note" style="margin-top: 0;">「,」や「、」で区切ると複数人を一括登録できます。グループ名を追加・変更でき、出席者ごとのグループ切り替えやチェック選択が可能です。</p>
                         </div>
-                        <div id="attendeeChipsContainer" class="attendee-chips-wrap"></div>
-                        <p class="helper-note">「,」や「、」で区切ると複数人を一括登録できます。チェックを入れた出席者が今回の会議の出席者として選択され、話者ラベルに反映されます。各チップの「×」や「選択を削除」で削除できます。</p>
                     </div>
 
                     <div>
@@ -1699,7 +1775,7 @@
             <div class="section-block">
                 <label for="gasUrlInput">Google OAuth クライアント ID（Google Drive API 用）</label>
                 <input id="gasUrlInput" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com">
-                <p class="helper-note">ご自身のGoogleアカウント認証でDriveフォルダ「TT_VoiceNote_AI」に直接アクセスします。登録済み会議・出席者・履歴・音声・設定を保存でき、別端末からも共通で利用できます。</p>
+                <p class="helper-note">ご自身のGoogleアカウント認証でDriveフォルダ「TT_VoiceNote_AI」に直接アクセスします。登録済み会議・出席者・グループ・履歴・音声・設定を保存でき、別端末からも共通で利用できます。</p>
                 <div class="modal-actions" style="justify-content: flex-start; margin-top: 8px;">
                     <button id="googleSignInBtn" class="btn-primary" type="button">Googleアカウント連携</button>
                     <button id="driveSaveSettingsBtn" class="btn-sub" type="button">Driveへ設定・会議保存</button>
@@ -1782,12 +1858,19 @@
                 summarySource: 'tt_voicenote_summary_source_v1',
                 compareSimpleView: 'tt_voicenote_compare_simple_view_v1',
                 registeredMeetings: 'tt_voicenote_registered_meetings_v1',
-                attendeePool: 'tt_voicenote_attendee_pool_v1'
+                attendeePool: 'tt_voicenote_attendee_pool_v1',
+                attendeeGroups: 'tt_voicenote_attendee_groups_v1'
             };
 
             const DEFAULT_SPEAKERS = ['話者A', '話者B', '話者C', '話者D'];
             const DEFAULT_FOLDERS = ['未分類', '定例', '会議', 'アイデア', 'メモ'];
-            const DEFAULT_ATTENDEES = ['進行役', 'メンバーA', 'メンバーB', 'メンバーC'];
+            const DEFAULT_ATTENDEE_GROUPS = ['報告先', '報告者', '当社', '相手先', 'その他'];
+            const DEFAULT_ATTENDEES = [
+                { name: '進行役', group: '報告者' },
+                { name: 'メンバーA', group: '当社' },
+                { name: 'メンバーB', group: '当社' },
+                { name: 'メンバーC', group: '相手先' }
+            ];
 
             const WEEKDAY_NAMES_JA = ['日', '月', '火', '水', '木', '金', '土'];
             const TEMPLATE_LABELS = {
@@ -1835,10 +1918,19 @@
             const meetingFolderSelect = document.getElementById('meetingFolderSelect');
             const meetingTemplateSelect = document.getElementById('meetingTemplateSelect');
             const meetingAgendaTextarea = document.getElementById('meetingAgendaTextarea');
+
+            const newAttendeeGroupInput = document.getElementById('newAttendeeGroupInput');
+            const addAttendeeGroupBtn = document.getElementById('addAttendeeGroupBtn');
+            const renameTargetGroupSelect = document.getElementById('renameTargetGroupSelect');
+            const renameAttendeeGroupInput = document.getElementById('renameAttendeeGroupInput');
+            const renameAttendeeGroupBtn = document.getElementById('renameAttendeeGroupBtn');
+            const deleteAttendeeGroupBtn = document.getElementById('deleteAttendeeGroupBtn');
+            const newAttendeeGroupSelect = document.getElementById('newAttendeeGroupSelect');
             const newAttendeeNameInput = document.getElementById('newAttendeeNameInput');
             const addAttendeeBtn = document.getElementById('addAttendeeBtn');
             const removeSelectedAttendeesBtn = document.getElementById('removeSelectedAttendeesBtn');
-            const attendeeChipsContainer = document.getElementById('attendeeChipsContainer');
+            const attendeeGroupsContainer = document.getElementById('attendeeGroupsContainer');
+
             const meetingSummaryPolicyTextarea = document.getElementById('meetingSummaryPolicyTextarea');
             const deleteSelectedMeetingBtn = document.getElementById('deleteSelectedMeetingBtn');
             const saveMeetingRecordBtn = document.getElementById('saveMeetingRecordBtn');
@@ -1971,6 +2063,7 @@
             let speakers = DEFAULT_SPEAKERS.slice();
             let folders = DEFAULT_FOLDERS.slice();
             let registeredMeetings = [];
+            let attendeeGroups = DEFAULT_ATTENDEE_GROUPS.slice();
             let attendeePool = [];
             let editingMeetingId = '';
             let draftSelectedAttendees = [];
@@ -1979,6 +2072,7 @@
                 title: '',
                 agenda: '',
                 attendees: [],
+                attendeeGroups: {},
                 summaryPolicy: ''
             };
 
@@ -1994,6 +2088,25 @@
             let googleAccessToken = '';
             let googleTokenExpiresAt = 0;
             let driveFolderIdCache = '';
+
+            function formatDateTimePrefix(dateObj) {
+                const d = dateObj instanceof Date ? dateObj : new Date();
+                const yyyy = String(d.getFullYear());
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                const dayName = WEEKDAY_NAMES_JA[d.getDay()] || '';
+                const hh = String(d.getHours()).padStart(2, '0');
+                const mi = String(d.getMinutes()).padStart(2, '0');
+                return yyyy + '-' + mm + '-' + dd + ' (' + dayName + ') ' + hh + ':' + mi;
+            }
+
+            function buildMemoTitleWithMeetingName(meetingName) {
+                const cleanMeetingName = String(meetingName || '').trim();
+                const existingTitle = ((sessionTitleInput && sessionTitleInput.value) || (recorderMemoNameInput && recorderMemoNameInput.value) || '').trim();
+                const prefixMatch = existingTitle.match(/^(\d{4}-\d{2}-\d{2}\s*\([^)]+\)\s*\d{2}:\d{2})/);
+                const datePrefix = prefixMatch ? prefixMatch[1].trim() : formatDateTimePrefix(new Date());
+                return cleanMeetingName ? (datePrefix + ' ' + cleanMeetingName) : (datePrefix + ' ボイスメモ');
+            }
 
             function syncMemoNameInputs(newValue, sourceEl) {
                 const val = String(newValue || '');
@@ -2341,7 +2454,57 @@
                 } catch (e) {}
             }
 
+            function readAttendeeGroups() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEYS.attendeeGroups);
+                    if (!raw) {
+                        const init = DEFAULT_ATTENDEE_GROUPS.slice();
+                        writeAttendeeGroups(init);
+                        return init;
+                    }
+                    const parsed = JSON.parse(raw);
+                    if (!Array.isArray(parsed)) return DEFAULT_ATTENDEE_GROUPS.slice();
+                    const cleaned = [];
+                    parsed.forEach(function (g) {
+                        const name = String(g || '').trim();
+                        if (name && cleaned.indexOf(name) === -1) cleaned.push(name);
+                    });
+                    if (!cleaned.length) return DEFAULT_ATTENDEE_GROUPS.slice();
+                    return cleaned;
+                } catch (e) {
+                    return DEFAULT_ATTENDEE_GROUPS.slice();
+                }
+            }
+
+            function writeAttendeeGroups(list) {
+                try {
+                    localStorage.setItem(STORAGE_KEYS.attendeeGroups, JSON.stringify(list));
+                } catch (e) {}
+            }
+
+            function normalizeAttendeeList(rawList, fallbackGroup) {
+                const defGrp = fallbackGroup || attendeeGroups[0] || 'その他';
+                const map = new Map();
+                (rawList || []).forEach(function (item) {
+                    if (!item) return;
+                    if (typeof item === 'string') {
+                        const name = item.trim();
+                        if (name && !map.has(name)) {
+                            map.set(name, { name: name, group: defGrp });
+                        }
+                    } else if (typeof item === 'object') {
+                        const name = String(item.name || '').trim();
+                        const grp = String(item.group || defGrp).trim() || defGrp;
+                        if (name) {
+                            map.set(name, { name: name, group: grp });
+                        }
+                    }
+                });
+                return Array.from(map.values());
+            }
+
             function readAttendeePool() {
+                const defaultGrp = attendeeGroups[0] || 'その他';
                 try {
                     const raw = localStorage.getItem(STORAGE_KEYS.attendeePool);
                     if (!raw) {
@@ -2351,7 +2514,7 @@
                     }
                     const parsed = JSON.parse(raw);
                     if (!Array.isArray(parsed) || !parsed.length) return DEFAULT_ATTENDEES.slice();
-                    return parsed.map(function (a) { return String(a || '').trim(); }).filter(Boolean);
+                    return normalizeAttendeeList(parsed, defaultGrp);
                 } catch (e) {
                     return DEFAULT_ATTENDEES.slice();
                 }
@@ -2361,6 +2524,15 @@
                 try {
                     localStorage.setItem(STORAGE_KEYS.attendeePool, JSON.stringify(list));
                 } catch (e) {}
+            }
+
+            function ensureGroupExists(groupName) {
+                const name = String(groupName || '').trim();
+                if (!name) return;
+                if (attendeeGroups.indexOf(name) === -1) {
+                    attendeeGroups.push(name);
+                    writeAttendeeGroups(attendeeGroups);
+                }
             }
 
             async function syncMeetingsToDriveQuietly(actionLabel) {
@@ -2384,6 +2556,7 @@
                         realtimeEnabled: useRealtimeRecognition,
                         folders: folders,
                         registeredMeetings: registeredMeetings,
+                        attendeeGroups: attendeeGroups,
                         attendeePool: attendeePool,
                         updatedAt: new Date().toISOString()
                     });
@@ -2427,47 +2600,252 @@
                 meetingFolderSelect.value = target;
             }
 
+            function renderAttendeeGroupControls() {
+                const currentAddGrp = newAttendeeGroupSelect ? newAttendeeGroupSelect.value : '';
+                const currentRenameGrp = renameTargetGroupSelect ? renameTargetGroupSelect.value : '';
+
+                if (newAttendeeGroupSelect) {
+                    newAttendeeGroupSelect.innerHTML = '';
+                    attendeeGroups.forEach(function (g) {
+                        const opt = document.createElement('option');
+                        opt.value = g;
+                        opt.textContent = g;
+                        newAttendeeGroupSelect.appendChild(opt);
+                    });
+                    if (currentAddGrp && attendeeGroups.indexOf(currentAddGrp) !== -1) {
+                        newAttendeeGroupSelect.value = currentAddGrp;
+                    } else if (attendeeGroups.indexOf('報告者') !== -1) {
+                        newAttendeeGroupSelect.value = '報告者';
+                    }
+                }
+
+                if (renameTargetGroupSelect) {
+                    renameTargetGroupSelect.innerHTML = '';
+                    attendeeGroups.forEach(function (g) {
+                        const opt = document.createElement('option');
+                        opt.value = g;
+                        opt.textContent = g;
+                        renameTargetGroupSelect.appendChild(opt);
+                    });
+                    if (currentRenameGrp && attendeeGroups.indexOf(currentRenameGrp) !== -1) {
+                        renameTargetGroupSelect.value = currentRenameGrp;
+                    }
+                    if (renameAttendeeGroupInput) {
+                        renameAttendeeGroupInput.value = renameTargetGroupSelect.value || '';
+                    }
+                }
+            }
+
             function renderAttendeeChips() {
-                if (!attendeeChipsContainer) return;
-                attendeeChipsContainer.innerHTML = '';
-                if (!attendeePool.length) {
-                    attendeeChipsContainer.innerHTML = '<span class="helper-note">登録済みの出席者がいません。上の入力欄から登録してください。</span>';
+                if (!attendeeGroupsContainer) return;
+                renderAttendeeGroupControls();
+                attendeeGroupsContainer.innerHTML = '';
+
+                const orderedGroups = attendeeGroups.slice();
+                attendeePool.forEach(function (att) {
+                    if (att.group && orderedGroups.indexOf(att.group) === -1) {
+                        orderedGroups.push(att.group);
+                    }
+                });
+
+                if (!attendeePool.length && !orderedGroups.length) {
+                    attendeeGroupsContainer.innerHTML = '<span class="helper-note">登録済みの出席者がいません。上の入力欄から登録してください。</span>';
                     return;
                 }
-                attendeePool.forEach(function (person) {
-                    const isChecked = draftSelectedAttendees.indexOf(person) !== -1;
-                    const chip = document.createElement('label');
-                    chip.className = 'attendee-chip' + (isChecked ? ' checked' : '');
-                    chip.innerHTML =
-                        '<input type="checkbox"' + (isChecked ? ' checked' : '') + '>' +
-                        '<span>' + escapeHtml(person) + '</span>' +
-                        '<button type="button" class="attendee-chip-remove" title="出席者を削除" aria-label="出席者を削除">×</button>';
 
-                    const chk = chip.querySelector('input[type="checkbox"]');
-                    chk.addEventListener('change', function () {
-                        if (chk.checked) {
-                            if (draftSelectedAttendees.indexOf(person) === -1) {
-                                draftSelectedAttendees.push(person);
-                            }
-                        } else {
-                            draftSelectedAttendees = draftSelectedAttendees.filter(function (x) { return x !== person; });
-                        }
-                        renderAttendeeChips();
+                orderedGroups.forEach(function (grpName) {
+                    const members = attendeePool.filter(function (att) {
+                        return (att.group || orderedGroups[0] || 'その他') === grpName;
                     });
+                    const section = document.createElement('div');
+                    section.className = 'attendee-group-section';
 
-                    const remBtn = chip.querySelector('.attendee-chip-remove');
-                    remBtn.addEventListener('click', function (e) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        attendeePool = attendeePool.filter(function (x) { return x !== person; });
-                        draftSelectedAttendees = draftSelectedAttendees.filter(function (x) { return x !== person; });
-                        writeAttendeePool(attendeePool);
-                        renderAttendeeChips();
-                        syncMeetingsToDriveQuietly('');
-                    });
+                    const header = document.createElement('div');
+                    header.className = 'attendee-group-header';
+                    header.innerHTML =
+                        '<span>グループ: ' + escapeHtml(grpName) + '</span>' +
+                        '<span>' + members.length + '名</span>';
+                    section.appendChild(header);
 
-                    attendeeChipsContainer.appendChild(chip);
+                    const chipsWrap = document.createElement('div');
+                    chipsWrap.className = 'attendee-chips-wrap';
+
+                    if (!members.length) {
+                        const emptyNote = document.createElement('span');
+                        emptyNote.className = 'helper-note';
+                        emptyNote.style.marginTop = '0';
+                        emptyNote.textContent = 'このグループの出席者はまだいません。';
+                        chipsWrap.appendChild(emptyNote);
+                    } else {
+                        members.forEach(function (att) {
+                            const person = att.name;
+                            const isChecked = draftSelectedAttendees.indexOf(person) !== -1;
+                            const chip = document.createElement('div');
+                            chip.className = 'attendee-chip' + (isChecked ? ' checked' : '');
+
+                            const chk = document.createElement('input');
+                            chk.type = 'checkbox';
+                            chk.checked = isChecked;
+                            chk.addEventListener('change', function () {
+                                if (chk.checked) {
+                                    if (draftSelectedAttendees.indexOf(person) === -1) {
+                                        draftSelectedAttendees.push(person);
+                                    }
+                                } else {
+                                    draftSelectedAttendees = draftSelectedAttendees.filter(function (x) { return x !== person; });
+                                }
+                                renderAttendeeChips();
+                            });
+
+                            const nameSpan = document.createElement('span');
+                            nameSpan.textContent = person;
+                            nameSpan.addEventListener('click', function () {
+                                chk.checked = !chk.checked;
+                                chk.dispatchEvent(new Event('change'));
+                            });
+
+                            const grpSel = document.createElement('select');
+                            grpSel.className = 'attendee-group-mini-select';
+                            grpSel.title = 'グループを変更';
+                            orderedGroups.forEach(function (gOpt) {
+                                const o = document.createElement('option');
+                                o.value = gOpt;
+                                o.textContent = gOpt;
+                                grpSel.appendChild(o);
+                            });
+                            grpSel.value = grpName;
+                            grpSel.addEventListener('change', function (e) {
+                                e.stopPropagation();
+                                att.group = grpSel.value;
+                                writeAttendeePool(attendeePool);
+                                renderAttendeeChips();
+                                syncMeetingsToDriveQuietly('');
+                            });
+
+                            const remBtn = document.createElement('button');
+                            remBtn.type = 'button';
+                            remBtn.className = 'attendee-chip-remove';
+                            remBtn.title = '出席者を削除';
+                            remBtn.setAttribute('aria-label', '出席者を削除');
+                            remBtn.textContent = '×';
+                            remBtn.addEventListener('click', function (e) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                attendeePool = attendeePool.filter(function (x) { return x.name !== person; });
+                                draftSelectedAttendees = draftSelectedAttendees.filter(function (x) { return x !== person; });
+                                writeAttendeePool(attendeePool);
+                                renderAttendeeChips();
+                                syncMeetingsToDriveQuietly('');
+                            });
+
+                            chip.appendChild(chk);
+                            chip.appendChild(nameSpan);
+                            chip.appendChild(grpSel);
+                            chip.appendChild(remBtn);
+                            chipsWrap.appendChild(chip);
+                        });
+                    }
+
+                    section.appendChild(chipsWrap);
+                    attendeeGroupsContainer.appendChild(section);
                 });
+            }
+
+            function addNewAttendeeGroup() {
+                const rawName = newAttendeeGroupInput ? newAttendeeGroupInput.value.trim() : '';
+                if (!rawName) {
+                    showNotice('追加するグループ名を入力してください。', true);
+                    return;
+                }
+                if (attendeeGroups.indexOf(rawName) !== -1) {
+                    showNotice('グループ「' + rawName + '」はすでに存在します。', true);
+                    return;
+                }
+                attendeeGroups.push(rawName);
+                writeAttendeeGroups(attendeeGroups);
+                if (newAttendeeGroupInput) newAttendeeGroupInput.value = '';
+                if (newAttendeeGroupSelect) newAttendeeGroupSelect.value = rawName;
+                if (renameTargetGroupSelect) renameTargetGroupSelect.value = rawName;
+                renderAttendeeChips();
+                syncMeetingsToDriveQuietly('グループ「' + rawName + '」を追加しました');
+            }
+
+            function renameSelectedAttendeeGroup() {
+                const oldName = renameTargetGroupSelect ? renameTargetGroupSelect.value : '';
+                const newName = renameAttendeeGroupInput ? renameAttendeeGroupInput.value.trim() : '';
+                if (!oldName) {
+                    showNotice('変更元のグループを選択してください。', true);
+                    return;
+                }
+                if (!newName) {
+                    showNotice('新しいグループ名を入力してください。', true);
+                    return;
+                }
+                if (oldName === newName) return;
+                if (attendeeGroups.indexOf(newName) !== -1) {
+                    showNotice('グループ名「' + newName + '」はすでに使用されています。', true);
+                    return;
+                }
+
+                attendeeGroups = attendeeGroups.map(function (g) {
+                    return g === oldName ? newName : g;
+                });
+                writeAttendeeGroups(attendeeGroups);
+
+                attendeePool.forEach(function (att) {
+                    if (att.group === oldName) {
+                        att.group = newName;
+                    }
+                });
+                writeAttendeePool(attendeePool);
+
+                registeredMeetings.forEach(function (m) {
+                    if (m && m.attendeeGroups && typeof m.attendeeGroups === 'object') {
+                        Object.keys(m.attendeeGroups).forEach(function (personKey) {
+                            if (m.attendeeGroups[personKey] === oldName) {
+                                m.attendeeGroups[personKey] = newName;
+                            }
+                        });
+                    }
+                });
+                writeRegisteredMeetings(registeredMeetings);
+
+                if (currentMeetingContext && currentMeetingContext.attendeeGroups) {
+                    Object.keys(currentMeetingContext.attendeeGroups).forEach(function (personKey) {
+                        if (currentMeetingContext.attendeeGroups[personKey] === oldName) {
+                            currentMeetingContext.attendeeGroups[personKey] = newName;
+                        }
+                    });
+                }
+
+                if (renameTargetGroupSelect) renameTargetGroupSelect.value = newName;
+                renderAttendeeChips();
+                syncMeetingsToDriveQuietly('グループ名を「' + oldName + '」から「' + newName + '」へ変更しました');
+            }
+
+            function deleteSelectedAttendeeGroup() {
+                const targetGrp = renameTargetGroupSelect ? renameTargetGroupSelect.value : '';
+                if (!targetGrp) return;
+                if (attendeeGroups.length <= 1) {
+                    showNotice('最後の1つのグループは削除できません。', true);
+                    return;
+                }
+                const fallbackGrp = attendeeGroups.find(function (g) { return g !== targetGrp; }) || 'その他';
+                if (!window.confirm('グループ「' + targetGrp + '」を削除しますか？（所属メンバーは「' + fallbackGrp + '」に移動します）')) {
+                    return;
+                }
+                attendeeGroups = attendeeGroups.filter(function (g) { return g !== targetGrp; });
+                writeAttendeeGroups(attendeeGroups);
+
+                attendeePool.forEach(function (att) {
+                    if (att.group === targetGrp) {
+                        att.group = fallbackGrp;
+                    }
+                });
+                writeAttendeePool(attendeePool);
+
+                renderAttendeeChips();
+                syncMeetingsToDriveQuietly('グループ「' + targetGrp + '」を削除しました');
             }
 
             function renderMeetingHubList() {
@@ -2518,9 +2896,21 @@
                 }
                 editingMeetingId = found.id;
                 draftSelectedAttendees = Array.isArray(found.attendees) ? found.attendees.slice() : [];
+                const grpMap = (found.attendeeGroups && typeof found.attendeeGroups === 'object') ? found.attendeeGroups : {};
+
+                Object.values(grpMap).forEach(function (gName) {
+                    if (gName) ensureGroupExists(gName);
+                });
+
                 draftSelectedAttendees.forEach(function (person) {
-                    if (person && attendeePool.indexOf(person) === -1) {
-                        attendeePool.push(person);
+                    if (!person) return;
+                    const preferredGrp = grpMap[person] || attendeeGroups[0] || 'その他';
+                    ensureGroupExists(preferredGrp);
+                    const existing = attendeePool.find(function (a) { return a.name === person; });
+                    if (!existing) {
+                        attendeePool.push({ name: person, group: preferredGrp });
+                    } else if (grpMap[person]) {
+                        existing.group = grpMap[person];
                     }
                 });
                 writeAttendeePool(attendeePool);
@@ -2538,8 +2928,9 @@
 
             function openMeetingHubModal() {
                 folders = readFolders();
-                registeredMeetings = readRegisteredMeetings();
+                attendeeGroups = readAttendeeGroups();
                 attendeePool = readAttendeePool();
+                registeredMeetings = readRegisteredMeetings();
 
                 if (currentMeetingContext.meetingId && registeredMeetings.some(function (m) { return m.id === currentMeetingContext.meetingId; })) {
                     selectMeetingForEdit(currentMeetingContext.meetingId);
@@ -2553,18 +2944,22 @@
             }
 
             function applyMeetingNameToMemoName() {
-                const name = meetingTitleInput ? meetingTitleInput.value.trim() : '';
-                if (!name) {
+                const rawMeetingName = meetingTitleInput ? meetingTitleInput.value.trim() : '';
+                if (!rawMeetingName) {
                     showNotice('会議名を入力してください。', true);
                     return;
                 }
-                syncMemoNameInputs(name, null);
+                const formattedMemoTitle = buildMemoTitleWithMeetingName(rawMeetingName);
+                syncMemoNameInputs(formattedMemoTitle, null);
                 persistCurrentSession(true);
-                showNotice('会議名「' + name + '」をボイスメモ名へ反映しました。', false);
+                showNotice('ボイスメモ名を「' + formattedMemoTitle + '」に反映しました。', false);
             }
 
             function addAttendeeToPool() {
                 const rawInput = newAttendeeNameInput ? newAttendeeNameInput.value : '';
+                const selectedGrp = (newAttendeeGroupSelect && newAttendeeGroupSelect.value) || attendeeGroups[0] || 'その他';
+                ensureGroupExists(selectedGrp);
+
                 const names = String(rawInput || '')
                     .split(/[,、，]+/)
                     .map(function (n) { return n.trim(); })
@@ -2576,8 +2971,12 @@
                 let poolChanged = false;
                 const addedNames = [];
                 names.forEach(function (name) {
-                    if (attendeePool.indexOf(name) === -1) {
-                        attendeePool.push(name);
+                    const existing = attendeePool.find(function (a) { return a.name === name; });
+                    if (!existing) {
+                        attendeePool.push({ name: name, group: selectedGrp });
+                        poolChanged = true;
+                    } else if (selectedGrp) {
+                        existing.group = selectedGrp;
                         poolChanged = true;
                     }
                     if (draftSelectedAttendees.indexOf(name) === -1) {
@@ -2590,7 +2989,11 @@
                 }
                 if (newAttendeeNameInput) newAttendeeNameInput.value = '';
                 renderAttendeeChips();
-                syncMeetingsToDriveQuietly(addedNames.length > 1 ? (addedNames.length + '名の出席者を登録しました') : '');
+                syncMeetingsToDriveQuietly(
+                    addedNames.length > 1
+                        ? (addedNames.length + '名の出席者を「' + selectedGrp + '」に登録しました')
+                        : ''
+                );
             }
 
             function removeSelectedAttendeesFromPool() {
@@ -2599,11 +3002,20 @@
                     return;
                 }
                 const removeSet = new Set(draftSelectedAttendees);
-                attendeePool = attendeePool.filter(function (person) { return !removeSet.has(person); });
+                attendeePool = attendeePool.filter(function (att) { return !removeSet.has(att.name); });
                 draftSelectedAttendees = [];
                 writeAttendeePool(attendeePool);
                 renderAttendeeChips();
                 syncMeetingsToDriveQuietly('選択した出席者を削除しました');
+            }
+
+            function buildAttendeeGroupsSnapshot(selectedList) {
+                const snap = {};
+                (selectedList || []).forEach(function (person) {
+                    const found = attendeePool.find(function (a) { return a.name === person; });
+                    snap[person] = (found && found.group) || attendeeGroups[0] || 'その他';
+                });
+                return snap;
             }
 
             function collectMeetingFormData() {
@@ -2613,6 +3025,7 @@
                 const template = (meetingTemplateSelect && meetingTemplateSelect.value) || 'standard';
                 const agenda = meetingAgendaTextarea ? meetingAgendaTextarea.value.trim() : '';
                 const attendees = draftSelectedAttendees.slice();
+                const grpMap = buildAttendeeGroupsSnapshot(attendees);
                 const summaryPolicy = meetingSummaryPolicyTextarea ? meetingSummaryPolicyTextarea.value.trim() : '';
                 return {
                     id: editingMeetingId || ('meeting_rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
@@ -2621,6 +3034,7 @@
                     template: template,
                     agenda: agenda,
                     attendees: attendees,
+                    attendeeGroups: grpMap,
                     summaryPolicy: summaryPolicy,
                     updatedAt: new Date().toISOString()
                 };
@@ -2669,7 +3083,7 @@
 
             function applyMeetingFormToWorkspace() {
                 const rawTitle = meetingTitleInput ? meetingTitleInput.value.trim() : '';
-                const baseTitle = rawTitle || defaultMeetingTitle();
+                const formattedMemoTitle = rawTitle ? buildMemoTitleWithMeetingName(rawTitle) : defaultMeetingTitle();
                 const folder = (meetingFolderSelect && meetingFolderSelect.value) || '定例';
                 if (folder && folders.indexOf(folder) === -1) {
                     folders.push(folder);
@@ -2689,7 +3103,6 @@
                 }
 
                 const savedRecord = collectMeetingFormData();
-                savedRecord.title = baseTitle;
                 if (rawTitle) {
                     const idx = registeredMeetings.findIndex(function (m) { return m.id === savedRecord.id; });
                     if (idx !== -1) registeredMeetings[idx] = savedRecord;
@@ -2700,14 +3113,15 @@
 
                 currentMeetingContext = {
                     meetingId: savedRecord.id,
-                    title: baseTitle,
+                    title: rawTitle || formattedMemoTitle,
                     agenda: savedRecord.agenda,
                     attendees: savedRecord.attendees,
+                    attendeeGroups: savedRecord.attendeeGroups,
                     summaryPolicy: savedRecord.summaryPolicy
                 };
                 syncActiveMeetingChip();
 
-                syncMemoNameInputs(baseTitle, null);
+                syncMemoNameInputs(formattedMemoTitle, null);
                 loadSettings();
                 persistCurrentSession(true);
 
@@ -2715,7 +3129,7 @@
                 const cur = all.find(function (s) { return s.id === currentSessionId; });
                 if (cur) {
                     cur.folder = folder;
-                    cur.title = baseTitle;
+                    cur.title = formattedMemoTitle;
                     cur.meetingContext = currentMeetingContext;
                     cur.updatedAt = new Date().toISOString();
                     writeAllSessions(all);
@@ -2725,7 +3139,7 @@
                 if (meetingPresetModal) {
                     meetingPresetModal.classList.remove('open');
                 }
-                syncMeetingsToDriveQuietly('会議「' + baseTitle + '」の内容・出席者・AIまとめ方針を反映しました');
+                syncMeetingsToDriveQuietly('ボイスメモ名を「' + formattedMemoTitle + '」にし、会議内容・出席者グループ・AIまとめ方針を反映しました');
             }
 
             function syncFilterPeriodUi() {
@@ -2929,14 +3343,7 @@
             }
 
             function defaultMeetingTitle() {
-                const now = new Date();
-                const yyyy = String(now.getFullYear());
-                const mm = String(now.getMonth() + 1).padStart(2, '0');
-                const dd = String(now.getDate()).padStart(2, '0');
-                const dayName = WEEKDAY_NAMES_JA[now.getDay()] || '';
-                const hh = String(now.getHours()).padStart(2, '0');
-                const mi = String(now.getMinutes()).padStart(2, '0');
-                return yyyy + '-' + mm + '-' + dd + ' (' + dayName + ') ' + hh + ':' + mi + ' ボイスメモ';
+                return formatDateTimePrefix(new Date()) + ' ボイスメモ';
             }
 
             function readAllSessions() {
@@ -3286,6 +3693,7 @@
                     title: '',
                     agenda: '',
                     attendees: [],
+                    attendeeGroups: {},
                     summaryPolicy: ''
                 };
                 syncActiveMeetingChip();
@@ -3343,6 +3751,7 @@
                     title: '',
                     agenda: '',
                     attendees: [],
+                    attendeeGroups: {},
                     summaryPolicy: ''
                 };
                 syncActiveMeetingChip();
@@ -3375,8 +3784,9 @@
                 } catch (e) {}
 
                 folders = readFolders();
-                registeredMeetings = readRegisteredMeetings();
+                attendeeGroups = readAttendeeGroups();
                 attendeePool = readAttendeePool();
+                registeredMeetings = readRegisteredMeetings();
                 syncActiveMeetingChip();
 
                 renderFilterFolders();
@@ -4720,6 +5130,7 @@
                         realtimeEnabled: useRealtimeRecognition,
                         folders: folders,
                         registeredMeetings: registeredMeetings,
+                        attendeeGroups: attendeeGroups,
                         attendeePool: attendeePool,
                         updatedAt: new Date().toISOString()
                     };
@@ -4728,7 +5139,7 @@
                     }
                     await upsertDriveTextFile(folderId, SETTINGS_FILE_NAME, JSON.stringify(settingsPayload, null, 2), 'application/json');
                     hideNotice();
-                    showNotice('Google Drive に設定・登録済み会議・出席者リストを保存しました（' + SETTINGS_FILE_NAME + '）。', false);
+                    showNotice('Google Drive に設定・登録済み会議・出席者グループを保存しました（' + SETTINGS_FILE_NAME + '）。', false);
                 } catch (err) {
                     showNotice('Drive設定保存エラー: ' + (err.message || err), true);
                 } finally {
@@ -4776,12 +5187,21 @@
                         });
                         writeFolders(folders);
                     }
+                    if (Array.isArray(s.attendeeGroups) && s.attendeeGroups.length) {
+                        attendeeGroups = [];
+                        s.attendeeGroups.forEach(function (g) {
+                            const name = String(g || '').trim();
+                            if (name && attendeeGroups.indexOf(name) === -1) attendeeGroups.push(name);
+                        });
+                        if (!attendeeGroups.length) attendeeGroups = DEFAULT_ATTENDEE_GROUPS.slice();
+                        writeAttendeeGroups(attendeeGroups);
+                    }
                     if (Array.isArray(s.registeredMeetings)) {
                         registeredMeetings = s.registeredMeetings;
                         writeRegisteredMeetings(registeredMeetings);
                     }
                     if (Array.isArray(s.attendeePool) && s.attendeePool.length) {
-                        attendeePool = s.attendeePool;
+                        attendeePool = normalizeAttendeeList(s.attendeePool, attendeeGroups[0] || 'その他');
                         writeAttendeePool(attendeePool);
                     }
                     if (typeof s.realtimeEnabled === 'boolean') {
@@ -4789,12 +5209,26 @@
                     }
                     loadSettings();
                     hideNotice();
-                    showNotice('Google Drive から設定・登録済み会議・出席者リストを読み込みました。', false);
+                    showNotice('Google Drive から設定・登録済み会議・出席者グループを読み込みました。', false);
                 } catch (err) {
                     showNotice('Drive設定読込エラー: ' + (err.message || err), true);
                 } finally {
                     driveLoadSettingsBtn.disabled = false;
                 }
+            }
+
+            function formatAttendeesWithGroups(attendeeList, groupMap) {
+                if (!Array.isArray(attendeeList) || !attendeeList.length) return '';
+                const byGrp = {};
+                attendeeList.forEach(function (person) {
+                    const poolItem = attendeePool.find(function (a) { return a.name === person; });
+                    const grp = (groupMap && groupMap[person]) || (poolItem && poolItem.group) || attendeeGroups[0] || 'その他';
+                    if (!byGrp[grp]) byGrp[grp] = [];
+                    byGrp[grp].push(person);
+                });
+                return Object.keys(byGrp).map(function (grp) {
+                    return '[' + grp + '] ' + byGrp[grp].join('、');
+                }).join(' / ');
             }
 
             function buildMinutesPrompt(transcriptText, templateKey) {
@@ -4803,7 +5237,7 @@
                     contextLines.push('会議名: ' + currentMeetingContext.title);
                 }
                 if (currentMeetingContext.attendees && currentMeetingContext.attendees.length) {
-                    contextLines.push('出席者: ' + currentMeetingContext.attendees.join('、'));
+                    contextLines.push('出席者: ' + formatAttendeesWithGroups(currentMeetingContext.attendees, currentMeetingContext.attendeeGroups));
                 }
                 if (currentMeetingContext.agenda) {
                     contextLines.push('会議の内容・アジェンダ:\n' + currentMeetingContext.agenda);
@@ -4902,7 +5336,7 @@
 
             function addSampleData() {
                 if (sessionTitleInput && !sessionTitleInput.value.trim()) {
-                    syncMemoNameInputs('定例ミーティング（サンプル）', null);
+                    syncMemoNameInputs(buildMemoTitleWithMeetingName('定例ミーティング（サンプル）'), null);
                 }
                 addTranscriptCard('来週のリリースに向けて、最終確認を進めています。', speakers[0], '10:00', true, true, 'post');
                 addTranscriptCard('API連携のテストは完了しました。残りはUIの微調整です。', speakers[1], '10:01', true, true, 'post');
@@ -5012,6 +5446,22 @@
             }
             if (applyMeetingNameToMemoBtn) {
                 applyMeetingNameToMemoBtn.addEventListener('click', applyMeetingNameToMemoName);
+            }
+            if (addAttendeeGroupBtn) {
+                addAttendeeGroupBtn.addEventListener('click', addNewAttendeeGroup);
+            }
+            if (renameTargetGroupSelect) {
+                renameTargetGroupSelect.addEventListener('change', function () {
+                    if (renameAttendeeGroupInput) {
+                        renameAttendeeGroupInput.value = renameTargetGroupSelect.value || '';
+                    }
+                });
+            }
+            if (renameAttendeeGroupBtn) {
+                renameAttendeeGroupBtn.addEventListener('click', renameSelectedAttendeeGroup);
+            }
+            if (deleteAttendeeGroupBtn) {
+                deleteAttendeeGroupBtn.addEventListener('click', deleteSelectedAttendeeGroup);
             }
             if (addAttendeeBtn) {
                 addAttendeeBtn.addEventListener('click', addAttendeeToPool);
