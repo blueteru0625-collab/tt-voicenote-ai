@@ -577,6 +577,7 @@
             flex-direction: column;
             gap: 8px;
         }
+        /* 1行目：タイトル・メモ名入力・会議ボタン */
         .recorder-top-row {
             display: flex;
             flex-wrap: wrap;
@@ -639,79 +640,13 @@
             border-color: var(--accent-color);
         }
 
-        /* 2行目：黒背景ステータス行＋録音再生バー（スマホでも1行に収める） */
-        .recorder-meter-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-            background: #232323;
-            color: #ffffff;
-            padding: 5px 8px;
-            border-radius: 8px;
-            font-size: 0.76rem;
-            min-width: 0;
-            width: 100%;
-        }
-        .recorder-meter-left {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            min-width: 0;
-            flex-shrink: 1;
-        }
-        #statusText {
-            font-weight: 600;
-            font-size: 0.72rem;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        #timeDisplay {
-            font-family: monospace;
-            font-size: 0.72rem;
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-        #audioLevelCanvas {
-            width: 38px;
-            height: 16px;
-            flex-shrink: 0;
-        }
-        .audio-bar {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 4px;
-            flex: 1 1 auto;
-            min-width: 0;
-            background: transparent;
-            border: none;
-            padding: 0;
-        }
-        .audio-bar audio {
-            flex: 1 1 auto;
-            min-width: 86px;
-            max-width: 240px;
-            height: 28px;
-        }
-        .audio-recording-badge {
-            font-size: 0.68rem;
-            font-weight: 600;
-            color: #ffcc80;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            min-width: 0;
-        }
-
-        /* 3行目：録音開始・一時停止・リアルタイム文字起こし・音声Drive保存を1行に収める */
+        /* 2行目：録音開始、一時停止、録音ステータス、リアルタイム文字起こし */
         .recorder-controls-row {
             display: flex;
             flex-wrap: nowrap;
             align-items: center;
             justify-content: space-between;
-            gap: 4px;
+            gap: 5px;
             width: 100%;
             min-width: 0;
         }
@@ -751,7 +686,37 @@
             color: var(--primary-color);
             border: 1px solid var(--accent-color);
         }
-
+        .recorder-inline-status {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: #232323;
+            color: #ffffff;
+            height: 32px;
+            padding: 0 7px;
+            border-radius: 7px;
+            min-width: 0;
+            flex: 1 1 auto;
+            overflow: hidden;
+        }
+        #statusText {
+            font-weight: 600;
+            font-size: 0.7rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #timeDisplay {
+            font-family: monospace;
+            font-size: 0.7rem;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        #audioLevelCanvas {
+            width: 32px;
+            height: 15px;
+            flex-shrink: 0;
+        }
         .realtime-toggle {
             display: inline-flex;
             align-items: center;
@@ -763,11 +728,10 @@
             border: 1px solid #ffe082;
             border-radius: 7px;
             height: 32px;
-            padding: 0 5px;
+            padding: 0 6px;
             cursor: pointer;
             white-space: nowrap;
-            min-width: 0;
-            flex: 1 1 auto;
+            flex-shrink: 0;
             justify-content: center;
         }
         .realtime-toggle span {
@@ -781,34 +745,53 @@
             cursor: pointer;
             flex-shrink: 0;
         }
+
+        /* 3行目：再生バーと音声Drive保存ボタン */
+        .recorder-playback-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: #232323;
+            color: #ffffff;
+            padding: 5px 8px;
+            border-radius: 8px;
+            min-width: 0;
+            width: 100%;
+        }
+        .audio-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex: 1 1 auto;
+            min-width: 0;
+            background: transparent;
+            border: none;
+            padding: 0;
+        }
+        .audio-bar audio {
+            flex: 1 1 auto;
+            min-width: 100px;
+            max-width: 100%;
+            height: 28px;
+        }
+        .audio-recording-badge {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #ffcc80;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 0;
+        }
         .drive-save-inline-btn {
-            height: 32px;
-            padding: 0 7px;
-            font-size: 0.69rem;
+            height: 30px;
+            padding: 0 9px;
+            font-size: 0.72rem;
             flex-shrink: 0;
         }
 
         @media (min-width: 560px) {
-            .recorder-meter-row {
-                padding: 6px 10px;
-                font-size: 0.8rem;
-                gap: 10px;
-            }
-            #statusText, #timeDisplay {
-                font-size: 0.78rem;
-            }
-            #audioLevelCanvas {
-                width: 64px;
-                height: 18px;
-            }
-            .audio-bar audio {
-                min-width: 140px;
-                max-width: 280px;
-                height: 32px;
-            }
-            .audio-recording-badge {
-                font-size: 0.76rem;
-            }
             .recorder-controls-row {
                 gap: 8px;
             }
@@ -816,19 +799,44 @@
                 gap: 6px;
             }
             .rec-action-btn,
-            .realtime-toggle,
-            .drive-save-inline-btn {
+            .realtime-toggle {
                 height: 34px;
                 font-size: 0.78rem;
                 padding: 0 10px;
             }
+            .recorder-inline-status {
+                height: 34px;
+                padding: 0 10px;
+                gap: 8px;
+            }
+            #statusText, #timeDisplay {
+                font-size: 0.78rem;
+            }
+            #audioLevelCanvas {
+                width: 56px;
+                height: 18px;
+            }
             .realtime-toggle {
-                flex: 0 1 auto;
                 gap: 5px;
             }
             .realtime-toggle input[type="checkbox"] {
                 width: 15px;
                 height: 15px;
+            }
+            .recorder-playback-row {
+                padding: 6px 10px;
+                gap: 10px;
+            }
+            .audio-bar audio {
+                height: 32px;
+            }
+            .audio-recording-badge {
+                font-size: 0.76rem;
+            }
+            .drive-save-inline-btn {
+                height: 32px;
+                padding: 0 12px;
+                font-size: 0.78rem;
             }
         }
 
@@ -1658,27 +1666,27 @@
                     </div>
                 </div>
 
-                <div class="recorder-meter-row">
-                    <div class="recorder-meter-left">
-                        <span id="statusText">停止中</span>
-                        <canvas id="audioLevelCanvas" width="64" height="18"></canvas>
-                        <span id="timeDisplay">00:00:00</span>
-                    </div>
-                    <div id="audioBar" class="audio-bar">
-                        <span id="audioRecordingBadge" class="audio-recording-badge" style="display:none;">録音中</span>
-                        <audio id="recordedAudioPlayer" controls></audio>
-                    </div>
-                </div>
-
                 <div class="recorder-controls-row">
                     <div class="recorder-btns">
                         <button id="toggleRecBtn" class="rec-action-btn state-start" type="button">● 録音開始</button>
                         <button id="pauseRecBtn" class="rec-action-btn" type="button" disabled>一時停止</button>
                     </div>
+                    <div class="recorder-inline-status" aria-label="録音ステータス">
+                        <span id="statusText">停止中</span>
+                        <canvas id="audioLevelCanvas" width="56" height="18"></canvas>
+                        <span id="timeDisplay">00:00:00</span>
+                    </div>
                     <label class="realtime-toggle" for="realtimeToggle" title="リアルタイム文字起こし ON/OFF">
                         <input id="realtimeToggle" type="checkbox" checked>
                         <span>リアルタイム文字起こし</span>
                     </label>
+                </div>
+
+                <div class="recorder-playback-row">
+                    <div id="audioBar" class="audio-bar">
+                        <span id="audioRecordingBadge" class="audio-recording-badge" style="display:none;">録音中</span>
+                        <audio id="recordedAudioPlayer" controls></audio>
+                    </div>
                     <button id="driveSaveAudioBtn" class="btn-primary drive-save-inline-btn" type="button" disabled>音声Drive保存</button>
                 </div>
             </section>
@@ -4862,7 +4870,7 @@
             function startAudioMeter(stream) {
                 try {
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (!AudioCtx || !canvasCtx) return;
+                    if (!AudioCtx || !canvasCtx || !audioLevelCanvas) return;
                     audioContext = new AudioCtx();
                     const source = audioContext.createMediaStreamSource(stream);
                     analyser = audioContext.createAnalyser();
