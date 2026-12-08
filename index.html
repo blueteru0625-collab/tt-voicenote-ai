@@ -426,16 +426,20 @@
             gap: 6px;
         }
         .session-card-meta {
-            font-size: 0.74rem;
+            font-size: 0.72rem;
             color: var(--text-secondary);
+            line-height: 1.35;
+            word-break: break-word;
         }
         .session-active-badge {
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: 700;
             color: var(--primary-color);
             background: var(--soft-orange);
             padding: 2px 7px;
             border-radius: 999px;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
 
         .drive-group-box {
@@ -639,7 +643,6 @@
             border-color: var(--accent-color);
         }
 
-        /* 2行目：録音開始・一時停止・録音ステータス（幅拡大）・リアルタイム文字起こし（2行表記でスリム化） */
         .recorder-controls-row {
             display: flex;
             flex-wrap: nowrap;
@@ -753,7 +756,6 @@
             flex-shrink: 0;
         }
 
-        /* 3行目：薄いグレー背景の再生バー領域と音声Drive保存ボタン */
         .recorder-meter-row {
             display: flex;
             align-items: center;
@@ -939,6 +941,22 @@
             background: var(--active-panel-bg);
             z-index: 4;
             pointer-events: none;
+        }
+        .tab-live-dot {
+            display: none;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #e53935;
+            margin-left: 4px;
+            animation: pulseDot 1.1s infinite ease-in-out;
+        }
+        .mode-tab-btn.has-live .tab-live-dot {
+            display: inline-block;
+        }
+        @keyframes pulseDot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.35; transform: scale(0.75); }
         }
 
         .tab-panel { display: none; }
@@ -1718,7 +1736,7 @@
 
             <div class="mode-workspace-group">
                 <nav id="modeTabBar" class="mode-tab-bar" role="tablist" aria-label="表示モード切り替え">
-                    <button id="tabRealtimeBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="realtime">リアルタイム<span class="tab-line-sub">文字起こし</span></button>
+                    <button id="tabRealtimeBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="realtime">リアルタイム<span class="tab-line-sub">文字起こし<span class="tab-live-dot" aria-hidden="true"></span></span></button>
                     <button id="tabTranscribeBtn" class="mode-tab-btn active" type="button" role="tab" aria-selected="true" data-tab="transcribe">後から<span class="tab-line-sub">文字起こし</span></button>
                     <button id="tabSummaryMergedBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary_merged">文字起こし<span class="tab-line-sub">（まとめ）</span></button>
                     <button id="tabSummaryBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary">AIまとめ</button>
@@ -1986,6 +2004,7 @@
             const DRIVE_FOLDER_NAME = 'TT_VoiceNote_AI';
             const SETTINGS_FILE_NAME = 'settings.json';
             const NEW_GROUP_OPTION_VALUE = '__NEW_GROUP__';
+            const MAX_INLINE_AUDIO_BYTES = 14 * 1024 * 1024;
 
             const STORAGE_KEYS = {
                 gasUrl: 'tt_voicenote_google_client_id',
@@ -2023,7 +2042,8 @@
                 meeting_memo: '打ち合わせメモ向け'
             };
             const AUDIO_EXT_REGEX = /\.(webm|m4a|mp3|wav|ogg|aac)$/i;
-            const MAX_RECOGNITION_FAILURES = 4;
+            const MAX_RECOGNITION_FAILURES = 3;
+            const IS_ANDROID_DEVICE = /Android/i.test(navigator.userAgent || '');
 
             const appShell = document.getElementById('appShell');
             const sidebar = document.getElementById('sidebar');
@@ -2080,6 +2100,7 @@
             const confirmNewFolderBtn = document.getElementById('confirmNewFolderBtn');
 
             const tabButtons = Array.from(document.querySelectorAll('.mode-tab-btn'));
+            const tabRealtimeBtn = document.getElementById('tabRealtimeBtn');
             const panelRealtime = document.getElementById('panelRealtime');
             const panelTranscribe = document.getElementById('panelTranscribe');
             const panelSummaryMerged = document.getElementById('panelSummaryMerged');
@@ -2178,8 +2199,10 @@
 
             let geminiRealtimeTimer = null;
             let geminiRealtimeInitialTimer = null;
+            let geminiRealtimeFallbackWatchdog = null;
             let geminiRealtimeInFlight = false;
-            let geminiRealtimeLastChunkIdx = 0;
+            let geminiRealtimeCommittedText = '';
+            let geminiRealtimeLastBytes = 0;
 
             let micStream = null;
             let mediaRecorder = null;
@@ -2187,6 +2210,9 @@
             let lastAudioBlob = null;
             let lastAudioFilename = '';
             let lastAudioUrl = '';
+            let lastAudioDurationSec = 0;
+            let lastAudioSizeBytes = 0;
+            let wakeLockSentinel = null;
 
             let startTime = null;
             let elapsedBeforePause = 0;
@@ -2236,6 +2262,58 @@
                     .replace(/>/g, '&gt;')
                     .replace(/"/g, '&quot;')
                     .replace(/'/g, '&#39;');
+            }
+
+            function formatJapaneseDuration(seconds) {
+                const totalSec = Math.max(0, Math.round(Number(seconds) || 0));
+                const h = Math.floor(totalSec / 3600);
+                const m = Math.floor((totalSec % 3600) / 60);
+                const s = totalSec % 60;
+                const parts = [];
+                if (h > 0) parts.push(h + '時間');
+                if (m > 0 || h > 0) parts.push(m + '分');
+                parts.push(s + '秒');
+                return parts.join('');
+            }
+
+            function formatFileSizeMb(bytes) {
+                const b = Math.max(0, Number(bytes) || 0);
+                if (b <= 0) return '0.0MB';
+                const mb = b / (1024 * 1024);
+                return (mb < 0.1 ? mb.toFixed(2) : mb.toFixed(1)) + 'MB';
+            }
+
+            function probeAudioBlobDuration(blob) {
+                return new Promise(function (resolve) {
+                    if (!blob) {
+                        resolve(0);
+                        return;
+                    }
+                    const tempUrl = URL.createObjectURL(blob);
+                    const tempAudio = document.createElement('audio');
+                    let settled = false;
+                    function finish(sec) {
+                        if (settled) return;
+                        settled = true;
+                        try { URL.revokeObjectURL(tempUrl); } catch (e) {}
+                        resolve(Number.isFinite(sec) && sec > 0 ? sec : 0);
+                    }
+                    tempAudio.preload = 'metadata';
+                    tempAudio.onloadedmetadata = function () {
+                        if (tempAudio.duration === Infinity) {
+                            tempAudio.currentTime = 1e101;
+                            tempAudio.ontimeupdate = function () {
+                                tempAudio.ontimeupdate = null;
+                                finish(tempAudio.duration);
+                            };
+                        } else {
+                            finish(tempAudio.duration);
+                        }
+                    };
+                    tempAudio.onerror = function () { finish(0); };
+                    setTimeout(function () { finish(0); }, 2500);
+                    tempAudio.src = tempUrl;
+                });
             }
 
             function formatDateTimePrefix(dateObj) {
@@ -3754,6 +3832,12 @@
                 localStorage.setItem(STORAGE_KEYS.realtimeEnabled, String(useRealtimeRecognition));
             }
 
+            function syncLiveTabIndicator() {
+                if (!tabRealtimeBtn) return;
+                const activeLive = Boolean(isRecording && !isPaused && useRealtimeRecognition);
+                tabRealtimeBtn.classList.toggle('has-live', activeLive);
+            }
+
             function syncRecorderButtons() {
                 if (!toggleRecBtn || !pauseRecBtn) return;
                 if (!isRecording) {
@@ -3781,6 +3865,7 @@
                     pauseRecBtn.textContent = '一時停止';
                     if (realtimeToggle) realtimeToggle.disabled = true;
                 }
+                syncLiveTabIndicator();
             }
 
             function handleToggleRecClick() {
@@ -3816,7 +3901,7 @@
                 } catch (e) {}
             }
 
-            function setAudioSource(blob, filename) {
+            function setAudioSource(blob, filename, knownDurationSec, knownSizeBytes) {
                 if (lastAudioUrl) {
                     try { URL.revokeObjectURL(lastAudioUrl); } catch (e) {}
                     lastAudioUrl = '';
@@ -3824,9 +3909,19 @@
                 lastAudioBlob = blob || null;
                 lastAudioFilename = filename || '';
                 if (lastAudioBlob) {
+                    lastAudioSizeBytes = Number(knownSizeBytes) || lastAudioBlob.size || 0;
+                    lastAudioDurationSec = Number(knownDurationSec) || 0;
                     lastAudioUrl = URL.createObjectURL(lastAudioBlob);
                     recordedAudioPlayer.src = lastAudioUrl;
+                    probeAudioBlobDuration(lastAudioBlob).then(function (probedSec) {
+                        if (probedSec > 0 && Math.abs(probedSec - lastAudioDurationSec) > 0.5) {
+                            lastAudioDurationSec = probedSec;
+                            persistCurrentSession();
+                        }
+                    });
                 } else {
+                    lastAudioSizeBytes = Number(knownSizeBytes) || 0;
+                    lastAudioDurationSec = Number(knownDurationSec) || 0;
                     recordedAudioPlayer.removeAttribute('src');
                     recordedAudioPlayer.load();
                 }
@@ -4082,8 +4177,9 @@
                     const meta = document.createElement('div');
                     meta.className = 'session-card-meta';
                     const dtLabel = s.updatedAt ? formatDateTimePrefix(new Date(s.updatedAt)) : '';
-                    const itemCount = (s.items || []).length;
-                    meta.textContent = (dtLabel ? dtLabel + ' / ' : '') + itemCount + '件';
+                    const durText = formatJapaneseDuration(s.audioDurationSec || 0);
+                    const sizeText = formatFileSizeMb(s.audioSizeBytes || 0);
+                    meta.textContent = (dtLabel ? dtLabel + ' / ' : '') + durText + ' / ' + sizeText;
 
                     footer.appendChild(meta);
 
@@ -4115,6 +4211,12 @@
                 const title = ((sessionTitleInput && sessionTitleInput.value) || (recorderMemoNameInput && recorderMemoNameInput.value) || '').trim() || defaultMeetingTitle();
                 const all = readAllSessions();
                 const prev = all.find(function (s) { return s.id === currentSessionId; });
+                const durSec = lastAudioDurationSec > 0
+                    ? lastAudioDurationSec
+                    : (prev && Number(prev.audioDurationSec)) || 0;
+                const sizeBytes = lastAudioSizeBytes > 0
+                    ? lastAudioSizeBytes
+                    : (prev && Number(prev.audioSizeBytes)) || 0;
                 return {
                     id: currentSessionId || generateSessionId(),
                     title: title,
@@ -4123,6 +4225,8 @@
                     items: getTranscriptItems(),
                     minutes: minutesOutput ? minutesOutput.textContent : '',
                     audioFilename: lastAudioFilename || (prev && prev.audioFilename) || '',
+                    audioDurationSec: durSec,
+                    audioSizeBytes: sizeBytes,
                     meetingContext: Object.assign({}, currentMeetingContext)
                 };
             }
@@ -4176,7 +4280,12 @@
                     minutesOutput.textContent = sessionObj.minutes ||
                         '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle OAuth クライアントIDを設定できます。';
                 }
-                setAudioSource(null, sessionObj.audioFilename || '');
+                setAudioSource(
+                    null,
+                    sessionObj.audioFilename || '',
+                    Number(sessionObj.audioDurationSec) || 0,
+                    Number(sessionObj.audioSizeBytes) || 0
+                );
                 renderSessionList();
             }
 
@@ -4220,6 +4329,8 @@
                     items: [],
                     minutes: '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle OAuth クライアントIDを設定できます。',
                     audioFilename: '',
+                    audioDurationSec: 0,
+                    audioSizeBytes: 0,
                     meetingContext: Object.assign({}, currentMeetingContext)
                 };
                 const all = readAllSessions();
@@ -4258,6 +4369,8 @@
                         items: [],
                         minutes: '',
                         audioFilename: '',
+                        audioDurationSec: 0,
+                        audioSizeBytes: 0,
                         meetingContext: {}
                     };
                     all = [fresh];
@@ -4763,6 +4876,10 @@
                     clearTimeout(geminiRealtimeInitialTimer);
                     geminiRealtimeInitialTimer = null;
                 }
+                if (geminiRealtimeFallbackWatchdog) {
+                    clearTimeout(geminiRealtimeFallbackWatchdog);
+                    geminiRealtimeFallbackWatchdog = null;
+                }
                 if (geminiRealtimeTimer) {
                     clearInterval(geminiRealtimeTimer);
                     geminiRealtimeTimer = null;
@@ -4770,54 +4887,102 @@
                 geminiRealtimeInFlight = false;
             }
 
-            function startGeminiRealtimeLoop() {
-                stopGeminiRealtimeLoop();
-                if (!useRealtimeRecognition || !isRecording || isPaused) return;
-                const apiKey = getApiKey();
-                if (!apiKey) return;
-
-                geminiRealtimeInitialTimer = setTimeout(function () {
-                    runGeminiRealtimeChunk();
-                }, 4000);
-
-                geminiRealtimeTimer = setInterval(function () {
-                    runGeminiRealtimeChunk();
-                }, 8000);
+            function extractNewDiffSuffix(alreadyCommitted, fullTranscript) {
+                const prev = String(alreadyCommitted || '').trim();
+                const full = String(fullTranscript || '').trim();
+                if (!full) return '';
+                if (!prev) return full;
+                if (full === prev) return '';
+                if (full.startsWith(prev)) {
+                    return full.slice(prev.length).replace(/^[、。，．\s]+/, '').trim();
+                }
+                const maxOverlap = Math.min(prev.length, full.length, 40);
+                for (let len = maxOverlap; len >= 6; len--) {
+                    const tail = prev.slice(-len);
+                    const pos = full.indexOf(tail);
+                    if (pos !== -1) {
+                        return full.slice(pos + len).replace(/^[、。，．\s]+/, '').trim();
+                    }
+                }
+                return full;
             }
 
-            async function runGeminiRealtimeChunk() {
+            function startGeminiRealtimeLoop() {
+                if (geminiRealtimeTimer || geminiRealtimeInitialTimer) return;
                 if (!useRealtimeRecognition || !isRecording || isPaused) return;
+                const apiKey = getApiKey();
+                if (!apiKey) return;
+
+                if (statusText && isRecording && !isPaused) {
+                    statusText.textContent = '録音中（AIリアルタイム解析）';
+                }
+
+                geminiRealtimeInitialTimer = setTimeout(function () {
+                    geminiRealtimeInitialTimer = null;
+                    runGeminiRealtimeFullSnapshot();
+                }, 3500);
+
+                geminiRealtimeTimer = setInterval(function () {
+                    runGeminiRealtimeFullSnapshot();
+                }, 6000);
+            }
+
+            async function runGeminiRealtimeFullSnapshot() {
+                if (!useRealtimeRecognition || !isRecording || isPaused) return;
+                if (speechRecognitionProducedText) {
+                    stopGeminiRealtimeLoop();
+                    return;
+                }
                 if (geminiRealtimeInFlight) return;
-                if (!recordedChunks || recordedChunks.length <= geminiRealtimeLastChunkIdx) return;
+                if (!recordedChunks || recordedChunks.length === 0) return;
 
                 const apiKey = getApiKey();
                 if (!apiKey) return;
 
-                const startIdx = geminiRealtimeLastChunkIdx;
-                const endIdx = recordedChunks.length;
-                const sliceChunks = recordedChunks.slice(startIdx, endIdx);
-                const chunkBlob = new Blob(sliceChunks, { type: (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm' });
-                if (!chunkBlob || chunkBlob.size < 1000) return;
+                const mimeType = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
+                const fullBlob = new Blob(recordedChunks, { type: mimeType });
+                if (!fullBlob || fullBlob.size < 1200 || fullBlob.size === geminiRealtimeLastBytes) return;
+                if (fullBlob.size > MAX_INLINE_AUDIO_BYTES) return;
 
                 geminiRealtimeInFlight = true;
-                geminiRealtimeLastChunkIdx = endIdx;
+                const snapshotSize = fullBlob.size;
+                const ts = formatElapsed(getCurrentElapsedMs());
+                updateRealtimeInterimCard('AIで音声を解析中...', ts);
 
                 try {
-                    const base64Audio = await blobToBase64(chunkBlob);
+                    const base64Audio = await blobToBase64(fullBlob);
                     const words = (localStorage.getItem(STORAGE_KEYS.customWords) || '').trim();
-                    let prompt = '次の短い音声を日本語で文字起こししてください。フィラー（えー、あのー）は整え、聞き取れた発話のみを自然文で出力してください。無音や雑音のみの場合は空文字を返してください。';
+                    let prompt =
+                        '添付の日本語音声全体を聞き取り、発話内容を正確な日本語で書き起こしてください。\n' +
+                        '・フィラー（えー、あのー）は適度に整えてください。\n' +
+                        '・無音や環境音のみの場合は何も出力せず空文字を返してください。\n' +
+                        '・タイムスタンプや話者名、説明文は付けず、発話テキストのみを出力してください。';
                     if (words) {
                         prompt += '\n専門用語・固有名詞ヒント: ' + words;
                     }
-                    const text = await callGeminiWithInlineAudio(apiKey, base64Audio, chunkBlob.type || 'audio/webm', prompt);
-                    const cleaned = (text || '').trim();
-                    if (cleaned && isRecording && !isPaused) {
-                        const ts = formatElapsed(getCurrentElapsedMs());
-                        appendRealtimeUtteranceCard(cleaned, ts);
-                        appendFinalCard(cleaned, speakers[0], ts, 'realtime');
-                        persistCurrentSession();
+                    const fullText = await callGeminiWithInlineAudio(apiKey, base64Audio, mimeType, prompt, 0.1);
+                    geminiRealtimeLastBytes = snapshotSize;
+
+                    if (currentRealtimeInterimCard) {
+                        currentRealtimeInterimCard.remove();
+                        currentRealtimeInterimCard = null;
+                    }
+
+                    const cleanedFull = String(fullText || '').trim();
+                    if (cleanedFull && isRecording && !isPaused && !speechRecognitionProducedText) {
+                        const diffText = extractNewDiffSuffix(geminiRealtimeCommittedText, cleanedFull);
+                        geminiRealtimeCommittedText = cleanedFull;
+                        if (diffText) {
+                            const nowTs = formatElapsed(getCurrentElapsedMs());
+                            appendRealtimeUtteranceCard(diffText, nowTs);
+                            appendFinalCard(diffText, speakers[0], nowTs, 'realtime');
+                        }
                     }
                 } catch (e) {
+                    if (currentRealtimeInterimCard) {
+                        currentRealtimeInterimCard.remove();
+                        currentRealtimeInterimCard = null;
+                    }
                 } finally {
                     geminiRealtimeInFlight = false;
                 }
@@ -4827,14 +4992,14 @@
                 if (!SpeechRecognitionCtor) return null;
                 const rec = new SpeechRecognitionCtor();
                 rec.lang = 'ja-JP';
-                rec.continuous = true;
+                rec.continuous = !IS_ANDROID_DEVICE;
                 rec.interimResults = true;
                 rec.maxAlternatives = 1;
 
                 rec.onstart = function () {
                     clearRecognitionTimers();
                     consecutiveErrors = 0;
-                    if (isRecording && !isPaused) {
+                    if (isRecording && !isPaused && !geminiRealtimeTimer) {
                         statusText.textContent = '録音中（リアルタイム認識）';
                     }
                 };
@@ -4856,6 +5021,7 @@
                     if (finalChunk.trim()) {
                         speechRecognitionProducedText = true;
                         stopGeminiRealtimeLoop();
+                        statusText.textContent = '録音中（リアルタイム認識）';
                         lastInterimText = '';
                         removeInterimCard();
                         if (currentRealtimeInterimCard) {
@@ -4864,9 +5030,9 @@
                         }
                         appendRealtimeUtteranceCard(finalChunk.trim(), ts);
                         appendFinalCard(finalChunk.trim(), speakers[0], ts, 'realtime');
-                        persistCurrentSession();
                     } else if (interim.trim()) {
                         speechRecognitionProducedText = true;
+                        stopGeminiRealtimeLoop();
                         lastInterimText = interim.trim();
                         updateInterimCard(lastInterimText, ts);
                         updateRealtimeInterimCard(lastInterimText, ts);
@@ -4886,7 +5052,12 @@
                     if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
                         recognitionDisabledForSession = true;
                         clearRecognitionTimers();
-                        showNotice('ブラウザの音声認識が許可されていないため、録音とGemini音声解析のみで継続します。', false);
+                        if (getApiKey()) {
+                            startGeminiRealtimeLoop();
+                            showNotice('ブラウザ音声認識が制限されているため、Gemini APIによるリアルタイム解析へ切り替えました。', false);
+                        } else {
+                            showNotice('ブラウザ音声認識が許可されていないため、録音のみで継続します。', false);
+                        }
                         return;
                     }
 
@@ -4896,7 +5067,7 @@
                         clearRecognitionTimers();
                         if (getApiKey()) {
                             startGeminiRealtimeLoop();
-                            showNotice('ブラウザ音声認識が不安定なため、Geminiによるリアルタイム音声解析に切り替えて継続します。', false);
+                            showNotice('ブラウザ音声認識が不安定なため、Gemini APIによるリアルタイム音声解析へ切り替えました。', false);
                         } else {
                             showNotice('ブラウザの音声認識サーバーに接続できないため、録音のみで継続します（録音後に「文字起こし」で高精度化できます）。', false);
                         }
@@ -4914,7 +5085,6 @@
                         appendRealtimeUtteranceCard(lastInterimText, ts);
                         appendFinalCard(lastInterimText, speakers[0], ts, 'realtime');
                         lastInterimText = '';
-                        persistCurrentSession();
                     }
                     removeInterimCard();
                     if (currentRealtimeInterimCard) {
@@ -4922,7 +5092,7 @@
                         currentRealtimeInterimCard = null;
                     }
                     if (isRecording && !isPaused && useRealtimeRecognition && !recognitionDisabledForSession) {
-                        scheduleRecognitionRestart(220);
+                        scheduleRecognitionRestart(IS_ANDROID_DEVICE ? 150 : 220);
                     }
                 };
 
@@ -4960,11 +5130,11 @@
                                 scheduleRecognitionRestart(300);
                             }
                         }
-                    }, 2500);
+                    }, 2200);
                 } catch (e) {
                     isRecognitionStarting = false;
                     recognition = createRecognitionInstance();
-                    scheduleRecognitionRestart(400);
+                    scheduleRecognitionRestart(350);
                 }
             }
 
@@ -5011,6 +5181,20 @@
                 if (timerInterval) {
                     clearInterval(timerInterval);
                     timerInterval = null;
+                }
+            }
+
+            async function requestScreenWakeLock() {
+                if (!('wakeLock' in navigator) || !navigator.wakeLock) return;
+                try {
+                    wakeLockSentinel = await navigator.wakeLock.request('screen');
+                } catch (e) {}
+            }
+
+            function releaseScreenWakeLock() {
+                if (wakeLockSentinel) {
+                    try { wakeLockSentinel.release(); } catch (e) {}
+                    wakeLockSentinel = null;
                 }
             }
 
@@ -5097,9 +5281,10 @@
                 }
 
                 recordedChunks = [];
-                geminiRealtimeLastChunkIdx = 0;
+                geminiRealtimeCommittedText = '';
+                geminiRealtimeLastBytes = 0;
                 speechRecognitionProducedText = false;
-                setAudioSource(null, '');
+                setAudioSource(null, '', 0, 0);
 
                 try {
                     mediaRecorder = new MediaRecorder(micStream);
@@ -5123,7 +5308,8 @@
                     const mimeType = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
                     const blob = new Blob(recordedChunks, { type: mimeType });
                     const filename = getCurrentMemoBaseName() + '.webm';
-                    setAudioSource(blob, filename);
+                    const recordedSec = Math.max(1, Math.round(elapsedBeforePause / 1000));
+                    setAudioSource(blob, filename, recordedSec, blob.size);
                     stopMicStream();
                     persistCurrentSession();
                 };
@@ -5138,6 +5324,7 @@
                 syncAudioBarState();
                 startAudioMeter(micStream);
                 startTimer();
+                requestScreenWakeLock();
 
                 try {
                     mediaRecorder.start(1000);
@@ -5145,17 +5332,22 @@
                     mediaRecorder.start();
                 }
 
-                if (useRealtimeRecognition && SpeechRecognitionCtor && !recognitionDisabledForSession) {
-                    statusText.textContent = '録音中（リアルタイム認識）';
-                    safeStartRecognition();
-                    setTimeout(function () {
-                        if (isRecording && !isPaused && !speechRecognitionProducedText && getApiKey()) {
-                            startGeminiRealtimeLoop();
-                        }
-                    }, 5500);
-                } else if (useRealtimeRecognition && getApiKey()) {
-                    statusText.textContent = '録音中（AIリアルタイム解析）';
-                    startGeminiRealtimeLoop();
+                if (useRealtimeRecognition) {
+                    if (SpeechRecognitionCtor && !recognitionDisabledForSession) {
+                        statusText.textContent = '録音中（リアルタイム認識）';
+                        safeStartRecognition();
+                        geminiRealtimeFallbackWatchdog = setTimeout(function () {
+                            if (isRecording && !isPaused && !speechRecognitionProducedText && getApiKey()) {
+                                startGeminiRealtimeLoop();
+                            }
+                        }, IS_ANDROID_DEVICE ? 3500 : 5000);
+                    } else if (getApiKey()) {
+                        statusText.textContent = '録音中（AIリアルタイム解析）';
+                        startGeminiRealtimeLoop();
+                    } else {
+                        statusText.textContent = '録音中（APIキー未設定）';
+                        showNotice('リアルタイム文字起こしを利用するには右上の「⚙」から Gemini API キーを設定してください。', false);
+                    }
                 } else {
                     statusText.textContent = '録音中（後から文字起こし）';
                 }
@@ -5181,12 +5373,19 @@
                     }
                     syncRecorderButtons();
                     startTimer();
-                    if (useRealtimeRecognition && SpeechRecognitionCtor && !recognitionDisabledForSession) {
-                        statusText.textContent = '録音中（リアルタイム認識）';
-                        safeStartRecognition();
-                    } else if (useRealtimeRecognition && getApiKey()) {
-                        statusText.textContent = '録音中（AIリアルタイム解析）';
-                        startGeminiRealtimeLoop();
+                    if (useRealtimeRecognition) {
+                        if (SpeechRecognitionCtor && !recognitionDisabledForSession) {
+                            statusText.textContent = '録音中（リアルタイム認識）';
+                            safeStartRecognition();
+                            geminiRealtimeFallbackWatchdog = setTimeout(function () {
+                                if (isRecording && !isPaused && !speechRecognitionProducedText && getApiKey()) {
+                                    startGeminiRealtimeLoop();
+                                }
+                            }, IS_ANDROID_DEVICE ? 3500 : 5000);
+                        } else if (getApiKey()) {
+                            statusText.textContent = '録音中（AIリアルタイム解析）';
+                            startGeminiRealtimeLoop();
+                        }
                     } else {
                         statusText.textContent = '録音中（後から文字起こし）';
                     }
@@ -5201,6 +5400,7 @@
                 stopTimer();
                 stopRecognitionNow();
                 stopAudioMeter();
+                releaseScreenWakeLock();
                 syncRecorderButtons();
                 timeDisplay.textContent = formatElapsed(elapsedBeforePause);
                 statusText.textContent = '停止中（録音完了）';
@@ -5251,7 +5451,7 @@
                 if (!currentSessionId) {
                     currentSessionId = generateSessionId();
                 }
-                setAudioSource(file, file.name);
+                setAudioSource(file, file.name, 0, file.size);
                 statusText.textContent = '音声読込済: ' + file.name;
                 switchTab('transcribe');
                 showNotice('音声ファイル「' + file.name + '」を読み込みました。「文字起こし」ボタンで文字起こしを実行できます。', false);
@@ -5271,7 +5471,7 @@
                 });
             }
 
-            async function callGeminiWithInlineAudio(apiKey, base64Audio, mimeType, promptText) {
+            async function callGeminiWithInlineAudio(apiKey, base64Audio, mimeType, promptText, temperature) {
                 const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
                     encodeURIComponent(GEMINI_MODEL) + ':generateContent?key=' + encodeURIComponent(apiKey);
                 const body = {
@@ -5285,7 +5485,10 @@
                                 }
                             }
                         ]
-                    }]
+                    }],
+                    generationConfig: {
+                        temperature: typeof temperature === 'number' ? temperature : 0.1
+                    }
                 };
                 const res = await fetch(url, {
                     method: 'POST',
@@ -5300,11 +5503,14 @@
                 return parts.map(function (p) { return p.text || ''; }).join('').trim();
             }
 
-            async function callGeminiText(apiKey, promptText) {
+            async function callGeminiText(apiKey, promptText, temperature) {
                 const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
                     encodeURIComponent(GEMINI_MODEL) + ':generateContent?key=' + encodeURIComponent(apiKey);
                 const body = {
-                    contents: [{ parts: [{ text: promptText }] }]
+                    contents: [{ parts: [{ text: promptText }] }],
+                    generationConfig: {
+                        temperature: typeof temperature === 'number' ? temperature : 0.2
+                    }
                 };
                 const res = await fetch(url, {
                     method: 'POST',
@@ -5325,7 +5531,12 @@
                     lines.push('会議名: ' + currentMeetingContext.title);
                 }
                 if (currentMeetingContext.attendees && currentMeetingContext.attendees.length) {
-                    lines.push('出席者: ' + currentMeetingContext.attendees.join('、'));
+                    const grpMap = currentMeetingContext.attendeeGroups || {};
+                    const formattedAttendees = currentMeetingContext.attendees.map(function (name) {
+                        const grp = grpMap[name];
+                        return grp ? (name + '（' + grp + '）') : name;
+                    });
+                    lines.push('出席者・役割グループ: ' + formattedAttendees.join('、'));
                 }
                 if (currentMeetingContext.agenda) {
                     lines.push('会議の内容・アジェンダ:\n' + currentMeetingContext.agenda);
@@ -5334,6 +5545,32 @@
                     lines.push('AIまとめの方針:\n' + currentMeetingContext.summaryPolicy);
                 }
                 return lines.join('\n');
+            }
+
+            function parseSegmentsFromRawGemini(rawResponse) {
+                const jsonMatch = String(rawResponse || '').match(/\[[\s\S]*\]/);
+                if (jsonMatch) {
+                    try {
+                        const arr = JSON.parse(jsonMatch[0]);
+                        if (Array.isArray(arr)) {
+                            return arr.map(function (row) {
+                                return {
+                                    timestamp: String((row && row.timestamp) || '00:00').trim(),
+                                    speaker: String((row && row.speaker) || speakers[0]).trim() || speakers[0],
+                                    text: String((row && row.text) || '').trim()
+                                };
+                            }).filter(function (r) { return r.text; });
+                        }
+                    } catch (e) {}
+                }
+                if (String(rawResponse || '').trim()) {
+                    return [{
+                        timestamp: '00:00',
+                        speaker: speakers[0],
+                        text: String(rawResponse).trim()
+                    }];
+                }
+                return [];
             }
 
             async function transcribeRecordedAudioWithGemini() {
@@ -5357,50 +5594,56 @@
                 showNotice('Gemini で音声を解析し、話者推定付きで文字起こししています...', false);
 
                 try {
-                    const base64Audio = await blobToBase64(lastAudioBlob);
                     const words = (localStorage.getItem(STORAGE_KEYS.customWords) || '').trim();
-                    const speakerListText = speakers.join('、');
-                    let prompt =
-                        'あなたは高精度な日本語会議文字起こしアシスタントです。添付の音声を文字起こしし、発言ごとに話者を推定してください。\n' +
-                        '出力は必ず次のJSON配列形式のみで返してください（コードブロックや前置きは不要）:\n' +
-                        '[{"timestamp":"00:05","speaker":"' + speakers[0] + '","text":"発言内容"}]\n' +
-                        '話者候補: ' + speakerListText;
+                    const attendeeNames = (currentMeetingContext.attendees && currentMeetingContext.attendees.length)
+                        ? currentMeetingContext.attendees
+                        : speakers;
+                    const speakerListText = attendeeNames.join('、');
+
+                    let basePrompt =
+                        'あなたは高精度な日本語会議文字起こしアシスタントです。添付の音声を正確に文字起こしし、声質・文脈・役割から発言ごとに話者を推定してください。\n' +
+                        '【ルール】\n' +
+                        '1. 出力は必ずJSON配列のみ（コードブロック記号や前置き・解説は不要）。\n' +
+                        '2. 形式: [{"timestamp":"MM:SS","speaker":"話者名","text":"句読点を適切に補った自然な日本語の発言"}]\n' +
+                        '3. 聞き取れない箇所の捏造（ハルシネーション）は絶対にしないでください。\n' +
+                        '4. 話者候補: ' + speakerListText;
                     const ctxPrefix = buildMeetingPromptPrefix();
                     if (ctxPrefix) {
-                        prompt += '\n会議コンテキスト:\n' + ctxPrefix;
+                        basePrompt += '\n\n【会議コンテキスト】\n' + ctxPrefix;
                     }
                     if (words) {
-                        prompt += '\n専門用語・固有名詞ヒント: ' + words;
+                        basePrompt += '\n\n【専門用語・固有名詞辞書】\n' + words;
                     }
-
-                    const rawResponse = await callGeminiWithInlineAudio(
-                        apiKey,
-                        base64Audio,
-                        lastAudioBlob.type || 'audio/webm',
-                        prompt
-                    );
 
                     let parsedSegments = [];
-                    const jsonMatch = rawResponse.match(/\[[\s\S]*\]/);
-                    if (jsonMatch) {
-                        const arr = JSON.parse(jsonMatch[0]);
-                        if (Array.isArray(arr)) {
-                            parsedSegments = arr.map(function (row) {
-                                return {
-                                    timestamp: String((row && row.timestamp) || '00:00').trim(),
-                                    speaker: String((row && row.speaker) || speakers[0]).trim() || speakers[0],
-                                    text: String((row && row.text) || '').trim()
-                                };
-                            }).filter(function (r) { return r.text; });
+                    if (lastAudioBlob.size <= MAX_INLINE_AUDIO_BYTES) {
+                        const base64Audio = await blobToBase64(lastAudioBlob);
+                        const rawResponse = await callGeminiWithInlineAudio(
+                            apiKey,
+                            base64Audio,
+                            lastAudioBlob.type || 'audio/webm',
+                            basePrompt,
+                            0.1
+                        );
+                        parsedSegments = parseSegmentsFromRawGemini(rawResponse);
+                    } else {
+                        const totalParts = Math.ceil(lastAudioBlob.size / MAX_INLINE_AUDIO_BYTES);
+                        for (let partIdx = 0; partIdx < totalParts; partIdx++) {
+                            showNotice('大容量音声を分割解析中... (' + (partIdx + 1) + ' / ' + totalParts + ')', false);
+                            const startByte = partIdx * MAX_INLINE_AUDIO_BYTES;
+                            const endByte = Math.min(lastAudioBlob.size, (partIdx + 1) * MAX_INLINE_AUDIO_BYTES);
+                            const sliceBlob = lastAudioBlob.slice(startByte, endByte, lastAudioBlob.type || 'audio/webm');
+                            const b64 = await blobToBase64(sliceBlob);
+                            const partPrompt = basePrompt + '\n※これは長時間音声の分割パート ' + (partIdx + 1) + '/' + totalParts + ' です。';
+                            const rawPart = await callGeminiWithInlineAudio(
+                                apiKey,
+                                b64,
+                                lastAudioBlob.type || 'audio/webm',
+                                partPrompt,
+                                0.1
+                            );
+                            parsedSegments = parsedSegments.concat(parseSegmentsFromRawGemini(rawPart));
                         }
-                    }
-
-                    if (!parsedSegments.length && rawResponse.trim()) {
-                        parsedSegments = [{
-                            timestamp: '00:00',
-                            speaker: speakers[0],
-                            text: rawResponse.trim()
-                        }];
                     }
 
                     const existingItems = getTranscriptItems();
@@ -5478,22 +5721,38 @@
                 minutesOutput.textContent = 'AI議事録を生成中...';
                 hideNotice();
 
-                let structureGuide = '【要約】\n【決定事項】\n【ネクストアクション】';
+                let structureGuide =
+                    '【会議概要・要約】\n（全体の要旨を3〜5行で簡潔にまとめる）\n\n' +
+                    '【主な議論・論点】\n・（テーマごとに発言の要点を整理）\n\n' +
+                    '【決定事項】\n・（合意・確定した事項を箇条書き）\n\n' +
+                    '【ネクストアクション（ToDo）】\n・[担当者] アクション内容（期限）';
                 if (tpl === 'weekly') {
-                    structureGuide = '【進捗共有】\n【課題】\n【決定事項】\n【次回アクション】';
+                    structureGuide =
+                        '【進捗共有】\n・（各担当・グループからの報告要点）\n\n' +
+                        '【課題・リスク】\n・（挙がった懸念点・ボトルネック）\n\n' +
+                        '【決定事項】\n・（定例内で決定・承認された方針）\n\n' +
+                        '【次回アクション】\n・[担当者] 対応内容（期限）';
                 } else if (tpl === 'meeting_memo') {
-                    structureGuide = '【要点】\n【合意事項】\n【確認事項】\n【ToDo】';
+                    structureGuide =
+                        '【要点】\n・（打ち合わせの重要ポイント）\n\n' +
+                        '【合意事項】\n・（双方で確認・合意した内容）\n\n' +
+                        '【確認事項・宿題】\n・（持ち帰り調査・確認が必要な事項）\n\n' +
+                        '【ToDo】\n・[担当者] タスク内容（期限）';
                 }
 
                 const ctxPrefix = buildMeetingPromptPrefix();
                 const prompt =
-                    '以下の会議文字起こしから、' + tplLabel + 'の構成で分かりやすい日本語議事録を作成してください。\n' +
-                    (ctxPrefix ? (ctxPrefix + '\n\n') : '') +
-                    '出力構成:\n' + structureGuide + '\n\n' +
-                    '文字起こし:\n' + sourceText;
+                    'あなたは優秀なビジネス書記・議事録作成AIです。以下の会議文字起こしと会議コンテキストを踏まえ、「' + tplLabel + '」の形式で読みやすく実務にすぐ使える日本語議事録を作成してください。\n' +
+                    '【作成ルール】\n' +
+                    '・文字起こしに存在しない事実や決定事項は推測で追加しないこと。\n' +
+                    '・出席者グループ（報告先・報告者・当社・相手先など）が指定されている場合は、誰の発言・決定かを正確に反映すること。\n' +
+                    '・該当事項がないセクションは「・特になし」と記載すること。\n\n' +
+                    (ctxPrefix ? ('【会議コンテキスト】\n' + ctxPrefix + '\n\n') : '') +
+                    '【出力フォーマット】\n' + structureGuide + '\n\n' +
+                    '【文字起こしデータ】\n' + sourceText;
 
                 try {
-                    const result = await callGeminiText(apiKey, prompt);
+                    const result = await callGeminiText(apiKey, prompt, 0.2);
                     minutesOutput.textContent = result || '議事録を生成できませんでした。';
                     persistCurrentSession();
                 } catch (err) {
@@ -5672,9 +5931,9 @@
 
                     const metaDiv = document.createElement('div');
                     metaDiv.className = 'drive-file-meta';
-                    const sizeKb = f.size ? Math.max(1, Math.round(Number(f.size) / 1024)) + ' KB' : '';
+                    const sizeLabel = f.size ? formatFileSizeMb(Number(f.size)) : '';
                     const modLabel = f.modifiedTime ? formatDateTimePrefix(new Date(f.modifiedTime)) : '';
-                    metaDiv.textContent = [modLabel, sizeKb].filter(Boolean).join(' / ');
+                    metaDiv.textContent = [modLabel, sizeLabel].filter(Boolean).join(' / ');
 
                     info.appendChild(badge);
                     info.appendChild(nameSpan);
@@ -5690,7 +5949,7 @@
                             if (isAudio) {
                                 const blob = await downloadDriveBlobDirect(f.id, f.mimeType);
                                 if (!currentSessionId) currentSessionId = generateSessionId();
-                                setAudioSource(blob, f.name);
+                                setAudioSource(blob, f.name, 0, blob.size);
                                 statusText.textContent = 'Drive音声読込済: ' + f.name;
                                 driveListModal.classList.remove('open');
                                 switchTab('transcribe');
@@ -5708,6 +5967,8 @@
                                     items: Array.isArray(json.items) ? json.items : [],
                                     minutes: json.minutes || '',
                                     audioFilename: json.audioFilename || '',
+                                    audioDurationSec: Number(json.audioDurationSec) || 0,
+                                    audioSizeBytes: Number(json.audioSizeBytes) || 0,
                                     meetingContext: json.meetingContext || {}
                                 };
                                 const all = readAllSessions();
@@ -5822,7 +6083,7 @@
                 currentRealtimeInterimCard = null;
                 elapsedBeforePause = 0;
                 timeDisplay.textContent = '00:00:00';
-                setAudioSource(null, '');
+                setAudioSource(null, '', 0, 0);
                 if (minutesOutput) {
                     minutesOutput.textContent = '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle OAuth クライアントIDを設定できます。';
                 }
@@ -6136,6 +6397,8 @@
                         items: [],
                         minutes: '文字起こしテキストから「要約・決定事項・ネクストアクション」を整理します。\n右上の「⚙」からGemini APIキーやGoogle OAuth クライアントIDを設定できます。',
                         audioFilename: '',
+                        audioDurationSec: 0,
+                        audioSizeBytes: 0,
                         meetingContext: {}
                     };
                     all = [initial];
