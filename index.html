@@ -488,6 +488,10 @@
             background: var(--soft-orange);
             border-color: #ffcc80;
         }
+        .mini-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
 
         .workspace-main {
             padding: 12px 14px 32px;
@@ -762,12 +766,12 @@
             border-top-right-radius: 9px;
             background: #e9e2da;
             color: var(--text-secondary);
-            font-size: 0.68rem;
+            font-size: 0.66rem;
             line-height: 1.15;
             font-weight: 700;
             cursor: pointer;
             transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-            padding: 2px 3px;
+            padding: 2px 2px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -780,10 +784,10 @@
             display: block;
             margin-top: 1px;
         }
-        @media (min-width: 520px) {
+        @media (min-width: 560px) {
             .mode-tab-btn {
                 height: 38px;
-                font-size: 0.82rem;
+                font-size: 0.8rem;
                 line-height: 1.25;
                 flex-direction: row;
                 padding: 0 6px;
@@ -801,9 +805,19 @@
             background: var(--active-panel-bg);
             color: var(--primary-color);
             border-color: var(--accent-color);
-            border-bottom-color: var(--active-panel-bg);
-            margin-bottom: -1px;
-            z-index: 2;
+            border-bottom: none;
+            z-index: 3;
+        }
+        .mode-tab-btn.active::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: -2px;
+            height: 3px;
+            background: var(--active-panel-bg);
+            z-index: 4;
+            pointer-events: none;
         }
 
         .tab-panel { display: none; }
@@ -820,6 +834,8 @@
             display: flex;
             flex-direction: column;
             gap: 12px;
+            position: relative;
+            z-index: 1;
         }
         .zone-header {
             display: flex;
@@ -1342,6 +1358,11 @@
             font-size: 0.78rem;
             font-weight: 700;
         }
+        .group-toolbar-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
         .composed-groups-grid {
             display: flex;
             flex-direction: column;
@@ -1597,7 +1618,7 @@
 
             <div class="mode-workspace-group">
                 <nav id="modeTabBar" class="mode-tab-bar" role="tablist" aria-label="表示モード切り替え">
-                    <button id="tabRealtimeBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="realtime">ﾘｱﾙﾀｲﾑ<span class="tab-line-sub">文字起こし</span></button>
+                    <button id="tabRealtimeBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="realtime">リアルタイム<span class="tab-line-sub">文字起こし</span></button>
                     <button id="tabTranscribeBtn" class="mode-tab-btn active" type="button" role="tab" aria-selected="true" data-tab="transcribe">後から<span class="tab-line-sub">文字起こし</span></button>
                     <button id="tabSummaryMergedBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary_merged">文字起こし<span class="tab-line-sub">（まとめ）</span></button>
                     <button id="tabSummaryBtn" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-tab="summary">AIまとめ</button>
@@ -1746,7 +1767,10 @@
                                         <option value="6">6グループ</option>
                                     </select>
                                 </div>
-                                <button id="removeSelectedAttendeesBtn" class="btn-danger-sub" type="button">選択を削除</button>
+                                <div class="group-toolbar-actions">
+                                    <button id="toggleAllAttendeesBtn" class="mini-btn" type="button">全選択</button>
+                                    <button id="removeSelectedAttendeesBtn" class="btn-danger-sub" type="button">選択を削除</button>
+                                </div>
                             </div>
 
                             <div id="composedGroupsContainer" class="composed-groups-grid"></div>
@@ -1940,6 +1964,7 @@
             const meetingAgendaTextarea = document.getElementById('meetingAgendaTextarea');
 
             const groupCountSelect = document.getElementById('groupCountSelect');
+            const toggleAllAttendeesBtn = document.getElementById('toggleAllAttendeesBtn');
             const removeSelectedAttendeesBtn = document.getElementById('removeSelectedAttendeesBtn');
             const composedGroupsContainer = document.getElementById('composedGroupsContainer');
 
@@ -2668,6 +2693,30 @@
                 meetingFolderSelect.value = target;
             }
 
+            function isAllAttendeesSelected() {
+                if (!attendeePool.length) return false;
+                return attendeePool.every(function (att) {
+                    return draftSelectedAttendees.indexOf(att.name) !== -1;
+                });
+            }
+
+            function syncToggleAllAttendeesButton() {
+                if (!toggleAllAttendeesBtn) return;
+                const allSelected = isAllAttendeesSelected();
+                toggleAllAttendeesBtn.textContent = allSelected ? '全解除' : '全選択';
+                toggleAllAttendeesBtn.disabled = attendeePool.length === 0;
+            }
+
+            function toggleAllAttendeesSelection() {
+                if (!attendeePool.length) return;
+                if (isAllAttendeesSelected()) {
+                    draftSelectedAttendees = [];
+                } else {
+                    draftSelectedAttendees = attendeePool.map(function (a) { return a.name; });
+                }
+                renderComposedGroups();
+            }
+
             function moveAttendeeToGroupSlot(personName, slotIdx) {
                 const targetSlot = draftComposedSlots[slotIdx];
                 if (!personName || !targetSlot) return;
@@ -2757,6 +2806,8 @@
 
             function renderComposedGroups() {
                 if (!composedGroupsContainer) return;
+                syncToggleAllAttendeesButton();
+
                 const selectedCount = groupCountSelect ? Number(groupCountSelect.value) : 2;
                 const isUngrouped = (selectedCount === 0);
 
@@ -2773,40 +2824,6 @@
                 }
 
                 composedGroupsContainer.innerHTML = '';
-
-                const poolToolbar = document.createElement('div');
-                poolToolbar.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;background:#ffffff;border:1px solid #e6dfd8;border-radius:7px;padding:5px 8px;';
-
-                const poolLabel = document.createElement('span');
-                poolLabel.style.cssText = 'font-size:0.74rem;font-weight:700;color:#5d4037;';
-                poolLabel.textContent = '選択中: ' + draftSelectedAttendees.length + '名';
-
-                const poolBtns = document.createElement('div');
-                poolBtns.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;';
-
-                const selectAllBtn = document.createElement('button');
-                selectAllBtn.type = 'button';
-                selectAllBtn.className = 'mini-btn';
-                selectAllBtn.textContent = 'すべて選択';
-                selectAllBtn.addEventListener('click', function () {
-                    draftSelectedAttendees = attendeePool.map(function (a) { return a.name; });
-                    renderComposedGroups();
-                });
-
-                const deselectAllBtn = document.createElement('button');
-                deselectAllBtn.type = 'button';
-                deselectAllBtn.className = 'mini-btn';
-                deselectAllBtn.textContent = 'すべて解除';
-                deselectAllBtn.addEventListener('click', function () {
-                    draftSelectedAttendees = [];
-                    renderComposedGroups();
-                });
-
-                poolBtns.appendChild(selectAllBtn);
-                poolBtns.appendChild(deselectAllBtn);
-                poolToolbar.appendChild(poolLabel);
-                poolToolbar.appendChild(poolBtns);
-                composedGroupsContainer.appendChild(poolToolbar);
 
                 if (isUngrouped) {
                     const ungroupedCard = document.createElement('div');
@@ -3854,7 +3871,7 @@
                 if (!q) return true;
                 const title = String(s.title || '').toLowerCase();
                 const folder = String(sFolder).toLowerCase();
-                const minutes = String(s.minutes|| '').toLowerCase();
+                const minutes = String(s.minutes || '').toLowerCase();
                 const itemsText = (s.items || []).map(function (it) {
                     return [it.speaker || '', it.text || '', it.realtimeText || '', it.postText || ''].join(' ');
                 }).join(' ').toLowerCase();
@@ -5844,6 +5861,9 @@
             }
             if (groupCountSelect) {
                 groupCountSelect.addEventListener('change', handleGroupCountChange);
+            }
+            if (toggleAllAttendeesBtn) {
+                toggleAllAttendeesBtn.addEventListener('click', toggleAllAttendeesSelection);
             }
             if (removeSelectedAttendeesBtn) {
                 removeSelectedAttendeesBtn.addEventListener('click', removeSelectedAttendeesFromPool);
