@@ -54,7 +54,6 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* ================= SIDEBAR ================= */
     .sidebar {
       width: 280px;
       background: var(--bg-sidebar);
@@ -287,7 +286,6 @@
     }
     .status-dot.connected { background: var(--success); box-shadow: 0 0 0 3px var(--success-light); }
 
-    /* ================= MAIN CONTENT ================= */
     .main-wrapper {
       flex: 1;
       display: flex;
@@ -298,7 +296,6 @@
       background: var(--bg-surface);
     }
 
-    /* Top Header */
     .top-header {
       min-height: 62px;
       border-bottom: 1px solid var(--border);
@@ -421,7 +418,6 @@
     }
     .btn-danger:hover:not(:disabled) { background: #DC2626; }
 
-    /* ================= TABS & AUDIO PLAYER BAR ================= */
     .sub-bar {
       background: var(--bg-app);
       border-bottom: 1px solid var(--border);
@@ -492,7 +488,6 @@
       color: var(--ai-purple);
     }
 
-    /* ================= WORKSPACE BODY ================= */
     .workspace {
       flex: 1;
       overflow-y: auto;
@@ -505,7 +500,6 @@
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
-    /* Transcript Feed */
     .transcript-controls {
       display: flex;
       align-items: center;
@@ -639,7 +633,6 @@
       line-height: 1.6;
     }
 
-    /* AI Summary Panel */
     .summary-toolbar {
       display: flex;
       align-items: center;
@@ -673,7 +666,6 @@
       resize: vertical;
     }
 
-    /* ================= BOTTOM RECORDER DOCK ================= */
     .recorder-dock {
       position: fixed;
       bottom: 18px;
@@ -755,7 +747,6 @@
     .dock-btn-sec:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
     .dock-btn-sec:disabled { opacity: 0.4; cursor: not-allowed; }
 
-    /* ================= MODAL ================= */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -829,7 +820,6 @@
     }
     .guide-box strong { color: var(--text-primary); }
 
-    /* Toast */
     .toast-container {
       position: fixed;
       top: 16px;
@@ -880,7 +870,6 @@
       z-index: 35;
     }
 
-    /* ================= MOBILE / ANDROID RESPONSIVE ================= */
     @media (max-width: 820px) {
       .sidebar {
         position: fixed;
@@ -1004,7 +993,6 @@
 
   <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
-  <!-- SIDEBAR -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <div class="brand">
@@ -1070,7 +1058,6 @@
     </div>
   </aside>
 
-  <!-- MAIN -->
   <div class="main-wrapper">
     <header class="top-header">
       <div class="header-left">
@@ -1105,7 +1092,6 @@
       </div>
     </header>
 
-    <!-- SUB BAR: TABS & AUDIO -->
     <div class="sub-bar">
       <div class="tabs">
         <button class="tab-btn active" data-tab="realtimeTab">
@@ -1130,9 +1116,7 @@
       </div>
     </div>
 
-    <!-- WORKSPACE -->
     <main class="workspace">
-      <!-- TAB 1: REALTIME TRANSCRIPT -->
       <section class="tab-panel active" id="realtimeTab">
         <div class="transcript-controls">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -1144,7 +1128,7 @@
             <span style="font-size:11.5px;color:var(--text-muted);" id="speechEngineStatus">待機中</span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn" id="renameRealtimeSpeakerBtn" title="選択した話者名をこのメモ内で一括変更">👥 話者一括置換</button>
+            <button class="btn" id="renameRealtimeSpeakerBtn">👥 話者一括置換</button>
             <button class="btn" id="addManualUtteranceBtn">＋ リアルタイム行追加</button>
             <button class="btn" id="copyRealtimeBtn">📋 コピー</button>
           </div>
@@ -1161,7 +1145,6 @@
         </div>
       </section>
 
-      <!-- TAB 2: POST TRANSCRIPT FROM AUDIO -->
       <section class="tab-panel" id="postTab">
         <div class="transcript-controls">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -1170,7 +1153,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-ai" id="transcribeAudioBtn" disabled>✨ 音声から高精度文字起こし</button>
-            <button class="btn" id="renamePostSpeakerBtn" title="選択した話者名をこのメモ内で一括変更">👥 話者一括置換</button>
+            <button class="btn" id="renamePostSpeakerBtn">👥 話者一括置換</button>
             <button class="btn" id="addPostUtteranceBtn">＋ 行を追加</button>
             <button class="btn" id="copyPostBtn">📋 コピー</button>
           </div>
@@ -1185,7 +1168,6 @@
         </div>
       </section>
 
-      <!-- TAB 3: MERGE & COMPARE TRANSCRIPT -->
       <section class="tab-panel" id="mergeTab">
         <div class="summary-toolbar" style="background:var(--primary-light);border-color:#BFDBFE;">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -1219,7 +1201,6 @@
         </div>
       </section>
 
-      <!-- TAB 4: AI SUMMARY -->
       <section class="tab-panel" id="summaryTab">
         <div class="summary-toolbar">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -1250,7 +1231,6 @@
     </main>
   </div>
 
-  <!-- FLOATING RECORDER DOCK -->
   <div class="recorder-dock">
     <div class="rec-indicator">
       <span class="rec-dot" id="recDot"></span>
@@ -1272,7 +1252,6 @@
     </button>
   </div>
 
-  <!-- SETTINGS MODAL -->
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal">
       <div class="modal-header">
@@ -1288,13 +1267,13 @@
 
         <div class="form-group">
           <label>専門用語・固有名詞ヒント（文字起こし精度向上）</label>
-          <textarea class="form-control" id="customGlossaryInput" rows="2" placeholder="例: 渋谷駅街区, 東急, 都市基盤, 西口地下広場, 鶴長"></textarea>
-          <small>カンマ区切りまたは改行で登録すると、Geminiが高精度文字起こし・AI統合時に優先的に正しく変換します。</small>
+          <textarea class="form-control" id="customGlossaryInput" rows="2" placeholder="例: 渋谷駅街区, 東急, 都市基盤, 西口地下広場"></textarea>
+          <small>カンマ区切りまたは改行で登録すると、Geminiが文字起こし・AI統合時に優先的に正しく変換します。</small>
         </div>
 
         <div class="form-group">
           <label>自動置換辞書（よく誤認識される表記の自動補正）</label>
-          <textarea class="form-control" id="replacementDictInput" rows="3" placeholder="誤認識=正しい表記（1行に1つ）&#10;例: 投球=東急&#10;例: 渋谷駅外区=渋谷駅街区"></textarea>
+          <textarea class="form-control" id="replacementDictInput" rows="2" placeholder="誤認識=正しい表記（1行に1つ）&#10;例: 投球=東急"></textarea>
           <small>「誤表記=正表記」の形式で登録すると、文字起こし確定時に自動で置換されます。</small>
         </div>
 
@@ -1347,7 +1326,6 @@
     </div>
   </div>
 
-  <!-- NEW MEMO PRESET MODAL -->
   <div class="modal-backdrop" id="newMemoModal">
     <div class="modal" style="max-width:460px;">
       <div class="modal-header">
@@ -1370,7 +1348,6 @@
 
   <div class="toast-container" id="toastContainer"></div>
   <script>
-    // ================= PWA MANIFEST & ICON GENERATION =================
     (function setupPWA() {
       try {
         const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2563EB"/><stop offset="100%" stop-color="#7C3AED"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><rect x="208" y="112" width="96" height="176" rx="48" fill="#ffffff"/><path d="M152 248a104 104 0 0 0 208 0" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round"/><line x1="256" y1="352" x2="256" y2="412" stroke="#ffffff" stroke-width="28" stroke-linecap="round"/><line x1="196" y1="412" x2="316" y2="412" stroke="#ffffff" stroke-width="28" stroke-linecap="round"/></svg>`;
@@ -1391,10 +1368,9 @@
         const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
         const manifestEl = document.getElementById('pwaManifest');
         if (manifestEl) manifestEl.href = URL.createObjectURL(blob);
-      } catch (e) { /* ignore */ }
+      } catch (e) {}
     })();
 
-    // ================= STATE & STORAGE =================
     const STORAGE_KEY = 'tt_voicenote_memos_v1';
     const SETTINGS_KEY = 'tt_voicenote_settings_v1';
     const GEMINI_MODEL = 'gemini-3.5-flash-lite';
@@ -1409,7 +1385,6 @@
       { id: 'preset_exec', label: '重要会議・意思決定', title: '重要会議メモ', folder: '重要会議', template: 'executive' }
     ];
 
-    // 無音時の幻覚フレーズ除外リスト
     const HALLUCINATION_PATTERNS = [
       /^ご視聴ありがとうございました[。！!]?$/,
       /^チャンネル登録[・、]?高評価よろしくお願いします[。！!]?$/,
@@ -1430,19 +1405,16 @@
     };
     let activeGeminiModel = GEMINI_MODEL;
 
-    // Filter & Bulk Selection State
     let filterPeriod = 'all';
     let filterFolder = 'all';
     let isBulkSelectMode = false;
     let selectedMemoIds = new Set();
 
-    // Google OAuth State
     let googleTokenClient = null;
     let googleAccessToken = null;
     let googleTokenExpiresAt = 0;
     let cachedDriveFolderId = null;
 
-    // Recorder & Audio State
     let mediaRecorder = null;
     let audioChunks = [];
     let recordingMimeType = '';
@@ -1458,14 +1430,12 @@
     let analyser = null;
     let visualizerRaf = null;
 
-    // Speech Recognition State
     let recognition = null;
     let isSpeechApiSupported = ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
     let geminiRealtimeInterval = null;
     let lastGeminiChunkIndex = 0;
     let lastRealtimeAutoSaveAt = 0;
 
-    // ================= DOM REFERENCES =================
     const memoListEl = document.getElementById('memoList');
     const memoCountEl = document.getElementById('memoCount');
     const memoTitleInput = document.getElementById('memoTitleInput');
@@ -1519,7 +1489,6 @@
     const downloadAudioBtn = document.getElementById('downloadAudioBtn');
     const uploadAudioDriveBtn = document.getElementById('uploadAudioDriveBtn');
 
-    // ================= INITIALIZATION =================
     function init() {
       loadSettings();
       loadMemos();
@@ -1566,7 +1535,6 @@
       showToast('設定をローカルに保存しました');
     }
 
-    // ================= ACCURACY HELPERS (GLOSSARY, DICTIONARY, HALLUCINATION) =================
     function getGlossaryInstruction() {
       const terms = (settings.customGlossary || '')
         .split(/[\n,、]+/)
@@ -1903,7 +1871,6 @@
       });
     }
 
-    // ================= RENDER TRANSCRIPTS & BULK SPEAKER RENAME =================
     function bulkRenameSpeaker(kind) {
       const memo = getCurrentMemo();
       if (!memo) return;
@@ -2131,7 +2098,6 @@
       renderAllTranscripts();
     }
 
-    // ================= AUDIO RECORDING & REALTIME TRANSCRIPTION =================
     function getSupportedAudioMimeType() {
       const candidates = [
         'audio/webm;codecs=opus',
@@ -2381,7 +2347,7 @@
           });
         }
         draw();
-      } catch (e) { /* fallback if AudioContext blocked */ }
+      } catch (e) {}
     }
 
     function stopVisualizer() {
@@ -2392,7 +2358,6 @@
       }
     }
 
-    // ================= REALTIME SPEECH RECOGNITION =================
     function startRealtimeRecognition() {
       if (isSpeechApiSupported) {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2507,7 +2472,6 @@
       }, 6000);
     }
 
-    // ================= LONG AUDIO SPLITTING (10-MIN CHUNKS) & GEMINI TRANSCRIPTION =================
     function encodeWavMono16k(float32Samples, sampleRate) {
       const numSamples = float32Samples.length;
       const buffer = new ArrayBuffer(44 + numSamples * 2);
@@ -2520,8 +2484,8 @@
       writeString(8, 'WAVE');
       writeString(12, 'fmt ');
       view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true); // PCM
-      view.setUint16(22, 1, true); // Mono
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
       view.setUint32(24, sampleRate, true);
       view.setUint32(28, sampleRate * 2, true);
       view.setUint16(32, 2, true);
@@ -2548,7 +2512,6 @@
         const audioBuffer = await ctx.decodeAudioData(arrayBuf);
         const totalDuration = audioBuffer.duration;
 
-        // 11分未満なら分割せずそのまま返す
         if (totalDuration <= chunkDurationSec + 60) {
           return [{ blob, offsetSec: 0, mimeType: (blob.type || 'audio/webm').split(';')[0] }];
         }
@@ -2706,7 +2669,6 @@
         audioPart = { fileData: { mimeType: uploaded.mimeType, fileUri: uploaded.fileUri } };
       }
 
-      // Gemini Structured Outputs (JSON Schema) で確実に配列形式を取得
       const responseSchema = {
         type: 'ARRAY',
         items: {
@@ -3019,7 +2981,6 @@ ${ptText}`;
 
         lastError = new Error(`Gemini API エラー (${response.status} / ${modelName}): ${errDetail || '呼び出しに失敗しました'}`);
 
-        // generationConfig 非対応モデルの場合のフォールバック
         if (response.status === 400 && payload.generationConfig) {
           const fallbackPayload = { contents: payload.contents };
           const retryRes = await fetch(url, {
@@ -3043,7 +3004,6 @@ ${ptText}`;
       throw lastError || new Error('Gemini API 呼び出しに失敗しました');
     }
 
-    // ================= GOOGLE DRIVE DIRECT OAUTH 2.0 INTEGRATION =================
     function getClientId() {
       return (settings.gasUrl || DEFAULT_OAUTH_CLIENT_ID).trim();
     }
@@ -3430,7 +3390,6 @@ ${ptText}`;
       }
     }
 
-    // ================= EXPORT & AUDIO IMPORT =================
     function formatTranscriptListAsText(list) {
       return (list || [])
         .map(u => `[${formatDuration(u.timestampSec || 0)}] ${u.speaker}: ${u.text}`)
@@ -3483,7 +3442,6 @@ ${ptText}`;
       document.querySelector('.tab-btn[data-tab="postTab"]')?.click();
     }
 
-    // ================= EVENT BINDINGS =================
     function bindEvents() {
       document.getElementById('newMemoBtn').addEventListener('click', openNewMemoModal);
       document.getElementById('closeNewMemoModalBtn').addEventListener('click', () => {
@@ -3657,7 +3615,6 @@ ${ptText}`;
         }
       });
 
-      // Tabs
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -3667,7 +3624,6 @@ ${ptText}`;
         });
       });
 
-      // Recorder controls
       toggleRecBtn.addEventListener('click', () => {
         if (isStopping) return;
         if (!isRecording) startRecording();
@@ -3675,7 +3631,6 @@ ${ptText}`;
       });
       pauseRecBtn.addEventListener('click', togglePauseRecording);
 
-      // Realtime transcript actions
       document.getElementById('renameRealtimeSpeakerBtn').addEventListener('click', () => bulkRenameSpeaker('realtime'));
       document.getElementById('addManualUtteranceBtn').addEventListener('click', () => {
         const text = prompt('追加するリアルタイム発言内容を入力してください:');
@@ -3688,7 +3643,6 @@ ${ptText}`;
         copyTextToClipboard(formatTranscriptListAsText(memo.realtimeTranscripts), 'リアルタイム文字起こしをコピーしました');
       });
 
-      // Post transcript actions
       transcribeAudioBtn.addEventListener('click', transcribeRecordedAudioWithGemini);
       document.getElementById('renamePostSpeakerBtn').addEventListener('click', () => bulkRenameSpeaker('post'));
 
@@ -3703,21 +3657,18 @@ ${ptText}`;
         copyTextToClipboard(formatTranscriptListAsText(memo.postTranscripts), '後から文字起こしをコピーしました');
       });
 
-      // Merge actions
       runMergeBtn.addEventListener('click', runTranscriptMerge);
       copyMergedBtn.addEventListener('click', () => {
         if (!mergedTranscriptEditor.value.trim()) return;
         copyTextToClipboard(mergedTranscriptEditor.value, '統合済みテキストをコピーしました');
       });
 
-      // Summary actions
       document.getElementById('generateSummaryBtn').addEventListener('click', generateAISummary);
       document.getElementById('copySummaryBtn').addEventListener('click', () => {
         if (!summaryEditor.value.trim()) return;
         copyTextToClipboard(summaryEditor.value, 'AI議事録をコピーしました');
       });
 
-      // Audio Import / Export / Drive Upload
       const importBtn = document.getElementById('importAudioBtn');
       const fileInput = document.getElementById('audioFileInput');
       importBtn.addEventListener('click', () => {
@@ -3745,7 +3696,6 @@ ${ptText}`;
       document.getElementById('saveToDriveBtn').addEventListener('click', saveToGoogleDrive);
       document.getElementById('syncDriveBtn').addEventListener('click', loadFromGoogleDrive);
 
-      // Settings Modal
       const settingsModal = document.getElementById('settingsModal');
       document.getElementById('openSettingsBtn').addEventListener('click', () => {
         document.getElementById('geminiApiKeyInput').value = settings.geminiApiKey || '';
@@ -3830,7 +3780,6 @@ ${ptText}`;
         showToast(results.join(' / '));
       });
 
-      // Mobile sidebar toggle
       const sidebar = document.getElementById('sidebar');
       const overlay = document.getElementById('sidebarOverlay');
       document.getElementById('hamburgerBtn').addEventListener('click', () => {
@@ -3843,7 +3792,6 @@ ${ptText}`;
       });
     }
 
-    // ================= UTILITIES =================
     function copyTextToClipboard(text, successMsg) {
       navigator.clipboard.writeText(text).then(() => {
         showToast(successMsg);
@@ -3925,7 +3873,6 @@ ${ptText}`;
       }, 3200);
     }
 
-    // Boot
     init();
   </script>
 </body>
