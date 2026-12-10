@@ -1,74 +1,63 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#F97316">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="TT_VoiceNote">
-  <link id="pwaManifest" rel="manifest" href="">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TT_VoiceNote AI</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#F97316" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="TT_VoiceNote" />
+  <link id="pwaManifest" rel="manifest" href="" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
-      --bg-app: #FFFBF7;
-      --bg-surface: #FFFFFF;
-      --bg-sidebar: #FFF7ED;
-      --bg-subtle: #F8FAFC;
-      --bg-hover: #FFEDD5;
-      --border: #FED7AA;
-      --border-neutral: #E2E8F0;
-      --border-strong: #CBD5E1;
-      --text-primary: #1E293B;
-      --text-secondary: #475569;
-      --text-muted: #94A3B8;
       --primary: #F97316;
       --primary-hover: #EA580C;
       --primary-light: #FFF7ED;
-      --primary-tint: #FFEDD5;
+      --primary-soft: #FFEDD5;
+      --border: #FED7AA;
+      --border-neutral: #E5E7EB;
+      --bg-app: #FFFBF7;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F9FAFB;
+      --text-primary: #1F2937;
+      --text-secondary: #6B7280;
+      --text-muted: #9CA3AF;
       --danger: #EF4444;
-      --danger-light: #FEF2F2;
       --success: #10B981;
-      --success-light: #ECFDF5;
       --warning: #F59E0B;
-      --warning-light: #FFFBEB;
-      --dark-bar: #18181B;
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-      --shadow-md: 0 4px 12px rgba(249, 115, 22, 0.10);
-      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.15);
-      --radius-sm: 8px;
-      --radius-md: 12px;
-      --radius-lg: 14px;
+      --dark-bar: #1E2430;
+      --dark-bar-border: #333C4D;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+    }
 
     body {
-      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: var(--bg-app);
       color: var(--text-primary);
-      height: 100vh;
-      height: 100dvh;
-      overflow: hidden;
       display: flex;
       flex-direction: column;
-      -webkit-font-smoothing: antialiased;
+      height: 100vh;
+      overflow: hidden;
     }
 
-    /* ================= TOP APP BAR ================= */
+    /* ================= TOP HEADER ================= */
     .app-topbar {
-      height: 54px;
-      background: var(--bg-surface);
+      height: 52px;
+      background-color: var(--bg-surface);
       border-bottom: 1px solid var(--border);
-      padding: 0 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      padding: 0 14px;
       flex-shrink: 0;
-      z-index: 50;
+      z-index: 30;
     }
 
     .topbar-left {
@@ -81,45 +70,44 @@
     .menu-toggle-btn {
       width: 34px;
       height: 34px;
+      border: 1px solid var(--border-neutral);
+      background: var(--bg-surface);
       border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--primary-light);
-      color: var(--primary);
-      font-size: 16px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
+      font-size: 16px;
+      color: var(--text-primary);
       flex-shrink: 0;
-      transition: all 0.15s;
     }
-    .menu-toggle-btn:hover { background: var(--primary-tint); }
+    .menu-toggle-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--border);
+    }
 
     .app-brand {
-      font-size: 16px;
+      font-size: 17px;
       font-weight: 800;
       color: var(--primary);
-      letter-spacing: -0.01em;
+      letter-spacing: -0.02em;
       white-space: nowrap;
     }
 
     .wake-badge {
       font-size: 10.5px;
-      font-weight: 700;
       padding: 2px 8px;
       border-radius: 999px;
       background: var(--bg-subtle);
-      color: var(--text-muted);
       border: 1px solid var(--border-neutral);
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+      color: var(--text-secondary);
       white-space: nowrap;
     }
     .wake-badge.active {
-      background: var(--success-light);
-      color: #047857;
+      background: #ECFDF5;
       border-color: #A7F3D0;
+      color: #047857;
+      font-weight: 700;
     }
 
     .topbar-right {
@@ -132,89 +120,90 @@
     .icon-square-btn {
       width: 34px;
       height: 34px;
-      border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--primary-light);
-      color: var(--primary);
-      font-size: 15px;
+      color: var(--primary-hover);
+      border-radius: 8px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
+      font-size: 15px;
       transition: all 0.15s;
     }
-    .icon-square-btn:hover { background: var(--primary-tint); }
+    .icon-square-btn:hover {
+      background: var(--primary-soft);
+    }
 
-    /* ================= APP BODY LAYOUT ================= */
+    /* ================= LAYOUT CONTAINER ================= */
     .app-body {
-      flex: 1;
       display: flex;
-      min-height: 0;
+      flex: 1;
       overflow: hidden;
       position: relative;
     }
 
-    /* ================= LEFT SIDEBAR ================= */
+    /* ================= SIDEBAR ================= */
     .sidebar {
-      width: 286px;
-      background: var(--bg-surface);
-      border-right: 1px solid var(--border-neutral);
+      width: 280px;
+      background-color: var(--bg-surface);
+      border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      height: 100%;
       flex-shrink: 0;
-      transition: transform 0.25s ease, width 0.2s ease;
-      z-index: 40;
+      transition: transform 0.25s ease, width 0.25s ease;
+      z-index: 25;
+      overflow: hidden;
     }
+
     .sidebar.collapsed {
       width: 0;
-      overflow: hidden;
       border-right: none;
     }
 
     .sidebar-header {
-      padding: 12px 14px 8px;
+      padding: 12px 12px 8px;
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
+
     .sidebar-title {
       font-size: 13px;
       font-weight: 700;
-      color: var(--primary);
+      color: var(--text-primary);
     }
+
     .sidebar-close-btn {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
+      width: 26px;
+      height: 26px;
       border: 1px solid var(--border-neutral);
-      background: var(--bg-subtle);
-      color: var(--text-secondary);
-      font-size: 12px;
+      background: var(--bg-surface);
+      border-radius: 6px;
       cursor: pointer;
+      font-size: 12px;
+      color: var(--text-secondary);
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
     .sidebar-new-btn {
-      margin: 4px 12px 10px;
-      padding: 9px 12px;
+      margin: 0 12px 10px;
       background: var(--primary);
       color: #fff;
       border: none;
-      border-radius: var(--radius-sm);
+      border-radius: 8px;
+      padding: 9px 12px;
       font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      box-shadow: 0 2px 5px rgba(249, 115, 22, 0.25);
+      text-align: center;
       transition: background 0.15s;
     }
-    .sidebar-new-btn:hover { background: var(--primary-hover); }
+    .sidebar-new-btn:hover {
+      background: var(--primary-hover);
+    }
 
     .sidebar-controls {
       padding: 0 12px 10px;
@@ -226,42 +215,66 @@
 
     .search-row {
       display: flex;
-      gap: 6px;
+      gap: 5px;
     }
+
     .sidebar-input {
       flex: 1;
       min-width: 0;
-      padding: 6px 9px;
-      font-size: 11.5px;
       border: 1px solid var(--border-neutral);
       border-radius: 6px;
-      background: #fff;
-      color: var(--text-primary);
-      font-family: inherit;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      outline: none;
+      background: var(--bg-surface);
     }
-    .sidebar-input:focus { outline: none; border-color: var(--primary); }
+    .sidebar-input:focus {
+      border-color: var(--primary);
+    }
+
+    .mini-btn {
+      border: 1px solid var(--border-neutral);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mini-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--border);
+    }
+    .mini-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
 
     .filter-row {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
     }
+
     .filter-label {
       font-size: 10.5px;
-      font-weight: 700;
-      color: var(--primary);
+      color: var(--text-secondary);
       white-space: nowrap;
     }
+
     .sidebar-select {
       flex: 1;
       min-width: 0;
-      padding: 5px 5px;
-      font-size: 11px;
       border: 1px solid var(--border-neutral);
       border-radius: 6px;
-      background: #fff;
+      padding: 4px 5px;
+      font-size: 11px;
+      background: var(--bg-surface);
       color: var(--text-primary);
-      font-family: inherit;
+      outline: none;
     }
 
     .bulk-action-row {
@@ -270,111 +283,103 @@
       gap: 4px;
     }
 
-    /* ================= SEAMLESS UNIFIED COMBO BOX (INPUT + ▼ BUTTON) ================= */
+    /* ================= COMBO INPUT + DROPDOWN (会議選択・分類入力) ================= */
     .folder-combo-wrap {
-      flex: 1;
-      min-width: 0;
       position: relative;
       display: flex;
       align-items: stretch;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      background: #fff;
-      transition: border-color 0.15s, box-shadow 0.15s;
+      border: 1px solid var(--border-neutral);
+      border-radius: 6px;
+      background: var(--bg-surface);
+      min-width: 0;
     }
     .folder-combo-wrap:focus-within {
       border-color: var(--primary);
-      box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.14);
     }
     .folder-combo-wrap.sidebar-combo {
-      border-color: var(--border-neutral);
-      border-radius: 6px;
+      flex: 1;
     }
-    .folder-combo-wrap.sidebar-combo:focus-within {
-      border-color: var(--primary);
+    .folder-combo-wrap.modal-combo {
+      width: 100%;
+      height: 36px;
+      border-radius: 8px;
     }
     .folder-combo-wrap input {
       flex: 1;
       min-width: 0;
-      width: 100%;
-      border: none !important;
-      outline: none !important;
-      box-shadow: none !important;
+      border: none;
       background: transparent;
-      border-radius: 7px 0 0 7px;
+      outline: none;
       color: var(--text-primary);
-      font-family: inherit;
     }
     .folder-combo-wrap.sidebar-combo input {
-      padding: 5px 6px;
-      font-size: 11.5px;
-      border-radius: 5px 0 0 5px;
+      padding: 4px 4px 4px 6px;
+      font-size: 11px;
     }
     .folder-combo-wrap.modal-combo input {
-      padding: 8px 10px;
+      height: 100%;
+      padding: 0 8px;
       font-size: 12.5px;
     }
     .combo-dropdown-btn {
-      flex-shrink: 0;
       border: none;
       border-left: 1px solid var(--border-neutral);
       background: var(--bg-subtle);
       color: var(--text-secondary);
+      padding: 0 7px;
+      font-size: 9.5px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: background-color 0.15s, color 0.15s;
-    }
-    .folder-combo-wrap.sidebar-combo .combo-dropdown-btn {
-      width: 22px;
-      font-size: 9px;
-      border-radius: 0 5px 5px 0;
+      border-top-right-radius: 6px;
+      border-bottom-right-radius: 6px;
+      flex-shrink: 0;
     }
     .folder-combo-wrap.modal-combo .combo-dropdown-btn {
-      width: 30px;
-      font-size: 10px;
-      border-radius: 0 7px 7px 0;
+      padding: 0 10px;
+      font-size: 11px;
+      border-top-right-radius: 8px;
+      border-bottom-right-radius: 8px;
     }
     .combo-dropdown-btn:hover {
       background: var(--primary-light);
-      color: var(--primary);
+      color: var(--primary-hover);
     }
-
     .combo-dropdown-menu {
       position: absolute;
-      left: -1px;
-      min-width: calc(100% + 2px);
-      width: max-content;
-      max-width: 280px;
-      top: calc(100% + 4px);
+      top: calc(100% + 3px);
+      left: 0;
+      min-width: 195px;
+      max-width: 260px;
+      max-height: 220px;
+      overflow-y: auto;
       background: #fff;
       border: 1px solid var(--border);
       border-radius: 8px;
-      box-shadow: var(--shadow-lg);
-      max-height: 220px;
-      overflow-y: auto;
-      z-index: 120;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+      z-index: 60;
       display: none;
-      flex-direction: column;
       padding: 4px;
     }
+    .folder-combo-wrap.modal-combo .combo-dropdown-menu {
+      width: 100%;
+      min-width: 210px;
+    }
     .combo-dropdown-menu.open {
-      display: flex;
+      display: block;
     }
     .combo-dropdown-item {
-      padding: 7px 10px;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--text-primary);
-      border-radius: 5px;
-      cursor: pointer;
-      display: block;
+      width: 100%;
       text-align: left;
       background: transparent;
       border: none;
-      width: 100%;
-      font-family: inherit;
+      padding: 7px 9px;
+      font-size: 12px;
+      color: var(--text-primary);
+      border-radius: 6px;
+      cursor: pointer;
+      display: block;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -382,31 +387,12 @@
     .combo-dropdown-item:hover {
       background: var(--primary-light);
       color: var(--primary-hover);
-    }
-
-    .mini-btn {
-      padding: 5px 8px;
-      font-size: 11px;
-      font-weight: 600;
-      border-radius: 6px;
-      border: 1px solid var(--border-neutral);
-      background: var(--bg-subtle);
-      color: var(--text-primary);
-      cursor: pointer;
-      white-space: nowrap;
-      font-family: inherit;
-    }
-    .mini-btn:hover { background: #E2E8F0; }
-    .mini-btn.active {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
+      font-weight: 700;
     }
 
     .bulk-status-bar {
       display: flex;
       justify-content: space-between;
-      align-items: center;
       font-size: 10.5px;
       color: var(--text-secondary);
     }
@@ -417,275 +403,295 @@
       padding: 8px 10px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
     }
 
     .memo-card {
-      padding: 9px 11px;
-      border-radius: 9px;
       border: 1px solid var(--border-neutral);
-      background: #fff;
+      border-radius: 10px;
+      padding: 9px 10px;
+      background: var(--bg-surface);
       cursor: pointer;
       transition: all 0.15s;
       display: flex;
-      align-items: flex-start;
       gap: 8px;
+      align-items: flex-start;
     }
-    .memo-card:hover { border-color: #FDBA74; background: #FFFBF7; }
-    .memo-card.active {
-      border-color: var(--primary);
+    .memo-card:hover {
+      border-color: var(--border);
       background: var(--primary-light);
-      box-shadow: var(--shadow-sm);
+    }
+    .memo-card.active {
+      border: 1.5px solid var(--primary);
+      background: var(--primary-light);
     }
 
-    .memo-card-body { flex: 1; min-width: 0; }
+    .memo-card-body {
+      flex: 1;
+      min-width: 0;
+    }
+
     .memo-card-top {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: flex-start;
       gap: 6px;
       margin-bottom: 4px;
     }
+
     .memo-card-title {
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
       color: var(--text-primary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      line-height: 1.35;
+      word-break: break-all;
     }
+
     .folder-pill {
       font-size: 10px;
-      font-weight: 600;
-      padding: 1px 6px;
+      padding: 2px 6px;
       border-radius: 4px;
-      background: #F1F5F9;
-      color: var(--text-secondary);
+      background: var(--bg-subtle);
       border: 1px solid var(--border-neutral);
+      color: var(--text-secondary);
       white-space: nowrap;
       flex-shrink: 0;
     }
+
     .memo-card-meta-line {
+      font-size: 10.5px;
+      color: var(--text-secondary);
       display: flex;
       align-items: center;
       gap: 5px;
-      font-size: 10px;
-      font-weight: 500;
-      color: var(--text-secondary);
       margin-bottom: 4px;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .memo-card-bottom {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 10px;
-      color: var(--text-muted);
-    }
-    .editing-pill {
-      font-size: 10px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: var(--primary-tint);
-      color: var(--primary-hover);
-    }
-    .recording-pill {
-      font-size: 10px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: var(--danger);
-      color: #fff;
+      flex-wrap: wrap;
     }
 
-    /* ================= SIDEBAR DRIVE BOX ================= */
+    .memo-card-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+
+    .editing-pill {
+      background: var(--primary-soft);
+      color: var(--primary-hover);
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+    }
+    .recording-pill {
+      background: #FEE2E2;
+      color: var(--danger);
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+    }
+
+    /* Sidebar Google Drive Section */
     .sidebar-drive-box {
-      margin: 8px 10px 10px;
-      padding: 10px;
-      border: 1px solid var(--border-neutral);
-      border-radius: 10px;
+      padding: 10px 12px 12px;
+      border-top: 1px solid var(--border-neutral);
       background: var(--bg-subtle);
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 6px;
     }
+
     .drive-box-header {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       font-size: 11px;
       font-weight: 700;
       color: var(--text-primary);
     }
+
     .drive-status-text {
       font-size: 10.5px;
       font-weight: 600;
-      color: var(--text-muted);
+      color: var(--text-secondary);
     }
-    .drive-status-text.connected { color: var(--success); }
+    .drive-status-text.connected {
+      color: var(--success);
+    }
 
     .drive-open-btn {
       width: 100%;
-      padding: 6px 8px;
-      border-radius: 6px;
+      background: var(--bg-surface);
       border: 1px solid var(--border-neutral);
-      background: #fff;
-      font-size: 11px;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 11.5px;
       font-weight: 600;
       color: var(--text-primary);
       cursor: pointer;
       display: flex;
       align-items: center;
+      justify-content: center;
       gap: 5px;
     }
-    .drive-open-btn:hover { background: var(--primary-light); border-color: var(--border); }
+    .drive-open-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--border);
+    }
 
     .drive-sync-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 6px;
     }
+
     .drive-sync-btn {
-      padding: 6px 4px;
-      border-radius: 6px;
+      background: var(--bg-surface);
       border: 1px solid var(--border-neutral);
-      background: #fff;
-      font-size: 10.5px;
-      font-weight: 700;
+      border-radius: 6px;
+      padding: 6px 4px;
+      font-size: 11px;
+      font-weight: 600;
       color: var(--text-primary);
       cursor: pointer;
       text-align: center;
     }
-    .drive-sync-btn:hover:not(:disabled) { background: var(--primary-light); border-color: var(--primary); color: var(--primary-hover); }
-    .drive-sync-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .drive-sync-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--border);
+    }
 
     /* ================= MAIN WORKSPACE ================= */
     .main-area {
       flex: 1;
       overflow-y: auto;
-      padding: 14px 20px 32px;
+      padding: 12px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
       min-width: 0;
-      background: var(--bg-app);
     }
 
     .main-top-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 10px;
       gap: 8px;
       flex-wrap: wrap;
     }
 
     .outline-pill-btn {
-      padding: 5px 12px;
-      border-radius: 7px;
-      border: 1px solid var(--border-neutral);
-      background: #fff;
-      font-size: 11.5px;
-      font-weight: 600;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
       color: var(--text-primary);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 5px;
     }
-    .outline-pill-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .outline-pill-btn:hover {
+      background: var(--primary-light);
+    }
+    .outline-pill-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
 
     .storage-status-badge {
       font-size: 11px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      background: #fff;
-      border: 1px solid var(--border-neutral);
       padding: 4px 10px;
       border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      color: #065F46;
+      font-weight: 600;
     }
     .storage-status-badge.error {
-      background: var(--danger-light);
-      color: var(--danger);
+      background: #FEF2F2;
       border-color: #FECACA;
+      color: var(--danger);
     }
 
-    /* ================= RECOVERY / ALERT BANNERS ================= */
+    /* Recovery & Emergency Alert Banner */
     .alert-banner-box {
-      background: var(--warning-light);
-      border: 1px solid #FDE68A;
+      background: #FFFBEB;
+      border: 1.5px solid #F59E0B;
       border-radius: 10px;
       padding: 10px 14px;
-      margin-bottom: 12px;
       display: flex;
       flex-direction: column;
       gap: 8px;
       font-size: 12px;
     }
     .alert-banner-box.danger {
-      background: var(--danger-light);
-      border-color: #FECACA;
+      background: #FEF2F2;
+      border-color: var(--danger);
     }
 
-    /* ================= RECORDING CONTROL CARD ================= */
+    /* Recording Control Card */
     .rec-control-card {
       background: var(--bg-surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
+      border-radius: 12px;
       padding: 12px 14px;
-      box-shadow: var(--shadow-sm);
-      margin-bottom: 16px;
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 10px;
+      box-shadow: 0 1px 3px rgba(249, 115, 22, 0.05);
     }
 
     .rec-title-row {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       flex-wrap: wrap;
     }
+
     .rec-section-label {
-      font-size: 12.5px;
-      font-weight: 800;
-      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
       white-space: nowrap;
     }
+
     .rec-title-input {
       flex: 1;
       min-width: 180px;
-      padding: 7px 12px;
       border: 1px solid var(--border-neutral);
       border-radius: 8px;
-      background: var(--bg-subtle);
+      padding: 6px 10px;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 600;
       color: var(--text-primary);
-      font-family: inherit;
+      background: var(--bg-surface);
+      outline: none;
     }
-    .rec-title-input:focus { outline: none; border-color: var(--primary); background: #fff; }
+    .rec-title-input:focus {
+      border-color: var(--primary);
+    }
 
     .preset-quick-btn {
-      padding: 6px 11px;
-      border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--primary-light);
       color: var(--primary-hover);
+      border-radius: 8px;
+      padding: 6px 10px;
       font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
       white-space: nowrap;
     }
-    .preset-quick-btn:hover { background: var(--primary-tint); }
+    .preset-quick-btn:hover {
+      background: var(--primary-soft);
+    }
 
+    /* Meeting Meta Strip */
     .meeting-meta-strip {
       display: flex;
       flex-direction: column;
@@ -708,15 +714,21 @@
       align-items: center;
       gap: 4px;
       font-weight: 600;
+      color: var(--text-primary);
     }
     .attendee-grp-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
       background: #fff;
       border: 1px solid var(--border);
-      color: var(--primary-hover);
+      color: var(--text-primary);
       padding: 1px 7px;
       border-radius: 5px;
       font-size: 10.5px;
-      font-weight: 600;
+    }
+    .attendee-grp-badge strong {
+      color: var(--primary-hover);
     }
 
     .rec-transport-row {
@@ -727,501 +739,583 @@
     }
 
     .rec-btn-start {
-      padding: 7px 14px;
-      border-radius: 8px;
-      border: none;
       background: var(--primary);
       color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
       font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       white-space: nowrap;
-      font-family: inherit;
     }
-    .rec-btn-start:hover:not(:disabled) { background: var(--primary-hover); }
-    .rec-btn-start.recording { background: var(--danger); }
-    .rec-btn-start:disabled { opacity: 0.55; cursor: not-allowed; }
+    .rec-btn-start:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+    .rec-btn-start:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    .rec-btn-start.recording {
+      background: var(--danger);
+    }
 
     .rec-btn-pause {
-      padding: 7px 12px;
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-neutral);
       border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--primary-light);
-      color: var(--primary-hover);
+      padding: 8px 12px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
-      font-family: inherit;
     }
-    .rec-btn-pause:disabled { opacity: 0.45; cursor: not-allowed; }
+    .rec-btn-pause:not(:disabled) {
+      color: var(--text-primary);
+    }
+    .rec-btn-pause:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .mic-mode-select {
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      outline: none;
+    }
 
     .dark-status-bar {
       flex: 1;
-      min-width: 220px;
-      height: 34px;
+      min-width: 180px;
+      height: 36px;
       background: var(--dark-bar);
-      color: #fff;
+      border: 1px solid var(--dark-bar-border);
       border-radius: 8px;
       padding: 0 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      color: #F9FAFB;
     }
+
     .dark-status-text {
       font-size: 11.5px;
-      font-weight: 700;
-      color: #F8FAFC;
+      font-weight: 600;
+      color: #D1D5DB;
       white-space: nowrap;
     }
+
     .dark-wave-wrap {
       flex: 1;
       display: flex;
       align-items: center;
-      justify-content: flex-end;
-      gap: 2px;
-      height: 18px;
-      max-width: 140px;
+      justify-content: center;
+      gap: 3px;
+      height: 20px;
+      overflow: hidden;
     }
+
     .wave-bar {
-      width: 3px;
+      width: 2.5px;
       height: 2px;
-      background: #64748B;
+      background: #4B5563;
       border-radius: 2px;
       transition: height 0.08s ease;
     }
-    .wave-bar.active { background: #FB923C; }
-    .dark-timer {
-      font-size: 12px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: #fff;
+    .wave-bar.active {
+      background: var(--primary);
     }
 
-    .mic-mode-select {
-      padding: 6px 8px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #fff;
-      color: var(--text-primary);
-      font-size: 11px;
+    .dark-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
       font-weight: 700;
-      font-family: inherit;
+      color: #FFFFFF;
+      white-space: nowrap;
     }
 
     .rt-toggle-box {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 10px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-neutral);
+      background: var(--bg-surface);
       border-radius: 8px;
-      background: var(--primary-light);
+      padding: 4px 10px;
       font-size: 11px;
-      font-weight: 700;
-      color: var(--primary-hover);
+      font-weight: 600;
+      color: var(--text-primary);
       cursor: pointer;
-      line-height: 1.2;
       user-select: none;
+      line-height: 1.2;
     }
-    .rt-toggle-box input { accent-color: var(--primary); width: 14px; height: 14px; }
+    .rt-toggle-box input {
+      accent-color: var(--primary);
+      width: 14px;
+      height: 14px;
+    }
 
     .rec-audio-row {
       display: flex;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
     }
-    .rec-audio-row audio {
+
+    audio#audioPlayer {
       flex: 1;
       height: 36px;
-      min-width: 200px;
-      border-radius: 999px;
-    }
-    .audio-drive-btn {
-      padding: 7px 14px;
       border-radius: 8px;
-      border: none;
-      background: #FDBA74;
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
+      outline: none;
+    }
+
+    .audio-drive-btn {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-neutral);
+      color: var(--text-secondary);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
-      font-family: inherit;
     }
-    .audio-drive-btn:not(:disabled) { background: var(--primary); }
-    .audio-drive-btn:not(:disabled):hover { background: var(--primary-hover); }
-    .audio-drive-btn:disabled { cursor: not-allowed; opacity: 0.85; }
+    .audio-drive-btn:not(:disabled) {
+      color: var(--primary-hover);
+      border-color: var(--border);
+      background: var(--primary-light);
+    }
+    .audio-drive-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
 
-    /* ================= 4 CONNECTED TABS (2-LINE, FIXED HEIGHT) ================= */
+    /* ================= 4 FOLDER TABS (二行表示・高さ42px統一) ================= */
     .folder-tabs {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 4px;
-      align-items: stretch;
-      position: relative;
-      z-index: 2;
-      margin-bottom: -1px;
+      margin-bottom: -11px;
+      z-index: 5;
+      padding: 0 2px;
     }
+
     .folder-tab-btn {
       height: 42px;
-      padding: 4px 4px;
-      border-radius: 10px 10px 0 0;
+      background: #F3F4F6;
       border: 1px solid var(--border-neutral);
-      background: #F1F5F9;
-      color: var(--text-secondary);
+      border-bottom: none;
+      border-top-left-radius: 10px;
+      border-top-right-radius: 10px;
+      padding: 4px 4px;
       font-size: 11.5px;
       font-weight: 700;
-      line-height: 1.22;
+      line-height: 1.2;
+      color: var(--text-secondary);
       cursor: pointer;
+      text-align: center;
       display: flex;
       align-items: center;
       justify-content: center;
-      text-align: center;
-      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
-      font-family: inherit;
-      word-break: keep-all;
+      transition: all 0.15s;
     }
-    .folder-tab-btn:hover { background: #FFF7ED; color: var(--primary); }
+    .folder-tab-btn:hover {
+      background: var(--primary-light);
+      color: var(--text-primary);
+    }
     .folder-tab-btn.active {
       background: var(--bg-surface);
       color: var(--primary);
-      border-color: var(--primary);
-      border-bottom-color: var(--bg-surface);
+      border-color: var(--border);
+      border-bottom: 2px solid var(--bg-surface);
     }
 
-    /* ================= TAB CONTENT PANEL ================= */
+    /* ================= TAB CONTENT CARD ================= */
     .tab-card-container {
       background: var(--bg-surface);
-      border: 1px solid var(--primary);
-      border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-      padding: 18px 20px;
-      box-shadow: var(--shadow-sm);
-      min-height: 320px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 360px;
     }
 
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      height: 100%;
+    }
+    .tab-panel.active {
+      display: flex;
+    }
 
     .panel-header-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
+      gap: 8px;
       flex-wrap: wrap;
+      margin-bottom: 12px;
     }
+
     .panel-heading {
-      font-size: 13.5px;
-      font-weight: 800;
-      color: var(--primary);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
     }
+
     .panel-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
     .btn-orange {
-      padding: 7px 14px;
-      border-radius: 8px;
-      border: none;
       background: var(--primary);
       color: #fff;
-      font-size: 12px;
+      border: none;
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      font-family: inherit;
-      white-space: nowrap;
+      gap: 4px;
     }
-    .btn-orange:hover:not(:disabled) { background: var(--primary-hover); }
-    .btn-orange:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-orange:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+    .btn-orange:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
 
     .btn-outline {
-      padding: 7px 13px;
-      border-radius: 8px;
-      border: 1px solid var(--border-neutral);
-      background: #fff;
+      background: var(--bg-surface);
       color: var(--text-primary);
-      font-size: 12px;
-      font-weight: 700;
+      border: 1px solid var(--border-neutral);
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 600;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-family: inherit;
       white-space: nowrap;
     }
-    .btn-outline:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
-    .btn-outline:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .memo-name-field-group {
-      margin-bottom: 14px;
-    }
-    .field-sub-label {
-      display: block;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--text-secondary);
-      margin-bottom: 5px;
-    }
-    .memo-name-box {
-      width: 100%;
-      padding: 9px 12px;
-      border: 1px solid var(--border-neutral);
-      border-radius: 8px;
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--text-primary);
-      background: #fff;
-      font-family: inherit;
-    }
-    .memo-name-box:focus { outline: none; border-color: var(--primary); }
-
-    .helper-hint-text {
-      font-size: 11.5px;
-      color: var(--text-secondary);
-      line-height: 1.6;
-      margin-bottom: 12px;
-    }
-
-    /* ================= CHUNK PROGRESS / PART RECOVERY BAR ================= */
-    .chunk-status-panel {
+    .btn-outline:hover:not(:disabled) {
       background: var(--primary-light);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
-      display: none;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .chunk-status-panel.visible { display: flex; }
-    .chunk-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .chunk-chip {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 9px;
-      border-radius: 6px;
-      border: 1px solid var(--border-neutral);
-      background: #fff;
-      color: var(--text-secondary);
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .chunk-chip.done { background: var(--success-light); color: #047857; border-color: #A7F3D0; }
-    .chunk-chip.running { background: #FEF3C7; color: #B45309; border-color: #FDE68A; }
-    .chunk-chip.failed { background: var(--danger-light); color: var(--danger); border-color: #FECACA; cursor: pointer; }
-
-    /* ================= TRANSCRIPT CARDS ================= */
-    .transcript-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .utterance-card {
-      background: var(--bg-subtle);
-      border: 1px solid var(--border-neutral);
-      border-radius: 10px;
-      padding: 10px 14px;
-      display: flex;
-      gap: 10px;
-      align-items: flex-start;
-    }
-    .utterance-card:hover { border-color: #FDBA74; background: #FFFBF7; }
-    .utterance-card.uncertain {
-      border-color: #FCD34D;
-      background: #FFFBEB;
-    }
-
-    .speaker-badge {
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: var(--primary-tint);
-      color: var(--primary-hover);
-      font-size: 11px;
-      font-weight: 700;
-      border: 1px solid transparent;
-      width: 96px;
-      font-family: inherit;
-    }
-    .speaker-badge:focus { outline: none; border-color: var(--primary); background: #fff; }
-
-    .ts-chip {
-      font-size: 11px;
-      font-family: monospace;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: #E2E8F0;
-      color: var(--text-secondary);
-      cursor: pointer;
-    }
-    .ts-chip:hover { background: var(--primary-tint); color: var(--primary-hover); }
-
-    .utterance-text {
-      flex: 1;
-      font-size: 13.5px;
-      line-height: 1.65;
-      color: var(--text-primary);
-      outline: none;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    .interim-banner {
-      padding: 10px 14px;
-      border-radius: 8px;
-      background: var(--primary-light);
-      border: 1px dashed var(--primary);
-      color: var(--primary-hover);
-      font-size: 13px;
-      margin-bottom: 10px;
-      display: none;
-    }
-    .interim-banner.visible { display: block; }
-
-    .rich-textarea {
-      width: 100%;
-      min-height: 260px;
-      padding: 12px 14px;
-      border: 1px solid var(--border-neutral);
-      border-radius: 10px;
-      font-family: inherit;
-      font-size: 13.5px;
-      line-height: 1.75;
-      color: var(--text-primary);
-      resize: vertical;
-    }
-    .rich-textarea:focus { outline: none; border-color: var(--primary); }
-
-    .compare-box {
-      margin-top: 16px;
-      padding: 12px;
-      border: 1px solid var(--border-neutral);
-      border-radius: 10px;
-      background: var(--bg-subtle);
-    }
-    .compare-grid-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      padding: 9px 10px;
-      background: #fff;
-      border: 1px solid var(--border-neutral);
-      border-radius: 8px;
-      font-size: 12px;
-    }
-
-    .policy-inline-box {
-      background: var(--primary-light);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+      border-color: var(--border);
     }
 
     .stale-badge {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: #FEF3C7;
+      background: #FFFBEB;
+      border: 1px solid #FCD34D;
       color: #B45309;
-      border: 1px solid #FDE68A;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
     }
 
-    /* ================= MODALS & TOAST ================= */
+    .memo-name-field-group {
+      margin-bottom: 12px;
+    }
+
+    .field-sub-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .memo-name-box {
+      width: 100%;
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      outline: none;
+    }
+    .memo-name-box:focus {
+      border-color: var(--primary);
+    }
+
+    .helper-hint-text {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: 10px;
+    }
+
+    /* Chunk Progress Grid for Long Audio */
+    .chunk-status-panel {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--primary-light);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .chunk-status-panel.visible {
+      display: flex;
+    }
+    .chunk-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .chunk-chip {
+      font-size: 10.5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-neutral);
+      background: #fff;
+      font-weight: 600;
+    }
+    .chunk-chip.done {
+      background: #ECFDF5;
+      border-color: #A7F3D0;
+      color: #065F46;
+    }
+    .chunk-chip.running {
+      background: #FFF7ED;
+      border-color: var(--primary);
+      color: var(--primary-hover);
+    }
+    .chunk-chip.failed {
+      background: #FEF2F2;
+      border-color: #FECACA;
+      color: var(--danger);
+      cursor: pointer;
+    }
+
+    /* Transcript List & Utterance Cards */
+    .transcript-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .utterance-card {
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: var(--bg-subtle);
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .utterance-card.uncertain {
+      border-color: #FCD34D;
+      background: #FFFBEB;
+    }
+
+    .speaker-badge {
+      background: var(--primary-soft);
+      color: var(--primary-hover);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      width: 96px;
+      text-align: center;
+      outline: none;
+    }
+
+    .ts-chip {
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--primary);
+      background: var(--primary-light);
+      padding: 2px 6px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .ts-chip:hover {
+      background: var(--primary-soft);
+    }
+
+    .utterance-text {
+      flex: 1;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-primary);
+      outline: none;
+      min-height: 20px;
+    }
+
+    .interim-banner {
+      background: var(--primary-light);
+      border: 1px dashed var(--primary);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      color: var(--primary-hover);
+      margin-bottom: 10px;
+      display: none;
+    }
+    .interim-banner.visible {
+      display: block;
+    }
+
+    .rich-textarea {
+      width: 100%;
+      flex: 1;
+      min-height: 240px;
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--text-primary);
+      resize: vertical;
+      outline: none;
+    }
+    .rich-textarea:focus {
+      border-color: var(--primary);
+    }
+
+    .compare-box {
+      margin-top: 12px;
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      padding: 10px;
+      background: var(--bg-subtle);
+    }
+    .compare-grid-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 7px;
+      background: #fff;
+      border: 1px solid var(--border-neutral);
+      border-radius: 6px;
+      font-size: 12px;
+    }
+
+    .policy-inline-box {
+      background: var(--primary-light);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    /* ================= MODALS ================= */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.5);
-      backdrop-filter: blur(2px);
+      background: rgba(17, 24, 39, 0.45);
       display: none;
       align-items: center;
       justify-content: center;
       z-index: 100;
-      padding: 14px;
+      padding: 16px;
     }
-    .modal-backdrop.open { display: flex; }
+    .modal-backdrop.open {
+      display: flex;
+    }
 
     .modal {
-      background: #fff;
-      border-radius: var(--radius-lg);
+      background: var(--bg-surface);
+      border-radius: 14px;
       width: 100%;
       max-width: 680px;
       max-height: 90vh;
-      overflow-y: auto;
-      box-shadow: var(--shadow-lg);
-      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
     }
+
     .modal-header {
-      padding: 14px 18px;
+      padding: 14px 16px;
       border-bottom: 1px solid var(--border-neutral);
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
-    .modal-header h2 { font-size: 15px; font-weight: 800; color: var(--primary); }
-    .modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
-    .modal-footer { padding: 12px 18px; border-top: 1px solid var(--border-neutral); display: flex; justify-content: flex-end; gap: 8px; background: var(--bg-subtle); }
-
-    .form-group { display: flex; flex-direction: column; gap: 5px; }
-    .form-group label { font-size: 12px; font-weight: 700; color: var(--text-primary); }
-    .form-group small { font-size: 11px; color: var(--text-secondary); line-height: 1.5; }
-    .form-control {
-      padding: 8px 11px;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      font-size: 12.5px;
-      font-family: inherit;
-      width: 100%;
-    }
-    .form-control:focus { outline: none; border-color: var(--primary); }
-
-    .glossary-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 11.5px;
-    }
-    .glossary-table th, .glossary-table td {
-      border: 1px solid var(--border-neutral);
-      padding: 5px 7px;
-      text-align: left;
-    }
-    .glossary-table th {
-      background: var(--bg-subtle);
+    .modal-header h2 {
+      font-size: 14.5px;
       font-weight: 700;
-      color: var(--text-secondary);
     }
 
-    .att-group-card {
-      border: 1px solid var(--border-neutral);
-      border-radius: 9px;
-      padding: 8px 10px;
-      background: var(--bg-subtle);
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .form-group label {
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .form-group small {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .form-control {
+      width: 100%;
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    input.form-control,
+    select.form-control {
+      height: 36px;
+    }
+    .form-control:focus {
+      border-color: var(--primary);
+    }
+
+    /* 出席者グループカード */
+    .att-group-card {
+      border: 1px solid var(--border);
+      background: var(--primary-light);
+      border-radius: 9px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
     .att-group-header {
       display: flex;
@@ -1232,125 +1326,123 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+      min-height: 24px;
     }
     .att-member-chip {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 4px 9px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
+      gap: 4px;
       background: #fff;
+      border: 1px solid var(--border-neutral);
+      border-radius: 6px;
+      padding: 3px 8px;
       font-size: 11.5px;
-      font-weight: 600;
-      color: var(--text-primary);
       cursor: pointer;
       user-select: none;
     }
-    .att-member-chip input[type="checkbox"] {
-      accent-color: var(--primary);
-      width: 13px;
-      height: 13px;
-      cursor: pointer;
-    }
     .att-member-chip.checked {
-      background: var(--primary-light);
       border-color: var(--primary);
+      background: var(--primary-soft);
       color: var(--primary-hover);
+      font-weight: 700;
+    }
+    .att-member-chip input {
+      accent-color: var(--primary);
     }
 
+    /* 構造化用語辞書テーブル */
+    .glossary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    .glossary-table th,
+    .glossary-table td {
+      border: 1px solid var(--border-neutral);
+      padding: 5px 6px;
+      text-align: left;
+    }
+    .glossary-table th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .modal-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-neutral);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Toast */
     .toast-container {
       position: fixed;
-      bottom: 16px;
-      right: 16px;
+      bottom: 18px;
+      right: 18px;
       z-index: 200;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
     .toast {
-      background: #18181B;
+      background: #1F2937;
       color: #fff;
-      padding: 10px 15px;
+      padding: 9px 14px;
       border-radius: 8px;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
-      box-shadow: var(--shadow-lg);
-      border-left: 4px solid var(--primary);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+      max-width: 340px;
+      line-height: 1.45;
     }
 
     .spinner {
       width: 13px;
       height: 13px;
-      border: 2px solid rgba(255,255,255,0.35);
+      border: 2px solid rgba(255,255,255,0.4);
       border-top-color: #fff;
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
       display: inline-block;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
 
+    /* ================= MOBILE RESPONSIVE ================= */
     .sidebar-overlay {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.4);
-      z-index: 35;
+      background: rgba(0,0,0,0.4);
+      z-index: 20;
+    }
+    .sidebar-overlay.open {
+      display: block;
     }
 
-    /* ================= MOBILE PORTRAIT OPTIMIZATION ================= */
     @media (max-width: 820px) {
       .sidebar {
         position: fixed;
+        top: 52px;
+        bottom: 0;
         left: 0;
-        top: 54px;
-        height: calc(100vh - 54px);
-        height: calc(100dvh - 54px);
-        width: 86vw;
-        max-width: 315px;
         transform: translateX(-100%);
-        box-shadow: var(--shadow-lg);
+        width: 280px !important;
       }
-      .sidebar.open { transform: translateX(0); }
-      .sidebar.collapsed { width: 86vw; transform: translateX(-100%); }
-      .sidebar-overlay.open { display: block; }
-
-      .main-area { padding: 10px 10px 28px; }
-      .rec-control-card { padding: 10px 12px; gap: 8px; }
-      .rec-title-row { gap: 6px; }
-      .rec-title-input { min-width: 0; font-size: 12.5px; }
-
-      .rec-transport-row { gap: 6px; }
-      .rec-btn-start, .rec-btn-pause { flex: 1; justify-content: center; padding: 8px 10px; font-size: 12px; }
-      .dark-status-bar { flex: 1 1 100%; order: 3; height: 32px; }
-      .rt-toggle-box { order: 2; padding: 5px 8px; font-size: 10.5px; }
-
-      .rec-audio-row audio { flex: 1 1 100%; width: 100%; }
-      .audio-drive-btn { flex: 1; text-align: center; }
-
-      .folder-tabs {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 3px;
+      .sidebar.open {
+        transform: translateX(0);
       }
-      .folder-tab-btn {
-        height: 42px;
-        padding: 3px 2px;
-        font-size: 10.5px;
-        line-height: 1.18;
+      .compare-grid-row {
+        grid-template-columns: 1fr;
       }
-
-      .tab-card-container { padding: 12px; border-radius: 0 0 10px 10px; }
-      .panel-header-row { flex-direction: column; align-items: stretch; gap: 8px; }
-      .panel-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
-      .panel-actions button, .panel-actions select { justify-content: center; padding: 7px 6px; font-size: 11px; }
-
-      .utterance-card { flex-direction: column; gap: 6px; padding: 9px 11px; }
-      .compare-grid-row { grid-template-columns: 1fr; }
-      .rich-textarea { min-height: 220px; font-size: 13px; }
+      .wake-badge {
+        display: none;
+      }
     }
   </style>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <header class="app-topbar">
@@ -1427,6 +1519,10 @@
           <button class="drive-sync-btn" id="saveHistoryDriveBtn">ドライブへ一括保存</button>
           <button class="drive-sync-btn" id="loadHistoryDriveBtn">ドライブから復元</button>
         </div>
+        <div class="drive-sync-grid">
+          <button class="drive-sync-btn" id="sidebarPullSettingsBtn" title="Drive上の会議・用語辞書を一方的に読み込み">📥 会議・用語読込</button>
+          <button class="drive-sync-btn" id="sidebarSyncSettingsBtn" title="端末とDriveの会議・用語辞書を双方向同期">☁️ 会議・用語同期</button>
+        </div>
       </div>
     </aside>
 
@@ -1435,7 +1531,7 @@
         <button class="outline-pill-btn" id="mainNewMemoBtn">＋ 新規録音（次の会議へ）</button>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <span class="storage-status-badge" id="indexedDbStatusBadge">💾 端末永続保存: 待機中</span>
-          <button class="outline-pill-btn" id="exportMdBtn">⬇️ MD出力</button>
+          <button class="outline-pill-btn" id="exportMdBtn" title="議事録・文字起こしをMarkdown(.md)ファイルでダウンロード">⬇️ MD出力</button>
         </div>
       </div>
 
@@ -1671,7 +1767,7 @@
             <input type="password" class="form-control" id="geminiApiKeyInput" placeholder="AIzaSy..." style="flex:1;">
             <button type="button" class="mini-btn" id="verifyModelsBtn">🔍 利用可能モデル確認</button>
           </div>
-          <small id="availableModelsInfoText">※APIキーは端末内（sessionStorage/localStorage選択可）にのみ保持され、Google Driveへは送信されません。</small>
+          <small id="availableModelsInfoText">※APIキーは端末内にのみ保持され、Google Driveへは送信されません。</small>
         </div>
 
         <div class="form-group">
@@ -1720,7 +1816,10 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <input type="text" class="form-control" id="oauthClientIdInput" placeholder="xxxx.apps.googleusercontent.com" style="flex:1;min-width:200px;">
             <button type="button" class="btn-orange" id="googleSignInBtn">🔐 ログイン</button>
-            <button type="button" class="btn-outline" id="syncSettingsDriveBtn" title="用語辞書・会議マスタをDriveと双方向同期">☁️ 用語・会議マスタDrive同期</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+            <button type="button" class="btn-outline" id="pullSettingsDriveBtn" title="Googleドライブ上のsettings.jsonを一方的に読み込み、ローカルの用語・会議マスタを上書き更新します">📥 Driveから読込（上書き）</button>
+            <button type="button" class="btn-outline" id="syncSettingsDriveBtn" title="端末とDriveの用語辞書・会議マスタを双方向マージ同期します">☁️ Drive双方向同期</button>
           </div>
           <small id="googleAuthDetailText">マイドライブ直下の「TT_VoiceNote_AI」フォルダへ音声・文字起こし・議事録・設定（settings.json）を一元保存します。</small>
         </div>
@@ -1745,7 +1844,7 @@
         <button class="mini-btn" id="closeMeetingInfoModalBtn">✕</button>
       </div>
       <div class="modal-body">
-        <div style="display:grid;grid-template-columns:190px 1fr;gap:8px;">
+        <div style="display:grid;grid-template-columns:190px 1fr;gap:8px;align-items:start;">
           <div class="form-group">
             <label>フォルダ分類（会議選択）</label>
             <div class="folder-combo-wrap modal-combo" id="modalFolderComboWrap">
@@ -1857,7 +1956,7 @@
       } catch (e) {}
     })();
 
-    // ================= CONSTANTS & SELF-DIAGNOSTICS (① API URL VALIDATION) =================
+    // ================= CONSTANTS & SELF-DIAGNOSTICS =================
     const STORAGE_KEY = 'tt_voicenote_memos_v2';
     const LEGACY_STORAGE_KEYS = ['tt_voicenote_memos_v1', 'tt_voicenote_memos'];
     const SETTINGS_KEY = 'tt_voicenote_settings_v2';
@@ -1941,7 +2040,6 @@
       }
     ];
 
-    // ㉔ 正常な相づち（「はい」「ええ」等）は削除しない。動画定型ハルシネーションのみ除外
     const HALLUCINATION_PATTERNS = [
       /^ご視聴ありがとうございました[。！!]?$/,
       /^チャンネル登録[・、]?高評価よろしくお願いします[。！!]?$/,
@@ -1950,7 +2048,7 @@
       /^おやすみなさい[。！!]?$/
     ];
 
-    // ================= INDEXEDDB PERSISTENCE ENGINE (④⑤⑥ 録音ID分離・トランザクション完了保証) =================
+    // ================= INDEXEDDB PERSISTENCE ENGINE =================
     let dbPromise = null;
     let isIdbAvailable = true;
 
@@ -2108,7 +2206,6 @@
       });
     }
 
-    // ⑥ メモ単位差分更新 & トランザクション完了保証
     async function idbUpsertMemoRecord(memo) {
       const db = await openVoiceNoteDB();
       return new Promise((resolve, reject) => {
@@ -2142,7 +2239,7 @@
       } catch (e) { return []; }
     }
 
-    // ================= MULTI-TAB SYNC (⑥ BroadcastChannel) =================
+    // ================= MULTI-TAB SYNC =================
     const tabId = 'tab_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     let syncChannel = null;
     try {
@@ -2189,13 +2286,13 @@
 
     // ================= STATE VARIABLES =================
     let memos = [];
-    let deletedMemoTombstones = {}; // { [memoId]: isoString }
+    let deletedMemoTombstones = {};
     let currentMemoId = null;
     let settings = {
       schemaVersion: 5,
       geminiApiKey: '',
       gasUrl: DEFAULT_OAUTH_CLIENT_ID,
-      glossaryEntries: [], // ㉑ 構造化用語辞書 [{ id, term, reading, aliases, category, scopeFolder, mode, updatedAt }]
+      glossaryEntries: [],
       deletedGlossaryIds: {},
       settingsUpdatedAt: new Date(0).toISOString(),
       presets: [...DEFAULT_PRESETS],
@@ -2211,15 +2308,15 @@
     let googleAccessToken = null;
     let googleTokenExpiresAt = 0;
     let cachedDriveFolderId = null;
-    let authInFlightPromise = null; // ㊷ 認証キュー一元化
+    let authInFlightPromise = null;
 
-    // 録音状態（②③⑦⑧⑨⑩ 録音ID分離・連打防止・異常終了保護）
+    // 録音状態
     let mediaRecorder = null;
     let activeStream = null;
     let recordingMemoId = null;
     let activeRecordingId = null;
     let liveChunkSeq = 0;
-    let liveChunksMemory = []; // { seq, blob, savedToIdb }
+    let liveChunksMemory = [];
     let recordingMimeType = '';
     let isStartingRecording = false;
     let isRecording = false;
@@ -2234,7 +2331,7 @@
     let analyser = null;
     let visualizerRaf = null;
 
-    // リアルタイム文字起こし状態（㉗〜㉓ 専用キュー・世代ID管理）
+    // リアルタイム文字起こし状態
     let recognition = null;
     let recognitionSessionGen = 0;
     let isSpeechApiSupported = ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
@@ -2243,7 +2340,7 @@
     let lastRtProcessedChunkSeq = 0;
     let lastRealtimeAutoSaveAt = 0;
 
-    // 表示中音声状態（⑤ 世代番号＆所属ID照合）
+    // 表示中音声状態
     let audioLoadGeneration = 0;
     let activeDisplayAudioUrl = null;
     let activeDisplayAudioBlob = null;
@@ -2251,10 +2348,10 @@
     let activeDisplayAudioRecordingId = null;
     let activeDisplayAudioFilename = '';
 
-    // 保存失敗時のメモリ退避バッファ（③）
-    let emergencyUnsavedAudio = null; // { memoId, recordingId, blob, filename, mimeType }
+    // 保存失敗時のメモリ退避バッファ
+    let emergencyUnsavedAudio = null;
 
-    // AI処理排他制御（㉑㉒ メモID単位の排他ロック）
+    // AI処理排他制御
     const activeTranscriptionJobs = new Set();
     const activeMergeJobs = new Set();
     const activeSummaryJobs = new Set();
@@ -2342,7 +2439,7 @@
     const summaryTemplateSelect = document.getElementById('summaryTemplateSelect');
     const tabSummaryPolicyInput = document.getElementById('tabSummaryPolicyInput');
 
-    // ================= INITIALIZATION & LEGACY MIGRATION (㊼㊽) =================
+    // ================= INITIALIZATION & LEGACY MIGRATION =================
     async function init() {
       await checkStorageQuotaWarning();
       loadSettings();
@@ -2378,8 +2475,8 @@
         reading: String(raw.reading || '').trim(),
         aliases: String(raw.aliases || '').trim(),
         category: String(raw.category || '専門用語').trim(),
-        scopeFolder: String(raw.scopeFolder || '').trim(), // 空なら共通辞書
-        mode: raw.mode === 'exact' ? 'exact' : 'context', // context: 文脈依存優先 / exact: 確定置換
+        scopeFolder: String(raw.scopeFolder || '').trim(),
+        mode: raw.mode === 'exact' ? 'exact' : 'context',
         updatedAt: raw.updatedAt || new Date().toISOString()
       };
     }
@@ -2424,7 +2521,6 @@
         if (savedRaw) {
           const parsed = JSON.parse(savedRaw);
           settings = { ...settings, ...parsed, schemaVersion: 5 };
-          // 旧テキスト形式辞書からの自動マイグレーション
           if (!Array.isArray(settings.glossaryEntries)) settings.glossaryEntries = [];
           if (parsed.customGlossary && typeof parsed.customGlossary === 'string') {
             parsed.customGlossary.split(/[\n,、]+/).map(s => s.trim()).filter(Boolean).forEach(t => {
@@ -2480,7 +2576,6 @@
       settings.gasUrl = document.getElementById('oauthClientIdInput').value.trim() || DEFAULT_OAUTH_CLIENT_ID;
       settings.settingsUpdatedAt = new Date().toISOString();
 
-      // セキュリティ配慮：localStorageにはAPIキーを保存せずsessionStorageへ退避するオプションも両立（リロード利便性のため端末ローカルのみ保持、Driveには絶対送信しない）
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
       notifyOtherTabs({ type: 'settings_updated' });
       cachedDriveFolderId = null;
@@ -2611,7 +2706,6 @@
       } catch (e) {}
     }
 
-    // ④ 異常終了からの復旧：既存録音を上書きせず、利用者が採用・保存・削除を選択できるようにする
     async function checkInterruptedRecordingsForRecovery() {
       const orphanChunks = await idbGetAllOrphanLiveChunks();
       if (!orphanChunks || orphanChunks.length === 0) return;
@@ -2794,13 +2888,12 @@
       return lines.length > 0 ? lines.join(' / ') : '未登録';
     }
 
-    // ㉑㉒ 文脈依存優先の高度用語辞書プロンプト構築（強制置換による誤変換を防止）
     function getApplicableGlossaryEntries(memo = null) {
       const folder = (memo?.folder || '').trim();
       return (settings.glossaryEntries || []).filter(e => {
         if (!e.term) return false;
-        if (!e.scopeFolder) return true; // 共通辞書
-        return e.scopeFolder === folder; // 会議・プロジェクト別辞書
+        if (!e.scopeFolder) return true;
+        return e.scopeFolder === folder;
       });
     }
 
@@ -2830,7 +2923,6 @@
 ${lines.join('\n')}\n`;
     }
 
-    // ㉒ 「確定置換(exact)」指定の用語のみ機械置換し、「文脈依存(context)」はAI判断に委ねる
     function applyExactGlossaryReplacements(text, memo = null) {
       if (!text) return text;
       let result = text;
@@ -2961,7 +3053,6 @@ ${lines.join('\n')}\n`;
       renderSidebar();
     }
 
-    // ⑤ 世代番号＆所属メモID・録音ID一致確認付きの音声ロード（Drive音声の自動復元にも対応）
     async function loadAudioForDisplayedMemo(memo) {
       const generation = ++audioLoadGeneration;
       const targetMemoId = memo ? memo.id : null;
@@ -2984,7 +3075,6 @@ ${lines.join('\n')}\n`;
         let audioRec = await idbLoadLatestAudioForMemo(targetMemoId, memo.currentRecordingId);
         if (generation !== audioLoadGeneration || currentMemoId !== targetMemoId) return;
 
-        // ㊺ ローカルに音声がなくDrive上に音声が存在する場合は自動復元を試行
         if ((!audioRec || !audioRec.blob || audioRec.blob.size === 0) && memo.driveAudioFileId && isGoogleSignedIn()) {
           indexedDbStatusBadge.textContent = '☁️ Googleドライブから音声を自動復元中...';
           try {
@@ -3025,7 +3115,6 @@ ${lines.join('\n')}\n`;
       }
     }
 
-    // ⑩ 録音状態・録音確定中・対象メモID・AI処理状態を総合確認してボタン制御
     function syncAudioBarState() {
       const memo = getCurrentMemo();
       const hasValidLocal = Boolean(
@@ -3044,7 +3133,7 @@ ${lines.join('\n')}\n`;
       transcribeAudioBtn.textContent = isBusy ? '解析中...' : '文字起こし';
     }
 
-    // ================= CONTINUOUS RECORDING (②③⑦⑧⑨⑱ 排他制御・モード別前処理・完全性保証) =================
+    // ================= CONTINUOUS RECORDING =================
     function getSupportedAudioMimeType() {
       const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
       if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
@@ -3092,7 +3181,6 @@ ${lines.join('\n')}\n`;
       }
     }
 
-    // ⑨ 異常発生時の共通安全クリーンアップ処理
     async function emergencyCleanupRecordingState(reasonMsg = '') {
       clearInterval(timerInterval);
       stopVisualizer();
@@ -3121,7 +3209,6 @@ ${lines.join('\n')}\n`;
       let targetMemo = getCurrentMemo();
       if (!targetMemo) return;
 
-      // ⑧ 既存録音がある場合は「追加録音・新規録音・置換・キャンセル」を選択させる
       let mode = 'replace';
       let existingAudioBlob = null;
       let existingDurSec = targetMemo.durationSec || 0;
@@ -3179,7 +3266,6 @@ ${lines.join('\n')}\n`;
 
       let acquiredStream = null;
       try {
-        // ⑱ 録音モード別のマイク音声前処理設定
         const micMode = micModeSelect ? micModeSelect.value : 'meeting_room';
         const audioConstraints = micMode === 'web_meeting'
           ? {
@@ -3213,7 +3299,6 @@ ${lines.join('\n')}\n`;
         recordingBaseOffsetSec = (mode === 'append') ? (targetMemo.durationSec || 0) : 0;
 
         activeStream = acquiredStream;
-        // ⑨ 録音中のマイク抜去・切断検知
         acquiredStream.getAudioTracks().forEach(track => {
           track.onended = () => {
             if (isRecording && !isStopping) {
@@ -3234,7 +3319,6 @@ ${lines.join('\n')}\n`;
           stopRecording();
         };
 
-        // ② チャンク連番管理＆保存失敗時のメモリ補完フラグ記録
         mediaRecorder.ondataavailable = (e) => {
           if (e.data && e.data.size > 0 && recordingMemoId && activeRecordingId) {
             const seq = liveChunkSeq++;
@@ -3257,7 +3341,6 @@ ${lines.join('\n')}\n`;
           }
         };
 
-        // ②③ 停止時の完全性検証＆try-catch-finallyによる確実な解放とメモリ退避
         mediaRecorder.onstop = async () => {
           const finishedMemoId = recordingMemoId;
           const finishedRecId = activeRecordingId;
@@ -3267,7 +3350,6 @@ ${lines.join('\n')}\n`;
           const ext = finalMime.includes('mp4') ? 'm4a' : (finalMime.includes('ogg') ? 'ogg' : 'webm');
 
           try {
-            // 全チャンクのIndexedDB書き込み完了を待機
             await Promise.allSettled(memChunksSnap.map(c => c.savePromise).filter(Boolean));
 
             const expectedCount = memChunksSnap.length;
@@ -3278,7 +3360,6 @@ ${lines.join('\n')}\n`;
               idbChunks = await idbGetLiveChunksByRecording(finishedRecId);
             } catch (e) { idbChunks = []; }
 
-            // ② チャンク連番の連続性・件数・合計バイト数を検証し、欠落があればメモリ上のチャンクから補完
             const idbBySeq = new Map(idbChunks.map(c => [c.seq, c]));
             const completeBlobs = [];
             let recoveredFromMemoryCount = 0;
@@ -3330,7 +3411,6 @@ ${lines.join('\n')}\n`;
                   showToast('録音を停止し、音声データの完全性を確認して端末に永続保存しました');
                 }
               } catch (saveErr) {
-                // ③ IndexedDB保存失敗時はメモリ上の音声を保持し、退避ダウンロード・再保存を提供
                 emergencyUnsavedAudio = {
                   memoId: finishedMemoId,
                   recordingId: finishedRecId,
@@ -3343,7 +3423,6 @@ ${lines.join('\n')}\n`;
               }
             }
           } finally {
-            // ③ どのようなエラーが起きてもマイク・状態・WakeLockを確実に解放する
             releaseActiveMicrophoneStream();
             liveChunksMemory = [];
             recordingMemoId = null;
@@ -3499,7 +3578,7 @@ ${lines.join('\n')}\n`;
       if (audioContext && audioContext.state !== 'closed') audioContext.close().catch(() => {});
     }
 
-    // ================= REALTIME RECOGNITION (㉗〜㉓ 録音ID紐づけ・直列キュー・世代管理) =================
+    // ================= REALTIME RECOGNITION =================
     function startRealtimeRecognition(boundMemoId, boundRecordingId) {
       stopRealtimeRecognition();
       const myGen = ++recognitionSessionGen;
@@ -3578,7 +3657,6 @@ ${lines.join('\n')}\n`;
       interimBanner.classList.remove('visible');
     }
 
-    // ㉗㉘㉙㉚㉛ 直列キュー処理・成功後のみポインタ進行・録音ID厳密照合
     function startGeminiRealtimeQueue(boundMemoId, boundRecordingId, myGen) {
       if (!settings.geminiApiKey) return;
       if (geminiRealtimeInterval) clearInterval(geminiRealtimeInterval);
@@ -3600,7 +3678,6 @@ ${lines.join('\n')}\n`;
         if (sliceBlobs.length === 0) return;
 
         const mimeType = mediaRecorder?.mimeType || recordingMimeType || 'audio/webm';
-        // WebM等は先頭ヘッダチャンク(0)を付与して有効なコンテナとして送信
         const payloadBlobs = (fromSeq > 0 && liveChunksMemory[0])
           ? [liveChunksMemory[0].blob, ...sliceBlobs]
           : sliceBlobs;
@@ -3621,7 +3698,6 @@ ${lines.join('\n')}\n`;
           });
           if (myGen !== recognitionSessionGen || activeRecordingId !== boundRecordingId) return;
 
-          // ㉘ 成功した場合のみ処理済みチャンク位置を更新
           lastRtProcessedChunkSeq = toSeq;
 
           const cleaned = resObj.text.trim();
@@ -3629,7 +3705,6 @@ ${lines.join('\n')}\n`;
             addUtteranceToMemo(boundMemoId, boundRecordingId, 'realtime', cleaned, '話者 1', segmentStartSec);
           }
         } catch (err) {
-          // 失敗時は lastRtProcessedChunkSeq を進めないため次回リトライされる
         } finally {
           rtQueueInFlight = false;
         }
@@ -3640,7 +3715,7 @@ ${lines.join('\n')}\n`;
       const memo = getMemoById(memoId);
       if (!memo) return;
       if (recordingId && memo.currentRecordingId && recordingId !== memo.currentRecordingId && activeRecordingId !== recordingId) {
-        return; // ㉚ 異なる録音セッションからの遅延混入を防止
+        return;
       }
       const processed = applyExactGlossaryReplacements(text.trim(), memo);
       if (!processed || isHallucinationOrNoise(processed)) return;
@@ -3662,8 +3737,8 @@ ${lines.join('\n')}\n`;
         appendSingleUtteranceCardIfPossible(kind, targetList[targetList.length - 1], targetList.length - 1);
       }
     }
-    // ================= POST-PROCESSING TRANSCRIPTION (⑪〜㉖ 発話境界分割・厳格JSON検証・2段階上位モデル再解析) =================
-    const TARGET_CHUNK_SECONDS = 300; // 5分基準（発話境界で探索・重複フォールバック）
+    // ================= POST-PROCESSING TRANSCRIPTION =================
+    const TARGET_CHUNK_SECONDS = 300;
 
     async function decodeAudioBufferFromBlob(blob) {
       let ctx = null;
@@ -3679,7 +3754,6 @@ ${lines.join('\n')}\n`;
       }
     }
 
-    // ⑲ 5分基準で無音（発話の切れ目）を探索し、見つからない場合は前後6秒重複させて分割計画を作成
     function buildSpeechBoundarySegments(audioBuffer) {
       const sampleRate = audioBuffer.sampleRate;
       const totalSec = audioBuffer.duration;
@@ -3694,7 +3768,6 @@ ${lines.join('\n')}\n`;
         let overlapNextSec = 0;
 
         if (idealEndSec < totalSec - 5) {
-          // idealEndSec の前後 ±15秒から無音区間を探索
           const searchStartSec = Math.max(cursorSec + 60, idealEndSec - 15);
           const searchEndSec = Math.min(totalSec - 2, idealEndSec + 15);
           let bestSilentSec = -1;
@@ -3719,7 +3792,6 @@ ${lines.join('\n')}\n`;
           if (bestSilentSec > 0 && minRms < 0.015) {
             actualEndSec = bestSilentSec;
           } else {
-            // 明確な切れ目がない場合は前後6秒重複させて文脈分断を防ぐ
             actualEndSec = idealEndSec;
             overlapNextSec = 6;
           }
@@ -3739,7 +3811,6 @@ ${lines.join('\n')}\n`;
       return segments;
     }
 
-    // ⑬ 区間ごとに16kHzモノラルWAVへ変換して即時メモリ解放
     function sliceAudioBufferSegmentTo16kWavBlob(audioBuffer, startSec, endSec) {
       const targetRate = 16000;
       const srcRate = audioBuffer.sampleRate;
@@ -3788,7 +3859,6 @@ ${lines.join('\n')}\n`;
       return new Blob([buffer], { type: 'audio/wav' });
     }
 
-    // ⑮ 厳格なJSONスキーマ・データ型検証（不正JSONは失敗扱い、空配列[]は正常な無音）
     function strictParseTranscriptJson(rawText, offsetSec, maxDurationSec, memo = null) {
       if (!rawText || typeof rawText !== 'string') {
         throw new Error('AIからの応答が空です');
@@ -3810,7 +3880,6 @@ ${lines.join('\n')}\n`;
         throw new Error('応答ルートが配列ではありません');
       }
 
-      // 正常な無音区間（空配列 []）
       if (parsed.length === 0) {
         return [];
       }
@@ -3847,7 +3916,6 @@ ${lines.join('\n')}\n`;
       return items;
     }
 
-    // ⑲ 重複区間における二重登録防止マージ
     function mergePartUtterancesDeduplicated(existingItems, newItems, partStartSec, overlapSec) {
       if (!overlapSec || overlapSec <= 0 || existingItems.length === 0) {
         return [...existingItems, ...newItems];
@@ -3866,7 +3934,6 @@ ${lines.join('\n')}\n`;
       return [...existingItems, ...filteredNew];
     }
 
-    // ⑪ 文字起こし状態識別キー（メモID・録音ID・ファイルサイズ・モデルモード・辞書バージョンを紐づけ）
     function buildTranscriptionStateKey(memo, audioBlob, modeChoice) {
       const recId = memo.currentRecordingId || 'unknown_rec';
       const size = audioBlob ? audioBlob.size : (memo.audioSizeBytes || 0);
@@ -3918,7 +3985,7 @@ ${lines.join('\n')}\n`;
         : '🤖 文字起こし履歴';
 
       switcherEl.innerHTML = '';
-      (memo.transcriptVersions || []).forEach((ver, idx) => {
+      (memo.transcriptVersions || []).forEach((ver) => {
         const btn = document.createElement('button');
         btn.className = 'mini-btn';
         btn.style.fontSize = '10.5px';
@@ -3935,7 +4002,6 @@ ${lines.join('\n')}\n`;
       });
     }
 
-    // ⑳ 要確認区間（不明瞭・数値・専門用語近接・複数話者疑い）の抽出判定
     function extractSegmentsNeedingProReview(utterances, memo) {
       const entries = getApplicableGlossaryEntries(memo);
       const aliases = entries.flatMap(e => parseMemberList(e.aliases));
@@ -3972,7 +4038,6 @@ ${lines.join('\n')}\n`;
         ? modeChoice
         : GEMINI_MODEL;
 
-      // 52 音声取得段階から排他ロックを設定
       activeTranscriptionJobs.add(targetMemoId);
       syncAudioBarState();
 
@@ -3996,7 +4061,6 @@ ${lines.join('\n')}\n`;
           return;
         }
 
-        // 50 再実行時に既存の結果を先に消去せず、新結果が確定するまで保護
         const backupPreviousPost = [...(memo.postTranscripts || [])];
         const expectedStateKey = buildTranscriptionStateKey(memo, audioBlob, modeChoice);
 
@@ -4055,7 +4119,6 @@ ${lines.join('\n')}\n`;
               postStatusText.textContent = `パート ${p + 1}/${totalParts}（${formatHMS(chunkMeta.startSec)}〜${formatHMS(chunkMeta.endSec)}）を文字起こし中...`;
             }
 
-            // 1パートずつWAV変換して解析（メモリ節約）
             let wavBlob = sliceAudioBufferSegmentTo16kWavBlob(audioBuffer, chunkMeta.startSec, chunkMeta.endSec);
             try {
               const partResult = await transcribeSingleSegmentWithSubsplit({
@@ -4077,7 +4140,6 @@ ${lines.join('\n')}\n`;
               wavBlob = null;
             }
 
-            // 完了済みパートを重複除去しながら統合
             let mergedList = [];
             memo.transcriptionChunks.forEach(cm => {
               if (cm.status === 'done' && Array.isArray(cm.utterances)) {
@@ -4104,10 +4166,8 @@ ${lines.join('\n')}\n`;
             }
           }
 
-          // 12 全パートが本当に 'done' か確認してから完了判定
           const allDone = memo.transcriptionChunks.every(c => c.status === 'done');
 
-          // 20 ハイブリッドモードの場合：要確認区間のみ上位モデル（gemini-2.5-pro）で再解析
           if (allDone && modeChoice === 'hybrid' && memo.postTranscripts.length > 0) {
             const reviewTargets = extractSegmentsNeedingProReview(memo.postTranscripts, memo);
             if (reviewTargets.length > 0) {
@@ -4148,9 +4208,7 @@ ${reviewSummary}`;
                     });
                   }
                 }
-              } catch (proErr) {
-                // 上位再検証が失敗しても第1段階の正常結果は保持する
-              }
+              } catch (proErr) {}
             }
           }
 
@@ -4158,7 +4216,6 @@ ${reviewSummary}`;
           memo.activePostModelUsed = usedModelSummary;
 
           if (allDone && memo.postTranscripts.length > 0) {
-            // 17 モデル別バージョン履歴へ保存して比較可能にする
             if (!Array.isArray(memo.transcriptVersions)) memo.transcriptVersions = [];
             const verLabel = `${usedModelSummary} (${new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })})`;
             memo.transcriptVersions.unshift({
@@ -4187,7 +4244,6 @@ ${reviewSummary}`;
             }
           }
         } else {
-          // 14 デコードできない形式の場合でも実際の再生時間を取得した上で File API 経由で解析
           const actualDurSec = await getBlobAudioDurationSec(audioBlob);
           if (actualDurSec > 0) memo.durationSec = Math.max(memo.durationSec || 0, Math.floor(actualDurSec));
 
@@ -4236,7 +4292,6 @@ ${reviewSummary}`;
       }
     }
 
-    // 16 finishReason (MAX_TOKENS / SAFETY) 検証付きのセグメント解析（打ち切り時は半分に分割して自動再解析）
     async function transcribeSingleSegmentWithSubsplit({ wavBlob, startSec, endSec, memo, modelName, depth = 0 }) {
       const segDurSec = Math.max(1, endSec - startSec);
       const base64 = await blobToBase64(wavBlob);
@@ -4256,7 +4311,6 @@ ${reviewSummary}`;
 
       if (resObj.finishReason === 'MAX_TOKENS') {
         if (depth < 2 && segDurSec >= 40) {
-          // 出力上限到達時はさらに半分に再分割して再試行
           const midSec = Math.floor(startSec + segDurSec / 2);
           const halfBytes = Math.floor(wavBlob.size / 2);
           const firstHalf = await transcribeSingleSegmentWithSubsplit({
@@ -4325,7 +4379,6 @@ ${glossaryBlock}`;
       });
     }
 
-    // 48 Gemini File API アップロード＆ACTIVE確認必須化
     async function uploadAudioToGeminiFileAPI(blob, mimeType) {
       const apiKey = settings.geminiApiKey;
       const startRes = await fetchWithTimeout(`${GEMINI_UPLOAD_URL}?key=${encodeURIComponent(apiKey)}`, {
@@ -4359,7 +4412,6 @@ ${glossaryBlock}`;
       const fileName = fileObj.name;
       if (!fileUri || !fileName) throw new Error('File URIが返却されませんでした');
 
-      // ACTIVE 状態になるまで必ず待機・検証
       for (let i = 0; i < 30; i++) {
         const checkRes = await fetchWithTimeout(`${GEMINI_BASE_URL}/${fileName}?key=${encodeURIComponent(apiKey)}`, {}, 15000);
         if (checkRes.ok) {
@@ -4372,7 +4424,7 @@ ${glossaryBlock}`;
       throw new Error('Gemini File APIの処理完了（ACTIVE）がタイムアウトしました');
     }
 
-    // ================= AI MERGE & SUMMARY (34〜39 タイムスタンプ対応比較・区間分割統合・事実/推測分離) =================
+    // ================= AI MERGE & SUMMARY =================
     function normalizeCompareText(str) {
       return String(str || '').replace(/[\s、。！？.,!?]/g, '').toLowerCase();
     }
@@ -4387,7 +4439,6 @@ ${glossaryBlock}`;
       return (2 * inter) / (setA.size + setB.size);
     }
 
-    // 34 発言番号ではなくタイムスタンプと文章類似度でリアルタイムと事後認識を対応付け
     function buildTimestampAlignedPairs(rtList, postList) {
       const pairs = [];
       const usedPostIdx = new Set();
@@ -4433,7 +4484,6 @@ ${glossaryBlock}`;
       return pairs.sort((a, b) => a.timestampSec - b.timestampSec);
     }
 
-    // 35 120分長文でも途中で切れないよう時間区間ごとに分割してAI統合を実行
     async function runAiMerge() {
       const memo = getCurrentMemo();
       if (!memo) return;
@@ -4469,7 +4519,6 @@ ${glossaryBlock}`;
 
       try {
         const aligned = buildTimestampAlignedPairs(rt, post);
-        // 30ペアごとにチャンク分割してAI統合（出力途切れ防止）
         const CHUNK_SIZE = 30;
         const mergedBlocks = [];
         const allDiffs = [];
@@ -4556,7 +4605,6 @@ ${blockInput}`;
       });
     }
 
-    // 37 38 事実と推測の厳密分離＆根拠タイムスタンプ付き議事録生成
     async function generateSummary(sourceKind = 'auto') {
       const memo = getCurrentMemo();
       if (!memo) return;
@@ -4656,7 +4704,6 @@ ${sourceText}`;
       }
     }
 
-    // 38 議事録内の根拠タイムスタンプをクリックして音声プレーヤーの該当位置へ即座にシーク
     function renderSummaryTimestampJumps(memo) {
       const bar = document.getElementById('summaryTimestampJumpBar');
       const chips = document.getElementById('summaryTimestampChips');
@@ -4689,7 +4736,7 @@ ${sourceText}`;
       });
     }
 
-    // ================= GEMINI API CALL WITH TIMEOUT, RETRY & MODEL FALLBACK (①⑯⑰㊾) =================
+    // ================= GEMINI API CALL WITH TIMEOUT, RETRY & MODEL FALLBACK =================
     async function fetchWithTimeout(url, options = {}, timeoutMs = 60000) {
       const controller = new AbortController();
       const id = setTimeout(() => controller.abort(), timeoutMs);
@@ -4724,7 +4771,7 @@ ${sourceText}`;
               const msg = errData.error?.message || `HTTP ${res.status}`;
               if (res.status === 404 || res.status === 400) {
                 lastError = new Error(msg);
-                break; // 別モデルへフォールバック
+                break;
               }
               if ((res.status === 429 || res.status >= 500) && attempt === 0) {
                 await new Promise(r => setTimeout(r, 1500));
@@ -4780,7 +4827,7 @@ ${sourceText}`;
       }
     }
 
-    // ================= STRUCTURED GLOSSARY & DOCUMENT EXTRACTION (㉑〜㉓㊽) =================
+    // ================= STRUCTURED GLOSSARY & DOCUMENT EXTRACTION =================
     let pendingExtractedCandidates = [];
 
     function renderStructuredGlossaryTable() {
@@ -4792,16 +4839,16 @@ ${sourceText}`;
       (settings.glossaryEntries || []).forEach((entry, idx) => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><input type="text" class="form-control" style="padding:3px 5px;font-size:11px;" value="${escapeHtml(entry.term)}" data-field="term"></td>
-          <td><input type="text" class="form-control" style="padding:3px 5px;font-size:11px;" value="${escapeHtml(entry.reading)}" placeholder="読み" data-field="reading"></td>
-          <td><input type="text" class="form-control" style="padding:3px 5px;font-size:11px;" value="${escapeHtml(entry.aliases)}" placeholder="誤認識例" data-field="aliases"></td>
+          <td><input type="text" class="form-control" style="padding:3px 5px;font-size:11px;height:28px;" value="${escapeHtml(entry.term)}" data-field="term"></td>
+          <td><input type="text" class="form-control" style="padding:3px 5px;font-size:11px;height:28px;" value="${escapeHtml(entry.reading)}" placeholder="読み" data-field="reading"></td>
+          <td><input type="text" class="form-control" style="padding:3px 5px;font-size:11px;height:28px;" value="${escapeHtml(entry.aliases)}" placeholder="誤認識例" data-field="aliases"></td>
           <td>
-            <select class="form-control" style="padding:3px 4px;font-size:10.5px;" data-field="scopeFolder">
+            <select class="form-control" style="padding:2px 4px;font-size:10.5px;height:28px;" data-field="scopeFolder">
               ${folderOptions.map(f => `<option value="${escapeHtml(f)}" ${entry.scopeFolder === f ? 'selected' : ''}>${f ? escapeHtml(f) : '共通辞書'}</option>`).join('')}
             </select>
           </td>
           <td>
-            <select class="form-control" style="padding:3px 4px;font-size:10.5px;" data-field="mode">
+            <select class="form-control" style="padding:2px 4px;font-size:10.5px;height:28px;" data-field="mode">
               <option value="context" ${entry.mode !== 'exact' ? 'selected' : ''}>AI文脈判断</option>
               <option value="exact" ${entry.mode === 'exact' ? 'selected' : ''}>確定置換</option>
             </select>
@@ -4828,7 +4875,6 @@ ${sourceText}`;
       });
     }
 
-    // ㉓ 資料抽出後は候補一覧を表示し、利用者が選択・確認してから辞書登録する
     async function handleExtractGlossaryFromDocument(e) {
       const file = e.target.files?.[0];
       e.target.value = '';
@@ -4945,7 +4991,7 @@ ${sourceText}`;
       showToast(`${added}件の専門用語を辞書へ登録しました（「設定を保存」でDriveへも同期されます）`);
     }
 
-    // ================= GOOGLE DRIVE DIRECT API & OAUTH 2.0 (①㊵㊶㊷㊸㊹㊺) =================
+    // ================= GOOGLE DRIVE DIRECT API & OAUTH 2.0 =================
     function isGoogleSignedIn() {
       return Boolean(googleAccessToken && Date.now() < googleTokenExpiresAt - 30000);
     }
@@ -4960,7 +5006,7 @@ ${sourceText}`;
         statusEl.classList.add('connected');
         signInBtn.textContent = '✓ 接続済み';
         signOutBtn.style.display = 'inline-flex';
-        authDetail.textContent = `✓ Googleドライブ接続中：マイドライブ直下の「${DRIVE_FOLDER_NAME}」フォルダへ直接保存・双方向同期できます。`;
+        authDetail.textContent = `✓ Googleドライブ接続中：マイドライブ直下の「${DRIVE_FOLDER_NAME}」フォルダへ直接保存・読込できます。`;
       } else {
         statusEl.textContent = '未接続';
         statusEl.classList.remove('connected');
@@ -4969,7 +5015,6 @@ ${sourceText}`;
       }
     }
 
-    // ㊷ トークン取得の単一キュー一元化（再認証時のPromiseハング防止＆タイムアウト付き）
     function ensureGoogleAccessToken(interactive = true) {
       if (isGoogleSignedIn()) return Promise.resolve(googleAccessToken);
       if (authInFlightPromise) return authInFlightPromise;
@@ -5011,8 +5056,8 @@ ${sourceText}`;
     async function signInGoogleDrive() {
       try {
         await ensureGoogleAccessToken(true);
-        showToast('Googleドライブへ接続しました。設定・辞書・会議マスタを自動同期します...');
-        await syncSettingsWithDrive({ silent: false });
+        showToast('Googleドライブへ接続しました。登録済みの会議・用語辞書を読み込みます...');
+        await pullSettingsFromDrive({ silent: false, skipConfirm: true });
       } catch (e) {
         showToast('Googleログインエラー: ' + e.message);
       }
@@ -5103,7 +5148,73 @@ ${sourceText}`;
       return await res.blob();
     }
 
-    // ㊹ 削除トゥームストーン付き双方向同期（削除した専門用語・会議マスタが復活しない）
+    // Googleドライブ上の settings.json を一方的に読み込み、ローカルへ反映する（Drive側には一切書き込まない）
+    async function pullSettingsFromDrive({ silent = false, skipConfirm = false } = {}) {
+      try {
+        const folderId = await getOrCreateDriveAppFolder();
+        const q = encodeURIComponent(`'${folderId}' in parents and name = '${DRIVE_SETTINGS_FILE}' and trashed = false`);
+        const searchRes = await driveApiFetch(`${DRIVE_API_BASE}/files?q=${q}&fields=files(id,name,modifiedTime)`);
+        if (!searchRes.ok) throw new Error(`settings.json検索エラー: ${searchRes.status}`);
+        const searchData = await searchRes.json();
+
+        if (!searchData.files || searchData.files.length === 0) {
+          if (!silent) {
+            showToast(`Googleドライブ（${DRIVE_FOLDER_NAME}）に settings.json がまだ保存されていません`);
+          }
+          return false;
+        }
+
+        const driveSettingsFileId = searchData.files[0].id;
+        const dlRes = await driveApiFetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(driveSettingsFileId)}?alt=media`);
+        if (!dlRes.ok) throw new Error(`settings.json取得エラー: ${dlRes.status}`);
+        const remoteData = await dlRes.json();
+
+        if (!remoteData || typeof remoteData !== 'object') {
+          throw new Error('Googleドライブ上の設定ファイル形式が不正です');
+        }
+
+        const remotePresets = Array.isArray(remoteData.presets) ? remoteData.presets.map(normalizePresetItem) : [];
+        const remoteGlossary = Array.isArray(remoteData.glossaryEntries)
+          ? remoteData.glossaryEntries.map(normalizeGlossaryEntry).filter(e => e.term)
+          : [];
+
+        if (!skipConfirm) {
+          const ok = confirm(
+            `Googleドライブ上の設定（会議マスタ ${remotePresets.length}件 / 専門用語・固有名詞 ${remoteGlossary.length}件）を読み込みますか？\n` +
+            `※現在この端末にある会議マスタ・用語辞書は、Googleドライブの内容で上書きされます（Drive側への書き込みは行いません）。`
+          );
+          if (!ok) return false;
+        }
+
+        // Drive上の内容でローカルを一方的に上書き反映
+        settings.presets = remotePresets;
+        settings.deletedPresets = (remoteData.deletedPresets && typeof remoteData.deletedPresets === 'object')
+          ? { ...remoteData.deletedPresets }
+          : {};
+        settings.glossaryEntries = remoteGlossary;
+        settings.deletedGlossaryIds = (remoteData.deletedGlossaryIds && typeof remoteData.deletedGlossaryIds === 'object')
+          ? { ...remoteData.deletedGlossaryIds }
+          : {};
+        settings.settingsUpdatedAt = remoteData.settingsUpdatedAt || new Date().toISOString();
+
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        notifyOtherTabs({ type: 'settings_updated' });
+
+        renderStructuredGlossaryTable();
+        renderPresetManageList();
+        refreshFilterOptions();
+
+        if (!silent) {
+          showToast(`Googleドライブから会議マスタ（${remotePresets.length}件）・用語辞書（${remoteGlossary.length}件）を読み込みました`);
+        }
+        return true;
+      } catch (e) {
+        if (!silent) showToast('Drive設定読込エラー: ' + e.message);
+        return false;
+      }
+    }
+
+    // 端末とDriveの会議マスタ・用語辞書を双方向マージ同期する
     async function syncSettingsWithDrive({ silent = false } = {}) {
       try {
         const folderId = await getOrCreateDriveAppFolder();
@@ -5125,7 +5236,6 @@ ${sourceText}`;
           const allDeletedPresets = { ...(remoteData.deletedPresets || {}), ...(settings.deletedPresets || {}) };
           const allDeletedGlossary = { ...(remoteData.deletedGlossaryIds || {}), ...(settings.deletedGlossaryIds || {}) };
 
-          // 専門用語辞書のマージ（ID単位・更新日時比較・削除除外）
           const glossaryMap = new Map();
           [...(remoteData.glossaryEntries || []), ...(settings.glossaryEntries || [])].forEach(raw => {
             const item = normalizeGlossaryEntry(raw);
@@ -5140,7 +5250,6 @@ ${sourceText}`;
           settings.glossaryEntries = Array.from(glossaryMap.values());
           settings.deletedGlossaryIds = allDeletedGlossary;
 
-          // 会議マスタのマージ
           const presetMap = new Map();
           [...(remoteData.presets || []), ...(settings.presets || [])].forEach(raw => {
             const norm = normalizePresetItem(raw);
@@ -5157,7 +5266,6 @@ ${sourceText}`;
           localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
         }
 
-        // APIキーは絶対にクラウドへ保存しない
         const syncPayload = {
           schemaVersion: 5,
           settingsUpdatedAt: settings.settingsUpdatedAt,
@@ -5195,7 +5303,6 @@ ${sourceText}`;
       }
     }
 
-    // ㊶ 保存開始時にメモID・録音ID・音声Blob・ファイル名をスナップショット固定
     async function uploadCurrentAudioToDrive() {
       const memo = getCurrentMemo();
       if (!memo || !activeDisplayAudioBlob || activeDisplayAudioMemoId !== memo.id) {
@@ -5204,7 +5311,6 @@ ${sourceText}`;
       }
 
       const snapMemoId = memo.id;
-      const snapRecordingId = activeDisplayAudioRecordingId || memo.currentRecordingId;
       const snapBlob = activeDisplayAudioBlob;
       const snapTitle = memo.title || 'recording';
       const snapExt = (activeDisplayAudioFilename || '').split('.').pop() || 'webm';
@@ -5232,7 +5338,6 @@ ${sourceText}`;
       }
     }
 
-    // ㊵㊸㊺ 一括保存：未アップロードの録音音声も自動保存し、JSONにMarkdown・音声ファイルIDを反映してからクラウド保存
     async function saveHistoryToDrive() {
       const btn = document.getElementById('saveHistoryDriveBtn');
       btn.disabled = true;
@@ -5244,7 +5349,6 @@ ${sourceText}`;
         for (const memo of memos) {
           const safeBase = sanitizeFilename(memo.title || memo.id);
 
-          // 1. 未アップロードのローカル録音音声があれば先にDriveへ保存
           if (!memo.driveAudioFileId && memo.hasLocalAudio) {
             const localRec = await idbLoadLatestAudioForMemo(memo.id, memo.currentRecordingId).catch(() => null);
             if (localRec && localRec.blob && localRec.blob.size > 0) {
@@ -5256,7 +5360,6 @@ ${sourceText}`;
             }
           }
 
-          // 2. Markdown議事録を保存してファイルIDを確定
           const mdRes = await uploadMultipartToDrive(
             folderId,
             `${safeBase}.md`,
@@ -5266,7 +5369,6 @@ ${sourceText}`;
           );
           memo.driveFileId = mdRes.id;
 
-          // 3. 確定した全ファイルIDと文字起こし進捗を含めてJSONを保存
           const jsonRes = await uploadMultipartToDrive(
             folderId,
             `${safeBase}.json`,
@@ -5288,14 +5390,13 @@ ${sourceText}`;
       }
     }
 
-    // ㊺ ページネーション対応＆旧 _transcript.json 互換・削除トゥームストーン尊重のDrive復元
     async function loadHistoryFromDrive() {
       const btn = document.getElementById('loadHistoryDriveBtn');
       btn.disabled = true;
       btn.textContent = '復元中...';
       try {
         const folderId = await getOrCreateDriveAppFolder();
-        await syncSettingsWithDrive({ silent: true });
+        await pullSettingsFromDrive({ silent: true, skipConfirm: true });
 
         const allFiles = [];
         let pageToken = '';
@@ -5317,7 +5418,6 @@ ${sourceText}`;
           const parsed = await fileRes.json().catch(() => null);
           if (!parsed || !parsed.id) continue;
 
-          // 削除済みトゥームストーンより古いクラウドデータは復活させない
           const delAt = deletedMemoTombstones[parsed.id];
           if (delAt && new Date(delAt) >= new Date(parsed.updatedAt || 0)) continue;
 
@@ -5340,7 +5440,7 @@ ${sourceText}`;
         memos.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
         renderSidebar();
         if (memos.length > 0) await selectMemo(currentMemoId || memos[0].id);
-        showToast(`Googleドライブから${restoredCount}件の最新データを復元しました`);
+        showToast(`Googleドライブから${restoredCount}件のボイスメモと設定・用語辞書を読み込みました`);
       } catch (e) {
         showToast('Drive復元エラー: ' + e.message);
       } finally {
@@ -5539,7 +5639,6 @@ ${sourceText}`;
       showToast(`${targetIds.length}件のメモを「${folderName || '未分類'}」に設定しました`);
     }
 
-    // 46 録音停止完了前にメモ削除処理が進まないよう安全確認
     async function deleteSelectedMemos() {
       const targetIds = isSelectMode && selectedMemoIds.size > 0
         ? Array.from(selectedMemoIds)
@@ -5572,7 +5671,7 @@ ${sourceText}`;
       showToast('削除しました');
     }
 
-    // ================= TRANSCRIPT RENDERING (差分追記＆仮想上限保護) =================
+    // ================= TRANSCRIPT RENDERING =================
     function createUtteranceCardElement(memo, kind, u, idx) {
       const card = document.createElement('div');
       card.className = 'utterance-card' + (u.uncertain ? ' uncertain' : '');
@@ -5635,7 +5734,6 @@ ${sourceText}`;
       return card;
     }
 
-    // 33 新規発言時は既存DOMを再描画せず末尾へ差分追記（手動編集中のテキスト消去を防止）
     function appendSingleUtteranceCardIfPossible(kind, utteranceObj, idx) {
       const memo = getCurrentMemo();
       if (!memo) return;
@@ -5696,7 +5794,6 @@ ${sourceText}`;
       });
     }
 
-    // 26 範囲指定（会議全体 / 指定パート / 指定発言番号範囲）対応の話者置換モーダル
     let activeRenameKind = 'post';
     function openSpeakerRenameModal(kind) {
       const memo = getCurrentMemo();
@@ -6067,7 +6164,7 @@ ${sourceText}`;
       });
     }
 
-    // ================= EXPORT & FILE IMPORT (53 外部音声取込時の録音時間確定) =================
+    // ================= EXPORT & FILE IMPORT =================
     function buildMemoMarkdown(memo) {
       const rtLines = (memo.realtimeTranscripts || []).map(u => `- [${formatHMS(u.timestampSec)}] **${u.speaker}**: ${u.text}`).join('\n');
       const postLines = (memo.postTranscripts || []).map(u => `- [${formatHMS(u.timestampSec)}] **${u.speaker}**: ${u.text}`).join('\n');
@@ -6207,7 +6304,6 @@ ${rtLines || '（なし）'}
       };
       document.addEventListener('click', closeAllComboMenus);
 
-      // 退避音声の再保存・即時ダウンロード
       document.getElementById('retrySaveAudioBtn').onclick = async () => {
         if (!emergencyUnsavedAudio) return;
         const { memoId, recordingId, blob, filename, mimeType } = emergencyUnsavedAudio;
@@ -6373,7 +6469,10 @@ ${rtLines || '（なし）'}
 
       document.getElementById('googleSignInBtn').onclick = signInGoogleDrive;
       document.getElementById('googleSignOutBtn').onclick = signOutGoogleDrive;
+      document.getElementById('pullSettingsDriveBtn').onclick = () => pullSettingsFromDrive({ silent: false, skipConfirm: false });
       document.getElementById('syncSettingsDriveBtn').onclick = () => syncSettingsWithDrive({ silent: false });
+      document.getElementById('sidebarPullSettingsBtn').onclick = () => pullSettingsFromDrive({ silent: false, skipConfirm: false });
+      document.getElementById('sidebarSyncSettingsBtn').onclick = () => syncSettingsWithDrive({ silent: false });
       document.getElementById('openDriveFolderBtn').onclick = openDriveFolderInBrowser;
       uploadAudioDriveBtn.onclick = uploadCurrentAudioToDrive;
       document.getElementById('saveHistoryDriveBtn').onclick = saveHistoryToDrive;
