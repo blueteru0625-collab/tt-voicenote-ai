@@ -2104,7 +2104,274 @@
             // Persist every 1-second chunk immediately into IndexedDB
             await idbAppendLiveChunk(recordingMemoId, seq, e.data, mime).catch(() => {});
           }
-          // ================= 120-MIN STREAMING CHUNK TRANSCRIPTION ENGINE =================
+        };
+
+        mediaRecorder.onstop = async () => {
+          const finishedMemoId = recordingMemoId;
+          const finalMime = mediaRecorder?.mimeType || recordingMimeType || 'audio/webm';
+          const ext = finalMime.includes('mp4') ? 'm4a' : (finalMime.includes('ogg') ? 'ogg' : 'webm');
+
+          // Reconstruct complete audio from IndexedDB chunks (fallback to memory buffer)
+          let finalBlob = null;
+          try {
+            const storedChunks = await idbGetLiveChunks(finishedMemoId);
+            if (storedChunks.length > 0) {
+              finalBlob = new Blob(storedChunks.map(c => c.blob), { type: finalMime });
+            }
+          } catch (e) {}
+          if (!finalBlob || finalBlob.size === 0) {
+            finalBlob = new Blob(liveChunksBuffer, { type: finalMime });
+          }
+
+          const finishedMemo = getMemoById(finishedMemoId);
+          const baseName = sanitizeFilename((finishedMemo?.title || 'recording').trim() || 'recording');
+          const filename = `${baseName}.${ext}`;
+
+          if (finalBlob && finalBlob.size > 0 && finishedMemo) {
+            await idbSaveAudioFile(finishedMemoId, finalBlob, filename, finalMime);
+            finishedMemo.hasLocalAudio = true;
+            finishedMemo.audioFilename = filename;
+            finishedMemo.audioMimeType = finalMime;
+          }
+          await idbClearLiveChunks(finishedMemoId).catch(() => {});
+
+          stream.getTracks().forEach(t => t.stop());
+          liveChunksBuffer = [];
+          recordingMemoId = null;
+          isRecording = false;
+          isPaused = false;
+          isStopping = false;
+
+          await releaseWakeLock();
+          syncRecorderUI();
+          await persistMemoById(finishedMemoId);
+
+          if (currentMemoId === finishedMemoId && finishedMemo) {
+            await loadAudioForDisplayedMemo(finishedMemo);
+          }
+          showToast('録音を停止し、音声データを端末内(IndexedDB)に永続保存しました');
+        };
+
+        mediaRecorder.start(1000);
+        isRecording = true;
+        isPaused = false;
+        isStopping = false;
+        recStartTime = Date.now();
+        lastRealtimeAutoSaveAt = Date.now();
+        elapsedBeforePause = (targetMemo.durationSec || 0) * 1000;
+
+        await requestWakeLock();
+        syncRecorderUI();
+        renderSidebar();
+        timerInterval = setInterval(updateRecTimer, 250);
+        startVisualizer(stream);
+        if (enableRealtimeChk.checked) startRealtimeRecognition(recordingMemoId);
+        window.addEventListener('beforeunload', handleBeforeUnloadSave);
+        document.addEventListener('visibilitychange', handleVisibilityReacquire);
+        showToast('録音開始：音声は1秒ごとに端末へ自動保全されます');
+      } catch (err) {
+        isRecording = false; isPaused = false; isStopping = false; recordingMemoId = null;
+        syncRecorderUI();
+        showToast('マイクへのアクセスが許可されていません');
+      }
+    }
+
+    function handleBeforeUnloadSave() {
+      if (isRecording && recordingMemoId) {
+        persistMemoById(recordingMemoId, { skipSidebar: true });
+      }
+    }
+
+    async function handleVisibilityReacquire() {
+      if (document.visibilityState === 'visible' && isRecording && !isPaused) {
+        await requestWakeLock();
+      }
+    }
+
+    function togglePauseRecording() {
+      if (!isRecording || !mediaRecorder || isStopping) return;
+      if (!isPaused) {
+        if (mediaRecorder.state === 'recording') mediaRecorder.pause();
+        elapsedBeforePause += Date.now() - recStartTime;
+        isPaused = true;
+        syncRecorderUI();
+        stopRealtimeRecognition();
+        if (recordingMemoId) persistMemoById(recordingMemoId);
+        showToast('録音を一時停止しました');
+      } else {
+        if (mediaRecorder.state === 'paused') mediaRecorder.resume();
+        recStartTime = Date.now();
+        isPaused = false;
+        syncRecorderUI();
+        if (enableRealtimeChk.checked && recordingMemoId) startRealtimeRecognition(recordingMemoId);
+        showToast('録音を再開しました');
+      }
+    }
+
+    async function stopRecording() {
+      if (!isRecording || isStopping) return;
+      isStopping = true;
+      if (!isPaused) elapsedBeforePause += Date.now() - recStartTime;
+      const targetMemo = getMemoById(recordingMemoId);
+      if (targetMemo) {
+        targetMemo.durationSec = Math.floor(elapsedBeforePause / 1000);
+      }
+      clearInterval(timerInterval);
+      stopVisualizer();
+      stopRealtimeRecognition();
+      window.removeEventListener('beforeunload', handleBeforeUnloadSave);
+      document.removeEventListener('visibilitychange', handleVisibilityReacquire);
+      syncRecorderUI();
+
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        try {
+          mediaRecorder.stop();
+        } catch (e) {
+          isRecording = false; isPaused = false; isStopping = false; recordingMemoId = null;
+          await releaseWakeLock();
+          syncRecorderUI();
+        }
+      } else {
+        isRecording = false; isPaused = false; isStopping = false; recordingMemoId = null;
+        await releaseWakeLock();
+        syncRecorderUI();
+      }
+    }
+
+    function getCurrentRecordingSeconds() {
+      if (!isRecording) return Math.floor(elapsedBeforePause / 1000);
+      if (isPaused) return Math.floor(elapsedBeforePause / 1000);
+      return Math.floor((elapsedBeforePause + (Date.now() - recStartTime)) / 1000);
+    }
+
+    function updateRecTimer() {
+      const totalSec = getCurrentRecordingSeconds();
+      if (!isRecording || currentMemoId === recordingMemoId) {
+        recTimer.textContent = formatHMS(totalSec);
+      }
+      if (isRecording && !isPaused && recordingMemoId && Date.now() - lastRealtimeAutoSaveAt >= 10000) {
+        const recMemo = getMemoById(recordingMemoId);
+        if (recMemo) recMemo.durationSec = totalSec;
+        lastRealtimeAutoSaveAt = Date.now();
+        persistMemoById(recordingMemoId, { skipSidebar: true });
+      }
+    }
+
+    function startVisualizer(stream) {
+      try {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioContext.createMediaStreamSource(stream);
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 64;
+        source.connect(analyser);
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        function draw() {
+          visualizerRaf = requestAnimationFrame(draw);
+          if (isPaused) { waveBars.forEach(b => { b.style.height = '2px'; b.classList.remove('active'); }); return; }
+          analyser.getByteFrequencyData(dataArray);
+          waveBars.forEach((bar, i) => {
+            const val = dataArray[i] || 0;
+            const h = Math.max(2, Math.min(18, (val / 255) * 18));
+            bar.style.height = h + 'px';
+            if (h > 4) bar.classList.add('active'); else bar.classList.remove('active');
+          });
+        }
+        draw();
+      } catch (e) {}
+    }
+
+    function stopVisualizer() {
+      if (visualizerRaf) cancelAnimationFrame(visualizerRaf);
+      waveBars.forEach(b => { b.style.height = '2px'; b.classList.remove('active'); });
+      if (audioContext && audioContext.state !== 'closed') audioContext.close().catch(() => {});
+    }
+
+    function startRealtimeRecognition(boundMemoId) {
+      if (isSpeechApiSupported) {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recognition = new SpeechRecognition();
+        recognition.lang = 'ja-JP';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.onresult = (event) => {
+          let interim = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const res = event.results[i];
+            if (res.isFinal) addUtteranceToMemo(boundMemoId, 'realtime', res[0].transcript, '話者 1');
+            else interim += res[0].transcript;
+          }
+          if (currentMemoId === boundMemoId) {
+            if (interim) { interimBanner.textContent = '認識中: ' + interim; interimBanner.classList.add('visible'); }
+            else interimBanner.classList.remove('visible');
+          }
+        };
+        recognition.onerror = (e) => {
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') startGeminiRealtimeFallback(boundMemoId);
+        };
+        recognition.onend = () => {
+          interimBanner.classList.remove('visible');
+          if (isRecording && !isPaused && enableRealtimeChk.checked && recordingMemoId === boundMemoId) {
+            try { recognition.start(); } catch (e) {}
+          }
+        };
+        try { recognition.start(); } catch (e) { startGeminiRealtimeFallback(boundMemoId); }
+      } else {
+        startGeminiRealtimeFallback(boundMemoId);
+      }
+    }
+
+    function stopRealtimeRecognition() {
+      if (recognition) { try { recognition.stop(); } catch (e) {} recognition = null; }
+      if (geminiRealtimeInterval) { clearInterval(geminiRealtimeInterval); geminiRealtimeInterval = null; }
+      interimBanner.classList.remove('visible');
+    }
+
+    function startGeminiRealtimeFallback(boundMemoId) {
+      if (!settings.geminiApiKey) return;
+      if (geminiRealtimeInterval) clearInterval(geminiRealtimeInterval);
+      geminiRealtimeInterval = setInterval(async () => {
+        if (!isRecording || isPaused || !enableRealtimeChk.checked || recordingMemoId !== boundMemoId) return;
+        if (liveChunksBuffer.length <= lastGeminiChunkIndex) return;
+        const startIdx = Math.max(1, lastGeminiChunkIndex);
+        const newChunks = liveChunksBuffer.slice(startIdx);
+        lastGeminiChunkIndex = liveChunksBuffer.length;
+        if (newChunks.length === 0) return;
+        const chunksWithHeader = liveChunksBuffer.length > 0 ? [liveChunksBuffer[0], ...newChunks] : newChunks;
+        const mimeType = mediaRecorder?.mimeType || recordingMimeType || 'audio/webm';
+        const chunkBlob = new Blob(chunksWithHeader, { type: mimeType });
+        if (chunkBlob.size < 2000) return;
+        const targetMemo = getMemoById(boundMemoId);
+        try {
+          const base64 = await blobToBase64(chunkBlob);
+          const text = await callGeminiAPI({
+            contents: [{ parts: [
+              { text: `この音声の最後の数秒間の新規発話部分だけを日本語でそのまま文字起こししてください。発話がない無音・環境音のみの場合は「無音」とだけ返してください。無音時に推測で文章を作らないでください。${getGlossaryInstruction(targetMemo)}` },
+              { inlineData: { mimeType, data: base64 } }
+            ] }]
+          });
+          const cleaned = text.trim();
+          if (cleaned && cleaned !== '無音' && !cleaned.includes('無音です') && !isHallucinationOrNoise(cleaned)) {
+            addUtteranceToMemo(boundMemoId, 'realtime', cleaned, '話者 1');
+          }
+        } catch (err) {}
+      }, 6000);
+    }
+
+    function addUtteranceToMemo(memoId, kind, text, speaker = '話者 1', timestampSec = null) {
+      const memo = getMemoById(memoId);
+      if (!memo) return;
+      const processed = applyReplacementDictionary(text.trim());
+      if (!processed || isHallucinationOrNoise(processed)) return;
+      const sec = timestampSec !== null ? timestampSec : getCurrentRecordingSeconds();
+      const targetList = kind === 'post' ? memo.postTranscripts : memo.realtimeTranscripts;
+      targetList.push({ speaker, text: processed, timestampSec: Math.floor(sec) });
+      memo.durationSec = Math.max(memo.durationSec || 0, Math.floor(sec));
+      persistMemoById(memoId, { skipSidebar: isRecording });
+      if (currentMemoId === memoId) {
+        renderAllTranscripts();
+      }
+    }
+    // ================= 120-MIN STREAMING CHUNK TRANSCRIPTION ENGINE =================
     function encodeWavMono16k(float32Samples, sampleRate) {
       const numSamples = float32Samples.length;
       const buffer = new ArrayBuffer(44 + numSamples * 2);
