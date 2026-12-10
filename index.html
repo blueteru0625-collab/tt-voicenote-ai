@@ -73,7 +73,7 @@
     .topbar-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
     .menu-toggle-btn {
@@ -97,6 +97,24 @@
       font-weight: 800;
       color: var(--primary);
       letter-spacing: -0.01em;
+    }
+
+    .wake-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border-neutral);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .wake-badge.active {
+      background: var(--success-light);
+      color: #047857;
+      border-color: #A7F3D0;
     }
 
     .topbar-right {
@@ -132,7 +150,7 @@
 
     /* ================= LEFT SIDEBAR ================= */
     .sidebar {
-      width: 268px;
+      width: 274px;
       background: var(--bg-surface);
       border-right: 1px solid var(--border-neutral);
       display: flex;
@@ -197,7 +215,7 @@
       border-bottom: 1px solid var(--border-neutral);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
 
     .search-row {
@@ -220,10 +238,10 @@
     .filter-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
     }
     .filter-label {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       color: var(--primary);
       white-space: nowrap;
@@ -231,7 +249,7 @@
     .sidebar-select {
       flex: 1;
       min-width: 0;
-      padding: 5px 6px;
+      padding: 5px 5px;
       font-size: 11px;
       border: 1px solid var(--border-neutral);
       border-radius: 6px;
@@ -305,7 +323,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      margin-bottom: 5px;
+      margin-bottom: 4px;
     }
     .memo-card-title {
       font-size: 12px;
@@ -326,6 +344,14 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
+    .memo-card-mid {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
     .memo-card-bottom {
       display: flex;
       align-items: center;
@@ -340,6 +366,14 @@
       border-radius: 4px;
       background: var(--primary-tint);
       color: var(--primary-hover);
+    }
+    .recording-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--danger);
+      color: #fff;
     }
 
     /* ================= SIDEBAR DRIVE BOX ================= */
@@ -400,7 +434,8 @@
       cursor: pointer;
       text-align: center;
     }
-    .drive-sync-btn:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary-hover); }
+    .drive-sync-btn:hover:not(:disabled) { background: var(--primary-light); border-color: var(--primary); color: var(--primary-hover); }
+    .drive-sync-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     /* ================= MAIN WORKSPACE ================= */
     .main-area {
@@ -435,6 +470,19 @@
     }
     .outline-pill-btn:hover { border-color: var(--primary); color: var(--primary); }
 
+    .storage-status-badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: #fff;
+      border: 1px solid var(--border-neutral);
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
     /* ================= RECORDING CONTROL CARD ================= */
     .rec-control-card {
       background: var(--bg-surface);
@@ -451,7 +499,7 @@
     .rec-title-row {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
     .rec-section-label {
@@ -475,20 +523,39 @@
     .rec-title-input:focus { outline: none; border-color: var(--primary); background: #fff; }
 
     .preset-quick-btn {
-      padding: 6px 12px;
+      padding: 6px 11px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--primary-light);
       color: var(--primary-hover);
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       white-space: nowrap;
     }
     .preset-quick-btn:hover { background: var(--primary-tint); }
+
+    .meeting-meta-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-neutral);
+    }
+    .meta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 600;
+    }
 
     .rec-transport-row {
       display: flex;
@@ -752,6 +819,39 @@
       margin-bottom: 12px;
     }
 
+    /* ================= CHUNK PROGRESS / PART RECOVERY BAR ================= */
+    .chunk-status-panel {
+      background: var(--primary-light);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .chunk-status-panel.visible { display: flex; }
+    .chunk-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chunk-chip {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border-neutral);
+      background: #fff;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .chunk-chip.done { background: var(--success-light); color: #047857; border-color: #A7F3D0; }
+    .chunk-chip.running { background: #FEF3C7; color: #B45309; border-color: #FDE68A; }
+    .chunk-chip.failed { background: var(--danger-light); color: var(--danger); border-color: #FECACA; cursor: pointer; }
+
     /* ================= TRANSCRIPT CARDS ================= */
     .transcript-list {
       display: flex;
@@ -777,7 +877,7 @@
       font-size: 11px;
       font-weight: 700;
       border: 1px solid transparent;
-      width: 84px;
+      width: 96px;
       font-family: inherit;
     }
     .speaker-badge:focus { outline: none; border-color: var(--primary); background: #fff; }
@@ -817,7 +917,7 @@
 
     .rich-textarea {
       width: 100%;
-      min-height: 280px;
+      min-height: 260px;
       padding: 12px 14px;
       border: 1px solid var(--border-neutral);
       border-radius: 10px;
@@ -828,6 +928,24 @@
       resize: vertical;
     }
     .rich-textarea:focus { outline: none; border-color: var(--primary); }
+
+    .compare-box {
+      margin-top: 16px;
+      padding: 12px;
+      border: 1px solid var(--border-neutral);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+    }
+    .compare-grid-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 9px 10px;
+      background: #fff;
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      font-size: 12px;
+    }
 
     /* ================= MODALS & TOAST ================= */
     .modal-backdrop {
@@ -847,8 +965,8 @@
       background: #fff;
       border-radius: var(--radius-lg);
       width: 100%;
-      max-width: 560px;
-      max-height: 88vh;
+      max-width: 600px;
+      max-height: 90vh;
       overflow-y: auto;
       box-shadow: var(--shadow-lg);
       border: 1px solid var(--border);
@@ -924,13 +1042,13 @@
         top: 54px;
         height: calc(100vh - 54px);
         height: calc(100dvh - 54px);
-        width: 85vw;
-        max-width: 310px;
+        width: 86vw;
+        max-width: 315px;
         transform: translateX(-100%);
         box-shadow: var(--shadow-lg);
       }
       .sidebar.open { transform: translateX(0); }
-      .sidebar.collapsed { width: 85vw; transform: translateX(-100%); }
+      .sidebar.collapsed { width: 86vw; transform: translateX(-100%); }
       .sidebar-overlay.open { display: block; }
 
       .main-area { padding: 10px 10px 28px; }
@@ -966,6 +1084,7 @@
       .panel-actions button { justify-content: center; padding: 7px 6px; font-size: 11px; }
 
       .utterance-card { flex-direction: column; gap: 6px; padding: 9px 11px; }
+      .compare-grid-row { grid-template-columns: 1fr; }
       .rich-textarea { min-height: 220px; font-size: 13px; }
     }
   </style>
@@ -976,11 +1095,12 @@
     <div class="topbar-left">
       <button class="menu-toggle-btn" id="menuToggleBtn" title="サイドバー開閉">☰</button>
       <span class="app-brand">TT_VoiceNote AI</span>
+      <span class="wake-badge" id="wakeLockBadge" title="録音中の画面スリープ防止状態">🔋 スリープ防止: 待機</span>
     </div>
     <div class="topbar-right">
       <input type="file" id="audioFileInput" accept="audio/*,video/mp4,video/webm" style="display:none;">
       <button class="icon-square-btn" id="importAudioBtn" title="音声ファイル読込">📂</button>
-      <button class="icon-square-btn" id="openSettingsBtn" title="API・Google Drive設定">⚙️</button>
+      <button class="icon-square-btn" id="openSettingsBtn" title="API・Google Drive・辞書設定">⚙️</button>
     </div>
   </header>
 
@@ -997,7 +1117,7 @@
 
       <div class="sidebar-controls">
         <div class="search-row">
-          <input type="text" class="sidebar-input" id="searchQueryInput" placeholder="検索（タイトル・本文・フォルダ）">
+          <input type="text" class="sidebar-input" id="searchQueryInput" placeholder="検索（タイトル・所属・出席者・本文）">
           <button class="mini-btn" id="clearSearchBtn">クリア</button>
         </div>
 
@@ -1016,6 +1136,14 @@
           </select>
         </div>
 
+        <div class="filter-row">
+          <span class="filter-label">所属G</span>
+          <select class="sidebar-select" id="groupFilterSelect" title="所属グループ">
+            <option value="all">所属グループ（すべて）</option>
+            <option value="__unassigned__">未設定</option>
+          </select>
+        </div>
+
         <div class="bulk-action-row">
           <button class="mini-btn" id="toggleSelectModeBtn">選択</button>
           <input type="text" class="sidebar-input" id="bulkFolderInput" list="folderSuggestions" placeholder="分類" style="text-align:center;">
@@ -1023,6 +1151,7 @@
           <button class="mini-btn" id="bulkDeleteBtn" style="color:var(--danger);">削除</button>
         </div>
         <datalist id="folderSuggestions"></datalist>
+        <datalist id="groupSuggestions"></datalist>
 
         <div class="bulk-status-bar">
           <span id="sidebarTargetLabel">対象: 編集中メモ</span>
@@ -1039,8 +1168,8 @@
         </div>
         <button class="drive-open-btn" id="openDriveFolderBtn">📁 保存データの場所を開く</button>
         <div class="drive-sync-grid">
-          <button class="drive-sync-btn" id="saveHistoryDriveBtn">ドライブへ履歴保存</button>
-          <button class="drive-sync-btn" id="loadHistoryDriveBtn">ドライブへ履歴読み込み</button>
+          <button class="drive-sync-btn" id="saveHistoryDriveBtn">ドライブへ一括保存</button>
+          <button class="drive-sync-btn" id="loadHistoryDriveBtn">ドライブから復元</button>
         </div>
       </div>
     </aside>
@@ -1048,7 +1177,8 @@
     <main class="main-area">
       <div class="main-top-row">
         <button class="outline-pill-btn" id="mainNewMemoBtn">＋ 新規録音（次の会議へ）</button>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <span class="storage-status-badge" id="indexedDbStatusBadge">💾 端末永続保存: 待機中</span>
           <button class="outline-pill-btn" id="exportMdBtn">⬇️ MD出力</button>
         </div>
       </div>
@@ -1058,7 +1188,16 @@
         <div class="rec-title-row">
           <span class="rec-section-label">録音コントロール</span>
           <input type="text" class="rec-title-input" id="topMemoTitleInput" value="" placeholder="会議タイトルを入力...">
-          <button class="preset-quick-btn" id="openPresetModalBtn">📅 会議</button>
+          <button class="preset-quick-btn" id="openMeetingInfoModalBtn">📅 会議・出席者</button>
+        </div>
+
+        <!-- 会議メタ情報バー（所属グループ・フォルダ・出席者） -->
+        <div class="meeting-meta-strip">
+          <span class="meta-chip">🏢 所属G: <strong id="metaGroupLabel">未設定</strong></span>
+          <span>|</span>
+          <span class="meta-chip">📁 フォルダ: <strong id="metaFolderLabel">未分類</strong></span>
+          <span>|</span>
+          <span class="meta-chip">👥 出席者: <strong id="metaAttendeesLabel">未登録</strong></span>
         </div>
 
         <div class="rec-transport-row">
@@ -1086,6 +1225,7 @@
 
         <div class="rec-audio-row">
           <audio id="audioPlayer" controls></audio>
+          <button class="outline-pill-btn" id="downloadAudioBtn" disabled style="padding:7px 10px;">💾 音声DL</button>
           <button class="audio-drive-btn" id="uploadAudioDriveBtn" disabled>音声Drive保存</button>
         </div>
       </section>
@@ -1131,19 +1271,31 @@
             <input type="text" class="memo-name-box" id="panelMemoTitleInput" value="" placeholder="ボイスメモ名を入力...">
           </div>
 
+          <!-- パート単位の進捗・途中再開・失敗区間再実行パネル -->
+          <div class="chunk-status-panel" id="chunkStatusPanel">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span id="chunkProgressSummary" style="font-size:12px;font-weight:700;color:var(--primary-hover);">パート処理状況</span>
+              <div style="display:flex;gap:6px;">
+                <button class="mini-btn" id="resumeChunksBtn" style="background:var(--primary);color:#fff;border-color:var(--primary);">▶ 未完了・失敗パートのみ実行</button>
+                <button class="mini-btn" id="retranscribeAllBtn">↻ 最初から全パート再実行</button>
+              </div>
+            </div>
+            <div class="chunk-grid" id="chunkChipGrid"></div>
+          </div>
+
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
             <span id="postStatusText" style="font-size:11.5px;font-weight:700;color:var(--text-secondary);"></span>
             <button class="btn-outline" id="renamePostSpeakerBtn" style="padding:4px 10px;font-size:11px;">👥 話者一括置換</button>
           </div>
 
           <div id="postList" class="transcript-list"></div>
-          <p class="helper-hint-text" id="postEmptyHint">録音停止後または音声ファイル読込後に「文字起こし」を押すと、話者分けされた文字起こしがここに生成されます。</p>
+          <p class="helper-hint-text" id="postEmptyHint">録音停止後または音声ファイル読込後に「文字起こし」を押すと、120分までの長時間音声も10分単位で安全に分割し、話者分けされた文字起こしがここに生成されます。</p>
         </section>
 
         <!-- タブ3: 文字起こし（まとめ） -->
         <section class="tab-panel" id="mergeTab">
           <div class="panel-header-row">
-            <span class="panel-heading">文字起こし（まとめ・AI統合補正）</span>
+            <span class="panel-heading">文字起こし（まとめ・AI統合補正・並列比較）</span>
             <div class="panel-actions">
               <button class="btn-orange" id="runMergeBtn">✨ AI統合を実行</button>
               <button class="btn-outline" id="copyMergedBtn">文字起こしコピー</button>
@@ -1152,6 +1304,17 @@
           </div>
           <p class="helper-hint-text">リアルタイム文字起こしと後から文字起こしを比較・統合し、専門用語や誤認識を補正した確定版テキストを編集できます。</p>
           <textarea class="rich-textarea" id="mergedEditor" placeholder="「✨ AI統合を実行」を押すと、リアルタイムと後から文字起こしを統合したテキストが生成されます。直接入力・編集も可能です。"></textarea>
+
+          <!-- 並列比較プレビュー（復元機能） -->
+          <div class="compare-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:12px;color:var(--text-primary);">🔍 リアルタイム vs 後から文字起こし 並列比較</strong>
+              <span style="font-size:11px;color:var(--text-muted);" id="compareCountLabel">0件</span>
+            </div>
+            <div id="compareListContainer" style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;">
+              <div style="font-size:11.5px;color:var(--text-muted);">文字起こしデータがあるとここに並列比較が表示されます。</div>
+            </div>
+          </div>
         </section>
 
         <!-- タブ4: AIまとめ -->
@@ -1169,7 +1332,7 @@
               <button class="btn-outline" id="copySummaryBtn">コピー</button>
             </div>
           </div>
-          <textarea class="rich-textarea" id="summaryEditor" style="min-height:320px;" placeholder="「✨ AIまとめ生成」または各タブの「これでAIまとめ」を押すと、構造化された議事録がここに生成されます。"></textarea>
+          <textarea class="rich-textarea" id="summaryEditor" style="min-height:320px;" placeholder="「✨ AIまとめ生成」または各タブの「これでAIまとめ」を押すと、会議タイトル・所属グループ・出席者情報を含めた構造化議事録がここに生成されます。"></textarea>
         </section>
       </div>
     </main>
@@ -1186,7 +1349,7 @@
         <div class="form-group">
           <label>Gemini API キー（Google AI Studio）</label>
           <input type="password" class="form-control" id="geminiApiKeyInput" placeholder="AIzaSy...">
-          <small>高精度文字起こし・AI統合・AIまとめ生成に使用します（ブラウザにのみ保存）。</small>
+          <small>高精度文字起こし・AI統合・AIまとめ生成に使用します。</small>
         </div>
         <div class="form-group">
           <label>専門用語・固有名詞ヒント（文字起こし精度向上）</label>
@@ -1199,19 +1362,22 @@
         </div>
         <div class="form-group">
           <label>Google Drive 連携（OAuth 2.0 クライアントID）</label>
-          <div style="display:flex;gap:6px;">
-            <input type="text" class="form-control" id="oauthClientIdInput" placeholder="xxxx.apps.googleusercontent.com">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input type="text" class="form-control" id="oauthClientIdInput" placeholder="xxxx.apps.googleusercontent.com" style="flex:1;min-width:200px;">
             <button type="button" class="btn-orange" id="googleSignInBtn">🔐 ログイン</button>
+            <button type="button" class="btn-outline" id="syncSettingsDriveBtn" title="設定・辞書・プリセットをDriveと同期">☁️ 設定Drive同期</button>
           </div>
-          <small id="googleAuthDetailText">マイドライブ直下の「TT_VoiceNote_AI」フォルダへ直接保存・読込します。</small>
+          <small id="googleAuthDetailText">マイドライブ直下の「TT_VoiceNote_AI」フォルダへ音声・文字起こし・議事録・設定（settings.json）を一元保存します。</small>
         </div>
         <div class="form-group">
-          <label>会議プリセット管理（「📅 会議」ボタン用）</label>
-          <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;">
-            <input type="text" class="form-control" id="presetNameInput" placeholder="プリセット名 (例: 週次定例)">
-            <input type="text" class="form-control" id="presetFolderInput" list="folderSuggestions" placeholder="フォルダ (例: 定例会議)">
+          <label>会議プリセット管理（「📅 会議・出席者」ボタン用）</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;">
+            <input type="text" class="form-control" id="presetNameInput" placeholder="会議名 (例: 週次定例)">
+            <input type="text" class="form-control" id="presetGroupInput" list="groupSuggestions" placeholder="所属G (例: 開発部)">
+            <input type="text" class="form-control" id="presetFolderInput" list="folderSuggestions" placeholder="フォルダ (例: 定例)">
             <button type="button" class="btn-orange" id="addPresetBtn">追加</button>
           </div>
+          <input type="text" class="form-control" id="presetAttendeesInput" placeholder="定例出席者（カンマ区切り 例: 鶴長, 川島, 佐藤）">
           <div id="presetManageList" style="display:flex;flex-direction:column;gap:4px;margin-top:4px;"></div>
         </div>
       </div>
@@ -1222,25 +1388,40 @@
     </div>
   </div>
 
-  <!-- 会議プリセット選択モーダル -->
-  <div class="modal-backdrop" id="presetModal">
-    <div class="modal" style="max-width:420px;">
+  <!-- 会議登録・出席者・所属グループ・プリセットモーダル -->
+  <div class="modal-backdrop" id="meetingInfoModal">
+    <div class="modal" style="max-width:480px;">
       <div class="modal-header">
-        <h2>📅 会議プリセット適用・フォルダ設定</h2>
-        <button class="mini-btn" id="closePresetModalBtn">✕</button>
+        <h2>📅 会議登録・出席者・所属グループ管理</h2>
+        <button class="mini-btn" id="closeMeetingInfoModalBtn">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label>現在のメモのフォルダ分類</label>
-          <input type="text" class="form-control" id="modalFolderInput" list="folderSuggestions" placeholder="フォルダ名を入力（例: 定例会議）">
+          <label>会議タイトル</label>
+          <input type="text" class="form-control" id="modalMeetingTitleInput" placeholder="会議タイトルを入力...">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="form-group">
+            <label>所属グループ（部署・PJ）</label>
+            <input type="text" class="form-control" id="modalGroupInput" list="groupSuggestions" placeholder="例: 渋谷開発事業部">
+          </div>
+          <div class="form-group">
+            <label>フォルダ分類</label>
+            <input type="text" class="form-control" id="modalFolderInput" list="folderSuggestions" placeholder="例: 定例会議">
+          </div>
         </div>
         <div class="form-group">
-          <label>プリセットを適用（タイトル・フォルダを自動セット）</label>
+          <label>出席者管理（カンマ区切り・議事録に自動反映）</label>
+          <input type="text" class="form-control" id="modalAttendeesInput" placeholder="例: 鶴長, 川島, 田中">
+          <small>登録した出席者名はAI議事録の参加者欄および話者推定のヒントに活用されます。</small>
+        </div>
+        <div class="form-group">
+          <label>登録済み会議プリセットをワンクリック適用</label>
           <div id="presetQuickList" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn-orange" id="applyModalFolderBtn">反映して閉じる</button>
+        <button class="btn-orange" id="applyMeetingInfoBtn">💾 会議情報を反映</button>
       </div>
     </div>
   </div>
@@ -1272,6 +1453,12 @@
 
     const STORAGE_KEY = 'tt_voicenote_memos_v1';
     const SETTINGS_KEY = 'tt_voicenote_settings_v1';
+    const IDB_NAME = 'TT_VoiceNote_DB_v1';
+    const IDB_VERSION = 1;
+    const STORE_AUDIO_CHUNKS = 'audio_chunks';   // 録音中の1秒ごとのチャンク（異常終了復旧用）
+    const STORE_AUDIO_FILES = 'audio_files';     // 確定済み・読込済み・Drive復元済み音声Blob（メモID主キー）
+    const STORE_MEMO_CACHE = 'memo_records';     // localStorage容量超過対策のバックアップストア
+
     const GEMINI_MODEL = 'gemini-3.5-flash-lite';
     const GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
     const DRIVE_FOLDER_NAME = 'TT_VoiceNote_AI';
@@ -1279,9 +1466,9 @@
     const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
     const DEFAULT_OAUTH_CLIENT_ID = '287946958301-h299nnb978l72f7q5n51346t1v6q56be.apps.googleusercontent.com';
     const DEFAULT_PRESETS = [
-      { id: 'preset_weekly', label: '週次定例MTG', title: '週次定例MTG', folder: '定例会議' },
-      { id: 'preset_client', label: 'お打ち合わせメモ', title: 'お打ち合わせメモ', folder: '商談・社外' },
-      { id: 'preset_exec', label: '重要会議メモ', title: '重要会議メモ', folder: '重要会議' }
+      { id: 'preset_weekly', label: '週次定例MTG', title: '週次定例MTG', group: '開発部', folder: '定例会議', attendees: '' },
+      { id: 'preset_client', label: 'お打ち合わせメモ', title: 'お打ち合わせメモ', group: '社外折衝', folder: '商談・社外', attendees: '' },
+      { id: 'preset_exec', label: '重要会議メモ', title: '重要会議メモ', group: '経営会議', folder: '重要会議', attendees: '' }
     ];
     const HALLUCINATION_PATTERNS = [
       /^ご視聴ありがとうございました[。！!]?$/,
@@ -1292,9 +1479,137 @@
       /^(はい|うん|ええ|ああ)[。、]?$/
     ];
 
+    // ================= INDEXEDDB PERSISTENCE ENGINE =================
+    let dbPromise = null;
+    function openVoiceNoteDB() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('IndexedDB非対応ブラウザです')); return; }
+        const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_AUDIO_CHUNKS)) {
+            const chunkStore = db.createObjectStore(STORE_AUDIO_CHUNKS, { keyPath: ['memoId', 'seq'] });
+            chunkStore.createIndex('by_memoId', 'memoId', { unique: false });
+          }
+          if (!db.objectStoreNames.contains(STORE_AUDIO_FILES)) {
+            db.createObjectStore(STORE_AUDIO_FILES, { keyPath: 'memoId' });
+          }
+          if (!db.objectStoreNames.contains(STORE_MEMO_CACHE)) {
+            db.createObjectStore(STORE_MEMO_CACHE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      return dbPromise;
+    }
+
+    async function idbAppendLiveChunk(memoId, seq, blob, mimeType) {
+      const db = await openVoiceNoteDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_AUDIO_CHUNKS, 'readwrite');
+        tx.objectStore(STORE_AUDIO_CHUNKS).put({ memoId, seq, blob, mimeType, savedAt: Date.now() });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbGetLiveChunks(memoId) {
+      const db = await openVoiceNoteDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_AUDIO_CHUNKS, 'readonly');
+        const idx = tx.objectStore(STORE_AUDIO_CHUNKS).index('by_memoId');
+        const req = idx.getAll(IDBKeyRange.only(memoId));
+        req.onsuccess = () => {
+          const rows = (req.result || []).sort((a, b) => a.seq - b.seq);
+          resolve(rows);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbClearLiveChunks(memoId) {
+      const db = await openVoiceNoteDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_AUDIO_CHUNKS, 'readwrite');
+        const idx = tx.objectStore(STORE_AUDIO_CHUNKS).index('by_memoId');
+        const req = idx.getAllKeys(IDBKeyRange.only(memoId));
+        req.onsuccess = () => {
+          const keys = req.result || [];
+          const store = tx.objectStore(STORE_AUDIO_CHUNKS);
+          keys.forEach(k => store.delete(k));
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbSaveAudioFile(memoId, blob, filename, mimeType) {
+      const db = await openVoiceNoteDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_AUDIO_FILES, 'readwrite');
+        tx.objectStore(STORE_AUDIO_FILES).put({
+          memoId,
+          blob,
+          filename: filename || 'recording.webm',
+          mimeType: mimeType || blob.type || 'audio/webm',
+          size: blob.size,
+          updatedAt: Date.now()
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbLoadAudioFile(memoId) {
+      const db = await openVoiceNoteDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_AUDIO_FILES, 'readonly');
+        const req = tx.objectStore(STORE_AUDIO_FILES).get(memoId);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbDeleteAudioAll(memoId) {
+      await idbClearLiveChunks(memoId).catch(() => {});
+      const db = await openVoiceNoteDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_AUDIO_FILES, 'readwrite');
+        tx.objectStore(STORE_AUDIO_FILES).delete(memoId);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+
+    async function idbSyncMemoRecords(memoList) {
+      try {
+        const db = await openVoiceNoteDB();
+        const tx = db.transaction(STORE_MEMO_CACHE, 'readwrite');
+        const store = tx.objectStore(STORE_MEMO_CACHE);
+        store.clear();
+        memoList.forEach(m => store.put(m));
+      } catch (e) {}
+    }
+
+    async function idbLoadAllMemoRecords() {
+      try {
+        const db = await openVoiceNoteDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_MEMO_CACHE, 'readonly');
+          const req = tx.objectStore(STORE_MEMO_CACHE).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+      } catch (e) { return []; }
+    }
+
+    // ================= STATE VARIABLES =================
     let memos = [];
     let currentMemoId = null;
     let settings = {
+      schemaVersion: 2,
       geminiApiKey: '',
       gasUrl: DEFAULT_OAUTH_CLIENT_ID,
       customGlossary: '',
@@ -1305,6 +1620,7 @@
     let searchQuery = '';
     let filterPeriod = 'all';
     let filterFolder = 'all';
+    let filterGroup = 'all';
     let isSelectMode = false;
     let selectedMemoIds = new Set();
 
@@ -1313,11 +1629,12 @@
     let googleTokenExpiresAt = 0;
     let cachedDriveFolderId = null;
 
+    // Recording & Audio states (strictly bound to recordingMemoId)
     let mediaRecorder = null;
-    let audioChunks = [];
+    let recordingMemoId = null;
+    let liveChunkSeq = 0;
+    let liveChunksBuffer = [];
     let recordingMimeType = '';
-    let lastAudioBlob = null;
-    let lastAudioFilename = '';
     let isRecording = false;
     let isPaused = false;
     let isStopping = false;
@@ -1333,21 +1650,64 @@
     let lastGeminiChunkIndex = 0;
     let lastRealtimeAutoSaveAt = 0;
 
-    // DOM Elements
+    // Active audio playback state for currently displayed memo
+    let activeDisplayAudioUrl = null;
+    let activeDisplayAudioBlob = null;
+    let activeDisplayAudioFilename = '';
+
+    // Per-memo active background jobs (prevents cross-memo contamination)
+    const activeTranscriptionJobs = new Set();
+
+    // Screen Wake Lock (スリープ防止)
+    let wakeLockSentinel = null;
+    async function requestWakeLock() {
+      const badge = document.getElementById('wakeLockBadge');
+      if (!('wakeLock' in navigator)) {
+        if (badge) badge.textContent = '🔋 スリープ防止: 非対応ブラウザ';
+        return;
+      }
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        if (badge) { badge.textContent = '🔋 スリープ防止: 有効'; badge.classList.add('active'); }
+        wakeLockSentinel.addEventListener('release', () => {
+          if (badge) { badge.textContent = '🔋 スリープ防止: 待機'; badge.classList.remove('active'); }
+        });
+      } catch (e) {
+        if (badge) badge.textContent = '🔋 スリープ防止: 待機';
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (wakeLockSentinel) {
+        try { await wakeLockSentinel.release(); } catch (e) {}
+        wakeLockSentinel = null;
+      }
+      const badge = document.getElementById('wakeLockBadge');
+      if (badge) { badge.textContent = '🔋 スリープ防止: 待機'; badge.classList.remove('active'); }
+    }
+
+    // DOM References
     const sidebar = document.getElementById('sidebar');
     const sidebarOverlay = document.getElementById('sidebarOverlay');
     const memoListEl = document.getElementById('memoList');
     const searchQueryInput = document.getElementById('searchQueryInput');
     const periodFilterSelect = document.getElementById('periodFilterSelect');
     const folderFilterSelect = document.getElementById('folderFilterSelect');
+    const groupFilterSelect = document.getElementById('groupFilterSelect');
     const folderSuggestionsEl = document.getElementById('folderSuggestions');
+    const groupSuggestionsEl = document.getElementById('groupSuggestions');
     const toggleSelectModeBtn = document.getElementById('toggleSelectModeBtn');
     const bulkFolderInput = document.getElementById('bulkFolderInput');
     const sidebarTargetLabel = document.getElementById('sidebarTargetLabel');
     const selectedCountLabel = document.getElementById('selectedCountLabel');
+    const indexedDbStatusBadge = document.getElementById('indexedDbStatusBadge');
 
     const topMemoTitleInput = document.getElementById('topMemoTitleInput');
     const panelMemoTitleInput = document.getElementById('panelMemoTitleInput');
+    const metaGroupLabel = document.getElementById('metaGroupLabel');
+    const metaFolderLabel = document.getElementById('metaFolderLabel');
+    const metaAttendeesLabel = document.getElementById('metaAttendeesLabel');
+
     const toggleRecBtn = document.getElementById('toggleRecBtn');
     const pauseRecBtn = document.getElementById('pauseRecBtn');
     const recStateLabel = document.getElementById('recStateLabel');
@@ -1355,6 +1715,7 @@
     const waveBars = document.querySelectorAll('.wave-bar');
     const enableRealtimeChk = document.getElementById('enableRealtimeChk');
     const audioPlayer = document.getElementById('audioPlayer');
+    const downloadAudioBtn = document.getElementById('downloadAudioBtn');
     const uploadAudioDriveBtn = document.getElementById('uploadAudioDriveBtn');
 
     const realtimeListEl = document.getElementById('realtimeList');
@@ -1364,27 +1725,46 @@
     const postEmptyHint = document.getElementById('postEmptyHint');
     const postStatusText = document.getElementById('postStatusText');
     const transcribeAudioBtn = document.getElementById('transcribeAudioBtn');
+    const chunkStatusPanel = document.getElementById('chunkStatusPanel');
+    const chunkProgressSummary = document.getElementById('chunkProgressSummary');
+    const chunkChipGrid = document.getElementById('chunkChipGrid');
     const mergedEditor = document.getElementById('mergedEditor');
+    const compareListContainer = document.getElementById('compareListContainer');
+    const compareCountLabel = document.getElementById('compareCountLabel');
     const summaryEditor = document.getElementById('summaryEditor');
     const summaryTemplateSelect = document.getElementById('summaryTemplateSelect');
 
-    function init() {
+    // ================= INITIALIZATION & DATA MIGRATION =================
+    async function init() {
       loadSettings();
-      loadMemos();
-      if (memos.length === 0) createNewMemo(false);
-      else selectMemo(memos[0].id);
+      await loadAndMigrateMemos();
+      await recoverInterruptedRecordingIfAny();
+      if (memos.length === 0) {
+        await createNewMemo(false);
+      }
+      await selectMemo(memos[0].id);
       renderSidebar();
       bindEvents();
-      syncAudioBarState();
       updateDriveStatusUI();
     }
 
     function loadSettings() {
       try {
         const saved = localStorage.getItem(SETTINGS_KEY);
-        if (saved) settings = { ...settings, ...JSON.parse(saved) };
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          settings = { ...settings, ...parsed, schemaVersion: 2 };
+        }
         if (!settings.gasUrl || !settings.gasUrl.trim()) settings.gasUrl = DEFAULT_OAUTH_CLIENT_ID;
         if (!Array.isArray(settings.presets)) settings.presets = [...DEFAULT_PRESETS];
+        settings.presets = settings.presets.map(p => ({
+          id: p.id || 'preset_' + Date.now() + Math.random(),
+          label: p.label || p.title || '会議',
+          title: p.title || p.label || '会議',
+          group: p.group || '',
+          folder: p.folder || '',
+          attendees: p.attendees || ''
+        }));
       } catch (e) {}
       document.getElementById('geminiApiKeyInput').value = settings.geminiApiKey || '';
       document.getElementById('oauthClientIdInput').value = settings.gasUrl || DEFAULT_OAUTH_CLIENT_ID;
@@ -1394,6 +1774,7 @@
     }
 
     function saveSettings() {
+      settings.schemaVersion = 2;
       settings.geminiApiKey = document.getElementById('geminiApiKeyInput').value.trim();
       settings.gasUrl = document.getElementById('oauthClientIdInput').value.trim() || DEFAULT_OAUTH_CLIENT_ID;
       settings.customGlossary = document.getElementById('customGlossaryInput').value.trim();
@@ -1405,10 +1786,130 @@
       showToast('設定を保存しました');
     }
 
-    function getGlossaryInstruction() {
-      const terms = (settings.customGlossary || '').split(/[\n,、]+/).map(t => t.trim()).filter(Boolean);
-      if (terms.length === 0) return '';
-      return `\n【重要：優先変換する専門用語・固有名詞リスト】\n以下の用語が音声に含まれる可能性があるため、同音異義語ではなく必ずこちらの表記を採用してください：\n${terms.join('、')}\n`;
+    function normalizeMemoSchema(raw) {
+      const realtime = Array.isArray(raw.realtimeTranscripts)
+        ? raw.realtimeTranscripts
+        : (Array.isArray(raw.transcripts) ? raw.transcripts : []);
+      const post = Array.isArray(raw.postTranscripts) ? raw.postTranscripts : [];
+      const chunksMeta = Array.isArray(raw.transcriptionChunks) ? raw.transcriptionChunks : [];
+      return {
+        schemaVersion: 2,
+        id: raw.id || ('memo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        title: raw.title || '無題のボイスメモ',
+        group: raw.group || raw.department || '',
+        folder: raw.folder || '',
+        attendees: Array.isArray(raw.attendees)
+          ? raw.attendees.join(', ')
+          : (typeof raw.attendees === 'string' ? raw.attendees : ''),
+        createdAt: raw.createdAt || new Date().toISOString(),
+        updatedAt: raw.updatedAt || raw.createdAt || new Date().toISOString(),
+        durationSec: Number(raw.durationSec) || 0,
+        hasLocalAudio: Boolean(raw.hasLocalAudio),
+        audioMimeType: raw.audioMimeType || '',
+        audioFilename: raw.audioFilename || '',
+        realtimeTranscripts: realtime,
+        postTranscripts: post,
+        transcriptionChunks: chunksMeta, // [{ index, offsetSec, durationSec, status: 'done'|'failed'|'pending', utterances: [] }]
+        mergedTranscript: typeof raw.mergedTranscript === 'string' ? raw.mergedTranscript : '',
+        summary: typeof raw.summary === 'string' ? raw.summary : '',
+        summaryTemplate: raw.summaryTemplate || 'standard',
+        driveFileId: raw.driveFileId || null,
+        driveJsonFileId: raw.driveJsonFileId || null,
+        driveAudioFileId: raw.driveAudioFileId || '',
+        driveAudioFileName: raw.driveAudioFileName || ''
+      };
+    }
+
+    async function loadAndMigrateMemos() {
+      let lsMemos = [];
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) lsMemos = JSON.parse(saved).map(m => normalizeMemoSchema(m));
+      } catch (e) { lsMemos = []; }
+
+      const idbMemos = (await idbLoadAllMemoRecords()).map(m => normalizeMemoSchema(m));
+      const mergedMap = new Map();
+      [...lsMemos, ...idbMemos].forEach(m => {
+        const existing = mergedMap.get(m.id);
+        if (!existing || new Date(m.updatedAt) >= new Date(existing.updatedAt)) {
+          mergedMap.set(m.id, m);
+        }
+      });
+
+      memos = Array.from(mergedMap.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+      // Verify IndexedDB audio presence for each memo
+      for (const m of memos) {
+        try {
+          const audioRec = await idbLoadAudioFile(m.id);
+          m.hasLocalAudio = Boolean(audioRec && audioRec.blob && audioRec.blob.size > 0);
+          if (m.hasLocalAudio) {
+            m.audioFilename = audioRec.filename;
+            m.audioMimeType = audioRec.mimeType;
+          }
+        } catch (e) {}
+      }
+      await persistAllMemos();
+    }
+
+    async function recoverInterruptedRecordingIfAny() {
+      for (const m of memos) {
+        try {
+          const chunks = await idbGetLiveChunks(m.id);
+          if (chunks && chunks.length > 0) {
+            const mime = chunks[0].mimeType || 'audio/webm';
+            const recoveredBlob = new Blob(chunks.map(c => c.blob), { type: mime });
+            if (recoveredBlob.size > 0) {
+              const ext = mime.includes('mp4') ? 'm4a' : (mime.includes('ogg') ? 'ogg' : 'webm');
+              const fname = `${sanitizeFilename(m.title)}_recovered.${ext}`;
+              await idbSaveAudioFile(m.id, recoveredBlob, fname, mime);
+              m.hasLocalAudio = true;
+              m.audioFilename = fname;
+              m.audioMimeType = mime;
+            }
+            await idbClearLiveChunks(m.id);
+            showToast(`前回中断された録音「${m.title}」を自動復旧しました！`);
+          }
+        } catch (e) {}
+      }
+      await persistAllMemos();
+    }
+
+    async function persistAllMemos() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(memos));
+      } catch (e) {
+        // localStorage quota exceeded fallback: strip heavy chunk utterances in LS while keeping full data in IndexedDB
+        const slim = memos.map(m => ({ ...m, transcriptionChunks: [] }));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(slim)); } catch (e2) {}
+      }
+      await idbSyncMemoRecords(memos);
+    }
+
+    function getMemoById(id) {
+      return memos.find(m => m.id === id) || null;
+    }
+
+    function getCurrentMemo() {
+      return getMemoById(currentMemoId);
+    }
+
+    async function persistMemoById(memoId, options = {}) {
+      const memo = getMemoById(memoId);
+      if (!memo) return;
+      memo.updatedAt = new Date().toISOString();
+      await persistAllMemos();
+      if (!options.skipSidebar) renderSidebar();
+    }
+
+    function getGlossaryInstruction(memo = null) {
+      const baseTerms = (settings.customGlossary || '').split(/[\n,、]+/).map(t => t.trim()).filter(Boolean);
+      const attendeeTerms = memo && memo.attendees
+        ? memo.attendees.split(/[\n,、]+/).map(t => t.trim()).filter(Boolean)
+        : [];
+      const allTerms = Array.from(new Set([...baseTerms, ...attendeeTerms]));
+      if (allTerms.length === 0) return '';
+      return `\n【重要：優先変換する専門用語・固有名詞・出席者リスト】\n以下の用語・人名が音声に含まれる可能性があるため、同音異義語ではなく必ずこちらの表記を採用してください：\n${allTerms.join('、')}\n`;
     }
 
     function applyReplacementDictionary(text) {
@@ -1431,42 +1932,6 @@
       return HALLUCINATION_PATTERNS.some(rx => rx.test(cleaned));
     }
 
-    function loadMemos() {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) memos = JSON.parse(saved).map(m => normalizeMemoSchema(m));
-      } catch (e) { memos = []; }
-    }
-
-    function normalizeMemoSchema(m) {
-      const realtime = Array.isArray(m.realtimeTranscripts) ? m.realtimeTranscripts : (Array.isArray(m.transcripts) ? m.transcripts : []);
-      const post = Array.isArray(m.postTranscripts) ? m.postTranscripts : [];
-      return {
-        ...m,
-        folder: m.folder || '',
-        realtimeTranscripts: realtime,
-        postTranscripts: post,
-        mergedTranscript: typeof m.mergedTranscript === 'string' ? m.mergedTranscript : '',
-        summary: typeof m.summary === 'string' ? m.summary : '',
-        summaryTemplate: m.summaryTemplate || 'standard',
-        driveFileId: m.driveFileId || null,
-        driveAudioFileId: m.driveAudioFileId || '',
-        driveAudioFileName: m.driveAudioFileName || ''
-      };
-    }
-
-    function persistCurrentSession(options = {}) {
-      const memo = getCurrentMemo();
-      if (!memo) return;
-      memo.updatedAt = new Date().toISOString();
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(memos)); } catch (e) {}
-      if (!options.skipSidebar) renderSidebar();
-    }
-
-    function getCurrentMemo() {
-      return memos.find(m => m.id === currentMemoId) || null;
-    }
-
     function formatDefaultMeetingTitle(dateObj) {
       const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
       const y = dateObj.getFullYear();
@@ -1478,32 +1943,24 @@
       return `${y}-${m}-${d} (${w}) ${hh}:${mm} ボイスメモ`;
     }
 
-    function createNewMemo(switchImmediately = true, preset = null) {
-      if (isRecording) stopRecording();
+    async function createNewMemo(switchImmediately = true, preset = null) {
+      if (isRecording) await stopRecording();
       const now = new Date();
       const baseTitle = formatDefaultMeetingTitle(now);
-      const title = preset && preset.title ? `${baseTitle.replace('ボイスメモ', preset.title)}` : baseTitle;
-      const newMemo = {
-        id: 'memo_' + Date.now(),
+      const title = preset && preset.title ? baseTitle.replace('ボイスメモ', preset.title) : baseTitle;
+      const newMemo = normalizeMemoSchema({
+        id: 'memo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         title,
+        group: (preset && preset.group) ? preset.group : '',
         folder: (preset && preset.folder) ? preset.folder : '',
+        attendees: (preset && preset.attendees) ? preset.attendees : '',
         createdAt: now.toISOString(),
-        updatedAt: now.toISOString(),
-        durationSec: 0,
-        realtimeTranscripts: [],
-        postTranscripts: [],
-        mergedTranscript: '',
-        summary: '',
-        summaryTemplate: 'standard',
-        driveFileId: null,
-        driveAudioFileId: '',
-        driveAudioFileName: ''
-      };
+        updatedAt: now.toISOString()
+      });
       memos.unshift(newMemo);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(memos));
+      await persistAllMemos();
       if (switchImmediately) {
-        resetAudioBar();
-        selectMemo(newMemo.id);
+        await selectMemo(newMemo.id);
         renderSidebar();
         showToast('新しいボイスメモを作成しました');
       }
@@ -1515,224 +1972,82 @@
       if (panelMemoTitleInput.value !== titleVal) panelMemoTitleInput.value = titleVal;
     }
 
-    function selectMemo(id) {
-      if (isRecording && currentMemoId !== id) stopRecording();
+    function syncMeetingMetaStrip(memo) {
+      if (!memo) return;
+      metaGroupLabel.textContent = memo.group || '未設定';
+      metaFolderLabel.textContent = memo.folder || '未分類';
+      metaAttendeesLabel.textContent = memo.attendees || '未登録';
+    }
+
+    async function selectMemo(id) {
+      // Allow switching memos safely even while recording or AI transcribing another memo!
       currentMemoId = id;
       const memo = getCurrentMemo();
       if (!memo) return;
+
       syncTitleInputs(memo.title || '');
+      syncMeetingMetaStrip(memo);
       mergedEditor.value = memo.mergedTranscript || '';
       summaryEditor.value = memo.summary || '';
       if (memo.summaryTemplate) summaryTemplateSelect.value = memo.summaryTemplate;
-      if (!isRecording) {
-        elapsedBeforePause = (memo.durationSec || 0) * 1000;
+
+      if (!isRecording || recordingMemoId !== id) {
         recTimer.textContent = formatHMS(memo.durationSec || 0);
       }
+
+      await loadAudioForDisplayedMemo(memo);
       renderAllTranscripts();
+      renderChunkStatusPanel(memo);
       renderSidebar();
+    }
+
+    async function loadAudioForDisplayedMemo(memo) {
+      if (activeDisplayAudioUrl) {
+        URL.revokeObjectURL(activeDisplayAudioUrl);
+        activeDisplayAudioUrl = null;
+      }
+      activeDisplayAudioBlob = null;
+      activeDisplayAudioFilename = '';
+      audioPlayer.removeAttribute('src');
+      audioPlayer.load();
+
+      if (!memo) {
+        syncAudioBarState();
+        return;
+      }
+
+      try {
+        const audioRec = await idbLoadAudioFile(memo.id);
+        if (audioRec && audioRec.blob && audioRec.blob.size > 0) {
+          activeDisplayAudioBlob = audioRec.blob;
+          activeDisplayAudioFilename = audioRec.filename || `${sanitizeFilename(memo.title)}.webm`;
+          activeDisplayAudioUrl = URL.createObjectURL(audioRec.blob);
+          audioPlayer.src = activeDisplayAudioUrl;
+          indexedDbStatusBadge.textContent = `💾 端末永続保存済 (${formatBytes(audioRec.blob.size)})`;
+        } else if (memo.driveAudioFileId) {
+          indexedDbStatusBadge.textContent = '☁️ Drive上に音声あり（復元可）';
+        } else {
+          indexedDbStatusBadge.textContent = '💾 端末永続保存: 音声なし';
+        }
+      } catch (e) {
+        indexedDbStatusBadge.textContent = '💾 端末永続保存: 読込待機';
+      }
       syncAudioBarState();
     }
 
-    function getFilteredMemos() {
-      const now = new Date();
-      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-      const q = searchQuery.trim().toLowerCase();
-
-      return memos.filter(m => {
-        const f = (m.folder || '').trim();
-        if (filterFolder === '__unassigned__' && f !== '') return false;
-        if (filterFolder !== 'all' && filterFolder !== '__unassigned__' && f !== filterFolder) return false;
-
-        if (filterPeriod !== 'all') {
-          const ts = new Date(m.createdAt || Date.now()).getTime();
-          if (filterPeriod === 'today' && ts < startOfToday) return false;
-          if (filterPeriod === '7days' && ts < now.getTime() - 7 * 86400000) return false;
-          if (filterPeriod === '30days' && ts < now.getTime() - 30 * 86400000) return false;
-          if (filterPeriod === 'thisMonth' && ts < startOfMonth) return false;
-        }
-
-        if (q) {
-          const inTitle = (m.title || '').toLowerCase().includes(q);
-          const inFolder = f.toLowerCase().includes(q);
-          const inRt = (m.realtimeTranscripts || []).some(u => (u.text || '').toLowerCase().includes(q));
-          const inPt = (m.postTranscripts || []).some(u => (u.text || '').toLowerCase().includes(q));
-          const inSummary = (m.summary || '').toLowerCase().includes(q);
-          if (!inTitle && !inFolder && !inRt && !inPt && !inSummary) return false;
-        }
-        return true;
-      });
-    }
-
-    function refreshFolderOptions() {
-      const folders = Array.from(new Set(memos.map(m => (m.folder || '').trim()).filter(Boolean))).sort();
-      const prev = folderFilterSelect.value;
-      folderFilterSelect.innerHTML = `<option value="all">フォルダ（すべて）</option><option value="__unassigned__">未分類</option>${folders.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('')}`;
-      if ([...folderFilterSelect.options].some(o => o.value === prev)) folderFilterSelect.value = prev;
-      else { folderFilterSelect.value = 'all'; filterFolder = 'all'; }
-      folderSuggestionsEl.innerHTML = folders.map(f => `<option value="${escapeHtml(f)}">`).join('');
-    }
-
-    function renderSidebar() {
-      refreshFolderOptions();
-      const filtered = getFilteredMemos();
-      toggleSelectModeBtn.classList.toggle('active', isSelectMode);
-      sidebarTargetLabel.textContent = isSelectMode ? '対象: チェック選択メモ' : '対象: 編集中メモ';
-      selectedCountLabel.textContent = `${selectedMemoIds.size}件選択`;
-
-      if (filtered.length === 0) {
-        memoListEl.innerHTML = '<div style="padding:16px;text-align:center;font-size:11.5px;color:var(--text-muted);">該当するボイスメモがありません</div>';
-        return;
-      }
-
-      memoListEl.innerHTML = filtered.map(m => {
-        const isCurrent = m.id === currentMemoId;
-        const rtCount = m.realtimeTranscripts?.length || 0;
-        const ptCount = m.postTranscripts?.length || 0;
-        const checked = selectedMemoIds.has(m.id) ? 'checked' : '';
-        const folderLabel = m.folder ? escapeHtml(m.folder) : '未分類';
-        return `
-          <div class="memo-card ${isCurrent ? 'active' : ''}" data-id="${m.id}">
-            ${isSelectMode ? `<input type="checkbox" class="memo-chk" data-chk-id="${m.id}" ${checked} style="margin-top:3px;accent-color:var(--primary);">` : ''}
-            <div class="memo-card-body">
-              <div class="memo-card-top">
-                <div class="memo-card-title">${escapeHtml(m.title || '無題のボイスメモ')}</div>
-                <span class="folder-pill">${folderLabel}</span>
-              </div>
-              <div class="memo-card-bottom">
-                <span>リアルタイム ${rtCount}件 / 後から ${ptCount}件</span>
-                ${isCurrent ? '<span class="editing-pill">編集中</span>' : ''}
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      memoListEl.querySelectorAll('.memo-chk').forEach(chk => {
-        chk.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const id = chk.dataset.chkId;
-          if (chk.checked) selectedMemoIds.add(id);
-          else selectedMemoIds.delete(id);
-          selectedCountLabel.textContent = `${selectedMemoIds.size}件選択`;
-        });
-      });
-
-      memoListEl.querySelectorAll('.memo-card').forEach(card => {
-        card.addEventListener('click', () => {
-          const id = card.dataset.id;
-          if (isSelectMode) {
-            if (selectedMemoIds.has(id)) selectedMemoIds.delete(id);
-            else selectedMemoIds.add(id);
-            renderSidebar();
-            return;
-          }
-          selectMemo(id);
-          sidebar.classList.remove('open');
-          sidebarOverlay.classList.remove('open');
-        });
-      });
-    }
-
-    function renderAllTranscripts() {
-      renderTranscriptList('realtime');
-      renderTranscriptList('post');
-    }
-
-    function renderTranscriptList(kind) {
+    function syncAudioBarState() {
       const memo = getCurrentMemo();
-      const isRt = kind === 'realtime';
-      const list = memo ? (isRt ? memo.realtimeTranscripts : memo.postTranscripts) : [];
-      const listEl = isRt ? realtimeListEl : postListEl;
-      const hintEl = isRt ? realtimeEmptyHint : postEmptyHint;
+      const hasLocal = Boolean(activeDisplayAudioBlob && activeDisplayAudioBlob.size > 0);
+      const hasDriveAudio = Boolean(memo && memo.driveAudioFileId);
+      const isBusy = memo ? activeTranscriptionJobs.has(memo.id) : false;
 
-      if (list.length === 0) {
-        listEl.innerHTML = '';
-        hintEl.style.display = 'block';
-        return;
-      }
-      hintEl.style.display = 'none';
-      listEl.innerHTML = list.map((u, idx) => `
-        <div class="utterance-card">
-          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-            <input type="text" class="speaker-badge" value="${escapeHtml(u.speaker || '話者 1')}" data-spk-idx="${idx}">
-            <span class="ts-chip" data-sec="${u.timestampSec || 0}" title="音声の該当箇所へジャンプ">${formatMS(u.timestampSec || 0)}</span>
-          </div>
-          <div class="utterance-text" contenteditable="true" data-txt-idx="${idx}">${escapeHtml(u.text)}</div>
-          <button class="mini-btn" style="padding:2px 6px;border:none;background:transparent;color:var(--text-muted);" data-del-idx="${idx}" title="行を削除">✕</button>
-        </div>
-      `).join('');
-
-      listEl.querySelectorAll('.speaker-badge').forEach(inp => {
-        inp.addEventListener('change', (e) => {
-          const idx = parseInt(e.target.dataset.spkIdx, 10);
-          list[idx].speaker = e.target.value.trim() || '話者 1';
-          persistCurrentSession();
-        });
-      });
-
-      listEl.querySelectorAll('.utterance-text').forEach(div => {
-        div.addEventListener('blur', (e) => {
-          const idx = parseInt(e.target.dataset.txtIdx, 10);
-          list[idx].text = e.target.innerText.trim();
-          persistCurrentSession({ skipSidebar: true });
-        });
-      });
-
-      listEl.querySelectorAll('.ts-chip').forEach(chip => {
-        chip.addEventListener('click', () => {
-          const sec = parseFloat(chip.dataset.sec || '0');
-          if (audioPlayer.src && !isNaN(sec)) {
-            audioPlayer.currentTime = sec;
-            audioPlayer.play().catch(() => {});
-          }
-        });
-      });
-
-      listEl.querySelectorAll('[data-del-idx]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          list.splice(parseInt(btn.dataset.delIdx, 10), 1);
-          persistCurrentSession();
-          renderAllTranscripts();
-        });
-      });
+      downloadAudioBtn.disabled = !hasLocal;
+      uploadAudioDriveBtn.disabled = !hasLocal;
+      transcribeAudioBtn.disabled = (!hasLocal && !hasDriveAudio) || isBusy;
+      transcribeAudioBtn.textContent = isBusy ? '解析中...' : '文字起こし';
     }
 
-    function bulkRenameSpeaker(kind) {
-      const memo = getCurrentMemo();
-      if (!memo) return;
-      const list = kind === 'post' ? memo.postTranscripts : memo.realtimeTranscripts;
-      if (!list || list.length === 0) { showToast('対象の発言データがありません'); return; }
-      const speakers = Array.from(new Set(list.map(u => u.speaker || '話者 1')));
-      const oldName = prompt(`変更前の話者名を入力してください:\n（現在の話者: ${speakers.join(', ')}）`, speakers[0]);
-      if (!oldName || !oldName.trim()) return;
-      const newName = prompt(`「${oldName.trim()}」の新しい話者名を入力してください:`, oldName.trim());
-      if (!newName || !newName.trim() || newName.trim() === oldName.trim()) return;
-      let count = 0;
-      list.forEach(u => { if ((u.speaker || '話者 1') === oldName.trim()) { u.speaker = newName.trim(); count++; } });
-      if (count > 0) {
-        persistCurrentSession();
-        renderAllTranscripts();
-        showToast(`「${oldName.trim()}」を「${newName.trim()}」に一括変更しました（${count}件）`);
-      } else {
-        showToast('該当する話者名が見つかりませんでした');
-      }
-    }
-
-    function addUtterance(kind, text, speaker = '話者 1', timestampSec = null) {
-      const memo = getCurrentMemo();
-      if (!memo) return;
-      const processed = applyReplacementDictionary(text.trim());
-      if (!processed || isHallucinationOrNoise(processed)) return;
-      const sec = timestampSec !== null ? timestampSec : getCurrentRecordingSeconds();
-      const targetList = kind === 'post' ? memo.postTranscripts : memo.realtimeTranscripts;
-      targetList.push({ speaker, text: processed, timestampSec: Math.floor(sec) });
-      memo.durationSec = Math.max(memo.durationSec || 0, Math.floor(sec));
-      persistCurrentSession({ skipSidebar: isRecording });
-      renderAllTranscripts();
-    }
-
-    // ================= RECORDING & AUDIO =================
+    // ================= CONTINUOUS RECORDING + INCREMENTAL INDEXEDDB =================
     function getSupportedAudioMimeType() {
       const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
       if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
@@ -1744,7 +2059,7 @@
         toggleRecBtn.disabled = true;
         toggleRecBtn.textContent = '停止処理中...';
         pauseRecBtn.disabled = true;
-        recStateLabel.textContent = '停止処理中';
+        recStateLabel.textContent = '保存処理中';
         return;
       }
       toggleRecBtn.disabled = false;
@@ -1753,7 +2068,7 @@
         toggleRecBtn.classList.add('recording');
         pauseRecBtn.disabled = false;
         pauseRecBtn.textContent = isPaused ? '再開' : '一時停止';
-        recStateLabel.textContent = isPaused ? '一時停止中' : '録音中';
+        recStateLabel.textContent = isPaused ? '一時停止中' : '録音中 (自動保全)';
       } else {
         toggleRecBtn.textContent = '● 録音開始';
         toggleRecBtn.classList.remove('recording');
@@ -1763,225 +2078,33 @@
       }
     }
 
-    function resetAudioBar() {
-      lastAudioBlob = null;
-      lastAudioFilename = '';
-      if (audioPlayer.src) URL.revokeObjectURL(audioPlayer.src);
-      audioPlayer.removeAttribute('src');
-      audioPlayer.load();
-      syncAudioBarState();
-    }
-
-    function setAudioSource(blob, filename) {
-      if (audioPlayer.src) URL.revokeObjectURL(audioPlayer.src);
-      lastAudioBlob = blob;
-      lastAudioFilename = filename;
-      audioPlayer.src = URL.createObjectURL(blob);
-      syncAudioBarState();
-    }
-
-    function syncAudioBarState() {
-      const hasAudio = Boolean(lastAudioBlob && lastAudioBlob.size > 0);
-      uploadAudioDriveBtn.disabled = !hasAudio;
-      transcribeAudioBtn.disabled = !hasAudio;
-    }
-
     async function startRecording() {
       if (isRecording || isStopping) return;
+      const targetMemo = getCurrentMemo();
+      if (!targetMemo) return;
+
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        audioChunks = [];
+        recordingMemoId = targetMemo.id;
+        liveChunkSeq = 0;
+        liveChunksBuffer = [];
         lastGeminiChunkIndex = 0;
+        await idbClearLiveChunks(recordingMemoId);
+
         recordingMimeType = getSupportedAudioMimeType();
-        mediaRecorder = recordingMimeType ? new MediaRecorder(stream, { mimeType: recordingMimeType }) : new MediaRecorder(stream);
-        mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
-        mediaRecorder.onstop = () => {
-          const finalMime = mediaRecorder?.mimeType || recordingMimeType || 'audio/webm';
-          const ext = finalMime.includes('mp4') ? 'm4a' : (finalMime.includes('ogg') ? 'ogg' : 'webm');
-          const recordedBlob = new Blob(audioChunks, { type: finalMime });
-          const memo = getCurrentMemo();
-          const baseName = sanitizeFilename((memo?.title || 'recording').trim() || 'recording');
-          setAudioSource(recordedBlob, `${baseName}.${ext}`);
-          stream.getTracks().forEach(t => t.stop());
-          isRecording = false;
-          isPaused = false;
-          isStopping = false;
-          syncRecorderUI();
-          persistCurrentSession();
-        };
+        mediaRecorder = recordingMimeType
+          ? new MediaRecorder(stream, { mimeType: recordingMimeType })
+          : new MediaRecorder(stream);
 
-        mediaRecorder.start(1000);
-        isRecording = true;
-        isPaused = false;
-        isStopping = false;
-        recStartTime = Date.now();
-        lastRealtimeAutoSaveAt = Date.now();
-        const memo = getCurrentMemo();
-        elapsedBeforePause = (memo ? (memo.durationSec || 0) : 0) * 1000;
-        syncRecorderUI();
-        timerInterval = setInterval(updateRecTimer, 250);
-        startVisualizer(stream);
-        if (enableRealtimeChk.checked) startRealtimeRecognition();
-        window.addEventListener('beforeunload', handleBeforeUnloadSave);
-        showToast('録音を開始しました');
-      } catch (err) {
-        isRecording = false; isPaused = false; isStopping = false;
-        syncRecorderUI();
-        showToast('マイクへのアクセスが許可されていません');
-      }
-    }
-
-    function handleBeforeUnloadSave() { if (isRecording) persistCurrentSession({ skipSidebar: true }); }
-
-    function togglePauseRecording() {
-      if (!isRecording || !mediaRecorder || isStopping) return;
-      if (!isPaused) {
-        if (mediaRecorder.state === 'recording') mediaRecorder.pause();
-        elapsedBeforePause += Date.now() - recStartTime;
-        isPaused = true;
-        syncRecorderUI();
-        stopRealtimeRecognition();
-        persistCurrentSession();
-        showToast('録音を一時停止しました');
-      } else {
-        if (mediaRecorder.state === 'paused') mediaRecorder.resume();
-        recStartTime = Date.now();
-        isPaused = false;
-        syncRecorderUI();
-        if (enableRealtimeChk.checked) startRealtimeRecognition();
-        showToast('録音を再開しました');
-      }
-    }
-
-    function stopRecording() {
-      if (!isRecording || isStopping) return;
-      isStopping = true;
-      if (!isPaused) elapsedBeforePause += Date.now() - recStartTime;
-      const memo = getCurrentMemo();
-      if (memo) memo.durationSec = Math.floor(elapsedBeforePause / 1000);
-      clearInterval(timerInterval);
-      stopVisualizer();
-      stopRealtimeRecognition();
-      window.removeEventListener('beforeunload', handleBeforeUnloadSave);
-      syncRecorderUI();
-      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        try { mediaRecorder.stop(); } catch (e) { isRecording = false; isPaused = false; isStopping = false; syncRecorderUI(); persistCurrentSession(); }
-      } else {
-        isRecording = false; isPaused = false; isStopping = false; syncRecorderUI(); persistCurrentSession();
-      }
-      showToast('録音を停止しました');
-    }
-
-    function getCurrentRecordingSeconds() {
-      if (!isRecording) return Math.floor(elapsedBeforePause / 1000);
-      if (isPaused) return Math.floor(elapsedBeforePause / 1000);
-      return Math.floor((elapsedBeforePause + (Date.now() - recStartTime)) / 1000);
-    }
-
-    function updateRecTimer() {
-      const totalSec = getCurrentRecordingSeconds();
-      recTimer.textContent = formatHMS(totalSec);
-      if (isRecording && !isPaused && Date.now() - lastRealtimeAutoSaveAt >= 10000) {
-        const memo = getCurrentMemo();
-        if (memo) memo.durationSec = totalSec;
-        lastRealtimeAutoSaveAt = Date.now();
-        persistCurrentSession({ skipSidebar: true });
-      }
-    }
-
-    function startVisualizer(stream) {
-      try {
-        audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        const source = audioContext.createMediaStreamSource(stream);
-        analyser = audioContext.createAnalyser();
-        analyser.fftSize = 64;
-        source.connect(analyser);
-        const dataArray = new Uint8Array(analyser.frequencyBinCount);
-        function draw() {
-          visualizerRaf = requestAnimationFrame(draw);
-          if (isPaused) { waveBars.forEach(b => { b.style.height = '2px'; b.classList.remove('active'); }); return; }
-          analyser.getByteFrequencyData(dataArray);
-          waveBars.forEach((bar, i) => {
-            const val = dataArray[i] || 0;
-            const h = Math.max(2, Math.min(18, (val / 255) * 18));
-            bar.style.height = h + 'px';
-            if (h > 4) bar.classList.add('active'); else bar.classList.remove('active');
-          });
-        }
-        draw();
-      } catch (e) {}
-    }
-
-    function stopVisualizer() {
-      if (visualizerRaf) cancelAnimationFrame(visualizerRaf);
-      waveBars.forEach(b => { b.style.height = '2px'; b.classList.remove('active'); });
-      if (audioContext && audioContext.state !== 'closed') audioContext.close().catch(() => {});
-    }
-
-    function startRealtimeRecognition() {
-      if (isSpeechApiSupported) {
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        recognition = new SpeechRecognition();
-        recognition.lang = 'ja-JP';
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.onresult = (event) => {
-          let interim = '';
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            const res = event.results[i];
-            if (res.isFinal) addUtterance('realtime', res[0].transcript, '話者 1');
-            else interim += res[0].transcript;
+        mediaRecorder.ondataavailable = async (e) => {
+          if (e.data && e.data.size > 0 && recordingMemoId) {
+            const seq = liveChunkSeq++;
+            const mime = mediaRecorder?.mimeType || recordingMimeType || 'audio/webm';
+            liveChunksBuffer.push(e.data);
+            // Persist every 1-second chunk immediately into IndexedDB
+            await idbAppendLiveChunk(recordingMemoId, seq, e.data, mime).catch(() => {});
           }
-          if (interim) { interimBanner.textContent = '認識中: ' + interim; interimBanner.classList.add('visible'); }
-          else interimBanner.classList.remove('visible');
-        };
-        recognition.onerror = (e) => {
-          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') startGeminiRealtimeFallback();
-        };
-        recognition.onend = () => {
-          interimBanner.classList.remove('visible');
-          if (isRecording && !isPaused && enableRealtimeChk.checked) { try { recognition.start(); } catch (e) {} }
-        };
-        try { recognition.start(); } catch (e) { startGeminiRealtimeFallback(); }
-      } else {
-        startGeminiRealtimeFallback();
-      }
-    }
-
-    function stopRealtimeRecognition() {
-      if (recognition) { try { recognition.stop(); } catch (e) {} recognition = null; }
-      if (geminiRealtimeInterval) { clearInterval(geminiRealtimeInterval); geminiRealtimeInterval = null; }
-      interimBanner.classList.remove('visible');
-    }
-
-    function startGeminiRealtimeFallback() {
-      if (!settings.geminiApiKey) return;
-      if (geminiRealtimeInterval) clearInterval(geminiRealtimeInterval);
-      geminiRealtimeInterval = setInterval(async () => {
-        if (!isRecording || isPaused || !enableRealtimeChk.checked || audioChunks.length <= lastGeminiChunkIndex) return;
-        const startIdx = Math.max(1, lastGeminiChunkIndex);
-        const newChunks = audioChunks.slice(startIdx);
-        lastGeminiChunkIndex = audioChunks.length;
-        if (newChunks.length === 0) return;
-        const chunksWithHeader = audioChunks.length > 0 ? [audioChunks[0], ...newChunks] : newChunks;
-        const mimeType = mediaRecorder?.mimeType || recordingMimeType || 'audio/webm';
-        const chunkBlob = new Blob(chunksWithHeader, { type: mimeType });
-        if (chunkBlob.size < 2000) return;
-        try {
-          const base64 = await blobToBase64(chunkBlob);
-          const text = await callGeminiAPI({
-            contents: [{ parts: [
-              { text: `この音声の最後の数秒間の新規発話部分だけを日本語でそのまま文字起こししてください。発話がない無音・環境音のみの場合は「無音」とだけ返してください。無音時に推測で文章を作らないでください。${getGlossaryInstruction()}` },
-              { inlineData: { mimeType, data: base64 } }
-            ] }]
-          });
-          const cleaned = text.trim();
-          if (cleaned && cleaned !== '無音' && !cleaned.includes('無音です') && !isHallucinationOrNoise(cleaned)) addUtterance('realtime', cleaned, '話者 1');
-        } catch (err) {}
-      }, 6000);
-    }
-
-    // ================= GEMINI POST-TRANSCRIPTION (LONG AUDIO CHUNKING) =================
+          // ================= 120-MIN STREAMING CHUNK TRANSCRIPTION ENGINE =================
     function encodeWavMono16k(float32Samples, sampleRate) {
       const numSamples = float32Samples.length;
       const buffer = new ArrayBuffer(44 + numSamples * 2);
@@ -2000,29 +2123,30 @@
       return new Blob([buffer], { type: 'audio/wav' });
     }
 
-    async function splitAudioBlobIntoChunks(blob, chunkDurationSec = 600) {
+    async function decodeAudioBufferSafe(blob) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return [{ blob, offsetSec: 0, mimeType: (blob.type || 'audio/webm').split(';')[0] }];
+      if (!AudioCtx) return null;
       const ctx = new AudioCtx();
       try {
-        const audioBuffer = await ctx.decodeAudioData(await blob.arrayBuffer());
-        if (audioBuffer.duration <= chunkDurationSec + 60) return [{ blob, offsetSec: 0, mimeType: (blob.type || 'audio/webm').split(';')[0] }];
-        const targetRate = 16000;
-        const numChunks = Math.ceil(audioBuffer.duration / chunkDurationSec);
-        const chunks = [];
-        for (let i = 0; i < numChunks; i++) {
-          const startSec = i * chunkDurationSec;
-          const durSec = Math.min(chunkDurationSec, audioBuffer.duration - startSec);
-          const offline = new OfflineAudioContext(1, Math.max(1, Math.floor(durSec * targetRate)), targetRate);
-          const src = offline.createBufferSource();
-          src.buffer = audioBuffer;
-          src.connect(offline.destination);
-          src.start(0, startSec, durSec);
-          const rendered = await offline.startRendering();
-          chunks.push({ blob: encodeWavMono16k(rendered.getChannelData(0), targetRate), offsetSec: Math.floor(startSec), mimeType: 'audio/wav' });
-        }
-        return chunks;
-      } finally { ctx.close().catch(() => {}); }
+        const ab = await blob.arrayBuffer();
+        return await ctx.decodeAudioData(ab);
+      } finally {
+        ctx.close().catch(() => {});
+      }
+    }
+
+    // Extract a single 10-minute segment on demand to keep peak memory minimal for 120-min audio
+    async function extractSingleWavChunkFromAudioBuffer(audioBuffer, startSec, durSec) {
+      const targetRate = 16000;
+      const frameCount = Math.max(1, Math.floor(durSec * targetRate));
+      const offline = new OfflineAudioContext(1, frameCount, targetRate);
+      const src = offline.createBufferSource();
+      src.buffer = audioBuffer;
+      src.connect(offline.destination);
+      src.start(0, startSec, durSec);
+      const rendered = await offline.startRendering();
+      const wavBlob = encodeWavMono16k(rendered.getChannelData(0), targetRate);
+      return wavBlob;
     }
 
     function extractJsonArrayFromText(rawText) {
@@ -2041,7 +2165,10 @@
           else if (ch === ']') {
             depth--;
             if (depth === 0) {
-              try { const parsed = JSON.parse(stripped.slice(firstBracket, i + 1)); if (Array.isArray(parsed)) return parsed; } catch (e) { return null; }
+              try {
+                const parsed = JSON.parse(stripped.slice(firstBracket, i + 1));
+                if (Array.isArray(parsed)) return parsed;
+              } catch (e) { return null; }
             }
           }
         }
@@ -2087,91 +2214,250 @@
       return { fileUri, mimeType };
     }
 
-    async function transcribeRecordedAudioWithGemini() {
-      if (!lastAudioBlob || lastAudioBlob.size === 0) { showToast('文字起こし対象の音声がありません'); return; }
+    function rebuildPostTranscriptsFromChunks(memo) {
+      if (!memo || !Array.isArray(memo.transcriptionChunks) || memo.transcriptionChunks.length === 0) return;
+      const merged = [];
+      const sorted = [...memo.transcriptionChunks].sort((a, b) => a.index - b.index);
+      for (const ch of sorted) {
+        if (ch.status === 'done' && Array.isArray(ch.utterances)) {
+          merged.push(...ch.utterances);
+        }
+      }
+      memo.postTranscripts = merged;
+    }
+
+    function renderChunkStatusPanel(memo) {
+      if (!memo || !Array.isArray(memo.transcriptionChunks) || memo.transcriptionChunks.length === 0) {
+        chunkStatusPanel.classList.remove('visible');
+        return;
+      }
+      chunkStatusPanel.classList.add('visible');
+      const chunks = memo.transcriptionChunks;
+      const doneCount = chunks.filter(c => c.status === 'done').length;
+      const failCount = chunks.filter(c => c.status === 'failed').length;
+      chunkProgressSummary.textContent = `パート進捗: ${doneCount} / ${chunks.length} 完了${failCount > 0 ? `（失敗 ${failCount}件 — クリックで個別再実行可）` : ''}`;
+
+      chunkChipGrid.innerHTML = chunks.map(c => {
+        const rangeLabel = `${formatMS(c.offsetSec)}〜${formatMS(c.offsetSec + c.durationSec)}`;
+        const stLabel = c.status === 'done' ? '✅ 完了' : (c.status === 'running' ? '⏳ 処理中' : (c.status === 'failed' ? '❌ 失敗(再試行)' : '⏸ 未処理'));
+        return `<span class="chunk-chip ${c.status}" data-retry-chunk="${c.index}" title="${c.errorMsg ? escapeHtml(c.errorMsg) : 'パート ' + (c.index + 1)}">パート${c.index + 1} (${rangeLabel}) ${stLabel}</span>`;
+      }).join('');
+
+      chunkChipGrid.querySelectorAll('[data-retry-chunk]').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const idx = parseInt(chip.dataset.retryChunk, 10);
+          runTranscriptionForMemo(memo.id, { targetChunkIndices: [idx] });
+        });
+      });
+    }
+
+    // Bound strictly to memoId so switching memos mid-flight never mixes data
+    async function runTranscriptionForMemo(targetMemoId, options = {}) {
+      const memo = getMemoById(targetMemoId);
+      if (!memo) return;
+      if (activeTranscriptionJobs.has(targetMemoId)) {
+        showToast('このメモは現在文字起こし処理中です');
+        return;
+      }
       if (!settings.geminiApiKey) {
         showToast('先に右上の「⚙️」からGemini APIキーを設定してください');
         document.getElementById('settingsModal').classList.add('open');
         return;
       }
-      const memo = getCurrentMemo();
-      if (!memo) return;
-      const origText = transcribeAudioBtn.textContent;
-      transcribeAudioBtn.disabled = true;
-      transcribeAudioBtn.innerHTML = '<span class="spinner"></span> 解析中...';
-      postStatusText.textContent = '⏳ 音声を解析中...';
+
+      // Retrieve audio blob from IndexedDB (or auto-download from Drive if needed)
+      let audioRec = await idbLoadAudioFile(targetMemoId);
+      if ((!audioRec || !audioRec.blob || audioRec.blob.size === 0) && memo.driveAudioFileId) {
+        try {
+          if (currentMemoId === targetMemoId) postStatusText.textContent = '☁️ Google Driveから音声を復元中...';
+          const restored = await restoreAudioFromDriveForMemo(memo);
+          if (restored) audioRec = await idbLoadAudioFile(targetMemoId);
+        } catch (e) {
+          showToast('Drive音声復元エラー: ' + e.message);
+          return;
+        }
+      }
+
+      if (!audioRec || !audioRec.blob || audioRec.blob.size === 0) {
+        showToast('文字起こし対象の音声データが端末またはDriveに見つかりません');
+        return;
+      }
+
+      activeTranscriptionJobs.add(targetMemoId);
+      if (currentMemoId === targetMemoId) {
+        syncAudioBarState();
+        postStatusText.textContent = '⏳ 音声データを解析準備中...';
+      }
+
+      let audioBuffer = null;
       try {
-        let chunks;
-        try { chunks = await splitAudioBlobIntoChunks(lastAudioBlob, 600); }
-        catch (e) { chunks = [{ blob: lastAudioBlob, offsetSec: 0, mimeType: (lastAudioBlob.type || 'audio/webm').split(';')[0] }]; }
-        const allUtterances = [];
-        const knownSpeakers = new Set();
-        for (let i = 0; i < chunks.length; i++) {
-          postStatusText.textContent = `⏳ Gemini AIで文字起こし中... ${chunks.length > 1 ? `(${i + 1}/${chunks.length})` : ''}`;
-          const speakerHint = knownSpeakers.size ? `\n前パートまでの話者（${Array.from(knownSpeakers).join(', ')}）と声質の一貫性を保ってください。` : '';
-          const promptText = `添付された音声を最初から最後まで一言一句正確に文字起こししてください。複数の話者がいる場合は「話者 1」「話者 2」のように話者分離し、この音声パート内での開始秒数（timestampSec: 0以上の整数）を付与してください。無音区間はスキップしてください。${speakerHint}${getGlossaryInstruction()}`;
-          let audioPart;
-          if (chunks[i].blob.size <= 14 * 1024 * 1024) {
-            audioPart = { inlineData: { mimeType: chunks[i].mimeType, data: await blobToBase64(chunks[i].blob) } };
-          } else {
-            const up = await uploadAudioToGeminiFileApi(chunks[i].blob, chunks[i].mimeType, `part_${i + 1}.wav`);
-            audioPart = { fileData: { mimeType: up.mimeType, fileUri: up.fileUri } };
+        const CHUNK_SEC = 600; // 10 minutes per chunk (120 min = 12 chunks)
+        audioBuffer = await decodeAudioBufferSafe(audioRec.blob);
+        const totalDurSec = audioBuffer ? Math.ceil(audioBuffer.duration) : Math.max(1, memo.durationSec || 60);
+
+        // Initialize or reuse chunk plan
+        if (options.forceReset || !Array.isArray(memo.transcriptionChunks) || memo.transcriptionChunks.length === 0) {
+          const numChunks = audioBuffer ? Math.max(1, Math.ceil(audioBuffer.duration / CHUNK_SEC)) : 1;
+          memo.transcriptionChunks = [];
+          for (let i = 0; i < numChunks; i++) {
+            const offsetSec = i * CHUNK_SEC;
+            const durSec = audioBuffer ? Math.min(CHUNK_SEC, audioBuffer.duration - offsetSec) : totalDurSec;
+            memo.transcriptionChunks.push({
+              index: i,
+              offsetSec: Math.floor(offsetSec),
+              durationSec: Math.ceil(durSec),
+              status: 'pending',
+              errorMsg: '',
+              utterances: []
+            });
           }
-          const rawRes = await callGeminiAPI({
-            contents: [{ parts: [{ text: promptText }, audioPart] }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: 'ARRAY',
-                items: {
-                  type: 'OBJECT',
-                  properties: { speaker: { type: 'STRING' }, timestampSec: { type: 'INTEGER' }, text: { type: 'STRING' } },
-                  required: ['speaker', 'timestampSec', 'text']
+          if (options.forceReset) memo.postTranscripts = [];
+          await persistMemoById(targetMemoId, { skipSidebar: true });
+        }
+
+        const targetIndices = Array.isArray(options.targetChunkIndices)
+          ? options.targetChunkIndices
+          : memo.transcriptionChunks.filter(c => c.status !== 'done').map(c => c.index);
+
+        if (targetIndices.length === 0) {
+          showToast('すべてのパートが既に完了しています');
+          return;
+        }
+
+        const knownSpeakers = new Set((memo.postTranscripts || []).map(u => u.speaker).filter(Boolean));
+        if (memo.attendees) {
+          memo.attendees.split(/[\n,、]+/).map(s => s.trim()).filter(Boolean).forEach(a => knownSpeakers.add(a));
+        }
+
+        for (const idx of targetIndices) {
+          const chunkMeta = memo.transcriptionChunks.find(c => c.index === idx);
+          if (!chunkMeta) continue;
+
+          chunkMeta.status = 'running';
+          chunkMeta.errorMsg = '';
+          if (currentMemoId === targetMemoId) {
+            renderChunkStatusPanel(memo);
+            postStatusText.textContent = `⏳ パート ${idx + 1}/${memo.transcriptionChunks.length} をGemini AIで解析中...`;
+          }
+
+          try {
+            let chunkBlob;
+            let chunkMime;
+            if (audioBuffer && memo.transcriptionChunks.length > 1) {
+              chunkBlob = await extractSingleWavChunkFromAudioBuffer(audioBuffer, chunkMeta.offsetSec, chunkMeta.durationSec);
+              chunkMime = 'audio/wav';
+            } else {
+              chunkBlob = audioRec.blob;
+              chunkMime = (audioRec.mimeType || audioRec.blob.type || 'audio/webm').split(';')[0];
+            }
+
+            let audioPart;
+            if (chunkBlob.size <= 14 * 1024 * 1024) {
+              audioPart = { inlineData: { mimeType: chunkMime, data: await blobToBase64(chunkBlob) } };
+            } else {
+              const up = await uploadAudioToGeminiFileApi(chunkBlob, chunkMime, `${memo.id}_part_${idx + 1}.wav`);
+              audioPart = { fileData: { mimeType: up.mimeType, fileUri: up.fileUri } };
+            }
+            // Release reference immediately for GC
+            chunkBlob = null;
+
+            const speakerHint = knownSpeakers.size
+              ? `\n登場人物・前パートまでの話者候補（${Array.from(knownSpeakers).join(', ')}）を踏まえ、声質・文脈から話者ラベルを一貫させてください。`
+              : '';
+            const promptText = `添付された会議音声を最初から最後まで一言一句正確に文字起こししてください。複数の話者がいる場合は話者分離し、この音声パート内での開始秒数（timestampSec: 0以上の整数）を付与してください。無音区間は推測せずスキップしてください。${speakerHint}${getGlossaryInstruction(memo)}`;
+
+            const rawRes = await callGeminiAPI({
+              contents: [{ parts: [{ text: promptText }, audioPart] }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: { speaker: { type: 'STRING' }, timestampSec: { type: 'INTEGER' }, text: { type: 'STRING' } },
+                    required: ['speaker', 'timestampSec', 'text']
+                  }
                 }
               }
+            });
+
+            let parsed = null;
+            try { parsed = JSON.parse(rawRes); } catch (e) { parsed = extractJsonArrayFromText(rawRes); }
+
+            const partUtterances = [];
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              parsed.filter(item => item && typeof item.text === 'string' && item.text.trim()).forEach((item, uIdx) => {
+                const txt = applyReplacementDictionary(item.text.trim());
+                if (txt && !isHallucinationOrNoise(txt)) {
+                  const spk = (item.speaker || '話者 1').trim();
+                  knownSpeakers.add(spk);
+                  partUtterances.push({
+                    speaker: spk,
+                    timestampSec: chunkMeta.offsetSec + (Number.isFinite(Number(item.timestampSec)) ? Math.max(0, Math.floor(Number(item.timestampSec))) : uIdx * 5),
+                    text: txt
+                  });
+                }
+              });
+            } else {
+              rawRes.replace(/```(?:json)?/gi, '').replace(/```/g, '').split(/\n+/)
+                .map(l => applyReplacementDictionary(l.trim()))
+                .filter(l => l && !isHallucinationOrNoise(l))
+                .forEach((line, uIdx) => {
+                  partUtterances.push({ speaker: '話者 1', timestampSec: chunkMeta.offsetSec + uIdx * 5, text: line });
+                });
             }
-          });
-          let parsed = null;
-          try { parsed = JSON.parse(rawRes); } catch (e) { parsed = extractJsonArrayFromText(rawRes); }
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            parsed.filter(item => item && typeof item.text === 'string' && item.text.trim()).forEach((item, idx) => {
-              const txt = applyReplacementDictionary(item.text.trim());
-              if (txt && !isHallucinationOrNoise(txt)) {
-                const spk = (item.speaker || '話者 1').trim();
-                knownSpeakers.add(spk);
-                allUtterances.push({ speaker: spk, timestampSec: chunks[i].offsetSec + (Number.isFinite(Number(item.timestampSec)) ? Math.max(0, Math.floor(Number(item.timestampSec))) : idx * 5), text: txt });
-              }
-            });
-          } else {
-            rawRes.replace(/```(?:json)?/gi, '').replace(/```/g, '').split(/\n+/).map(l => applyReplacementDictionary(l.trim())).filter(l => l && !isHallucinationOrNoise(l)).forEach((line, idx) => {
-              allUtterances.push({ speaker: '話者 1', timestampSec: chunks[i].offsetSec + idx * 5, text: line });
-            });
+
+            chunkMeta.utterances = partUtterances;
+            chunkMeta.status = 'done';
+            rebuildPostTranscriptsFromChunks(memo);
+
+            // Persist incrementally after each chunk completes so progress is never lost
+            await persistMemoById(targetMemoId);
+            if (currentMemoId === targetMemoId) {
+              renderAllTranscripts();
+              renderChunkStatusPanel(memo);
+            }
+          } catch (chunkErr) {
+            chunkMeta.status = 'failed';
+            chunkMeta.errorMsg = chunkErr.message;
+            await persistMemoById(targetMemoId);
+            if (currentMemoId === targetMemoId) {
+              renderChunkStatusPanel(memo);
+            }
           }
         }
-        memo.postTranscripts = allUtterances;
-        persistCurrentSession();
-        renderAllTranscripts();
-        postStatusText.textContent = `✅ 完了（${memo.postTranscripts.length}件抽出）`;
-        showToast('文字起こしが完了しました！');
-      } catch (err) {
-        postStatusText.textContent = '❌ エラー';
-        showToast('文字起こしエラー: ' + err.message);
+
+        const failedCount = memo.transcriptionChunks.filter(c => c.status === 'failed').length;
+        if (currentMemoId === targetMemoId) {
+          if (failedCount === 0) {
+            postStatusText.textContent = `✅ 全${memo.transcriptionChunks.length}パート完了（計${memo.postTranscripts.length}発言）`;
+            showToast(`「${memo.title}」の文字起こしが完了しました！`);
+          } else {
+            postStatusText.textContent = `⚠️ 一部パート失敗（${failedCount}件）— 失敗パートをクリックして再実行できます`;
+            showToast(`一部パートが失敗しました（完了分は保存済みです）`);
+          }
+        }
       } finally {
-        transcribeAudioBtn.disabled = false;
-        transcribeAudioBtn.textContent = origText;
+        audioBuffer = null;
+        activeTranscriptionJobs.delete(targetMemoId);
+        if (currentMemoId === targetMemoId) {
+          syncAudioBarState();
+          renderChunkStatusPanel(memo);
+        }
       }
     }
 
-    async function runTranscriptMerge() {
-      const memo = getCurrentMemo();
+    // ================= AI MERGE & SUMMARY (BOUND BY MEMOID) =================
+    async function runTranscriptMergeForMemo(targetMemoId) {
+      const memo = getMemoById(targetMemoId);
       if (!memo) return;
       const rt = memo.realtimeTranscripts || [];
       const pt = memo.postTranscripts || [];
       if (rt.length === 0 && pt.length === 0) { showToast('統合する文字起こしデータがありません'); return; }
       if (rt.length === 0 || pt.length === 0 || !settings.geminiApiKey) {
         memo.mergedTranscript = applyReplacementDictionary(formatTranscriptListAsText(pt.length > 0 ? pt : rt));
-        mergedEditor.value = memo.mergedTranscript;
-        persistCurrentSession();
+        if (currentMemoId === targetMemoId) mergedEditor.value = memo.mergedTranscript;
+        await persistMemoById(targetMemoId);
         showToast('文字起こしテキストをまとめ欄に反映しました');
         return;
       }
@@ -2180,18 +2466,22 @@
       btn.disabled = true;
       btn.innerHTML = '<span class="spinner"></span> AI統合中...';
       try {
-        const prompt = `以下は同じ音声に対する「リアルタイム文字起こし」と「後から文字起こし」です。両者を比較し、固有名詞・専門用語・誤認識を相互に補完・補正した最も自然で正確な1つの完全版文字起こしを作成してください。各行「[MM:SS] 話者名: 発言内容」で出力し、解説は不要です。${getGlossaryInstruction()}\n\n=== リアルタイム ===\n${formatTranscriptListAsText(rt)}\n\n=== 後から ===\n${formatTranscriptListAsText(pt)}`;
+        const prompt = `以下は同じ会議に対する「リアルタイム文字起こし」と「後から文字起こし」です。両者を比較し、固有名詞・専門用語・誤認識を相互に補完・補正した最も自然で正確な1つの完全版文字起こしを作成してください。各行「[MM:SS] 話者名: 発言内容」で出力し、解説は不要です。${getGlossaryInstruction(memo)}\n\n=== リアルタイム ===\n${formatTranscriptListAsText(rt)}\n\n=== 後から ===\n${formatTranscriptListAsText(pt)}`;
         const merged = await callGeminiAPI({ contents: [{ parts: [{ text: prompt }] }] });
         memo.mergedTranscript = applyReplacementDictionary(merged.trim());
-        mergedEditor.value = memo.mergedTranscript;
-        persistCurrentSession();
+        if (currentMemoId === targetMemoId) mergedEditor.value = memo.mergedTranscript;
+        await persistMemoById(targetMemoId);
         showToast('AI統合が完了しました！');
-      } catch (err) { showToast('AI統合エラー: ' + err.message); }
-      finally { btn.disabled = false; btn.innerHTML = origHtml; }
+      } catch (err) {
+        showToast('AI統合エラー: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
     }
 
-    async function generateAISummaryFromSource(sourceType = 'auto') {
-      const memo = getCurrentMemo();
+    async function generateAISummaryForMemo(targetMemoId, sourceType = 'auto') {
+      const memo = getMemoById(targetMemoId);
       if (!memo) return;
       let fullText = '';
       if (sourceType === 'realtime') fullText = formatTranscriptListAsText(memo.realtimeTranscripts);
@@ -2206,29 +2496,34 @@
         return;
       }
 
-      switchTab('summaryTab');
+      if (currentMemoId === targetMemoId) switchTab('summaryTab');
       const btn = document.getElementById('generateSummaryBtn');
       const origHtml = btn.innerHTML;
       btn.disabled = true;
       btn.innerHTML = '<span class="spinner"></span> 生成中...';
       const tpl = summaryTemplateSelect.value;
       const prompts = {
-        standard: 'あなたは優秀な秘書です。以下の会議の文字起こしから、日本語で構造化された議事録を作成してください。\n構成：\n## 1. 会議の要約（3〜5行）\n## 2. 主な議論・決定事項（箇条書き）\n## 3. ネクストアクション / ToDo（担当者・期限があれば明記）\n## 4. 懸念点・確認事項',
+        standard: 'あなたは優秀な秘書です。以下の会議の文字起こしから、日本語で構造化された議事録を作成してください。\n構成：\n## 1. 会議概要（日時・所属・出席者）\n## 2. 会議の要約（3〜5行）\n## 3. 主な議論・決定事項（箇条書き）\n## 4. ネクストアクション / ToDo（担当者・期限があれば明記）\n## 5. 懸念点・確認事項',
         executive: '以下の文字起こしから、経営層向けのエグゼクティブサマリーを日本語で作成してください。\n構成：\n## エグゼクティブサマリー（重要結論3行）\n## 重要な意思決定事項\n## ビジネスインパクトと次のステップ',
         interview: '以下の商談・インタビューの文字起こしから、ヒアリング記録を作成してください。\n構成：\n## 相手の背景と現状\n## 顕在・潜在課題\n## ニーズ・要望\n## ネクストアクション',
         lecture: '以下の講義・セミナーの文字起こしから、復習しやすい学習ノートを作成してください。\n構成：\n## 全体テーマと結論\n## トピック別まとめ\n## 重要キーワード解説'
       };
+      const metaHeader = `会議タイトル: ${memo.title}\n所属グループ: ${memo.group || '未設定'}\n出席者: ${memo.attendees || '未登録'}\n録音時間: ${formatHMS(memo.durationSec || 0)}`;
       try {
         const resText = await callGeminiAPI({
-          contents: [{ parts: [{ text: `${prompts[tpl]}${getGlossaryInstruction()}\n\n---\n会議タイトル: ${memo.title}\n文字起こし:\n${fullText}` }] }]
+          contents: [{ parts: [{ text: `${prompts[tpl]}${getGlossaryInstruction(memo)}\n\n---\n${metaHeader}\n文字起こし:\n${fullText}` }] }]
         });
         memo.summary = applyReplacementDictionary(resText);
         memo.summaryTemplate = tpl;
-        summaryEditor.value = memo.summary;
-        persistCurrentSession();
-        showToast('AIまとめ（議事録）を生成しました！');
-      } catch (err) { showToast('AIまとめ生成エラー: ' + err.message); }
-      finally { btn.disabled = false; btn.innerHTML = origHtml; }
+        if (currentMemoId === targetMemoId) summaryEditor.value = memo.summary;
+        await persistMemoById(targetMemoId);
+        showToast(`「${memo.title}」のAIまとめ（議事録）を生成しました！`);
+      } catch (err) {
+        showToast('AIまとめ生成エラー: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
     }
 
     async function callGeminiAPI(payload) {
@@ -2261,7 +2556,7 @@
       throw lastErr;
     }
 
-    // ================= GOOGLE DRIVE DIRECT API =================
+    // ================= UNIFIED GOOGLE DRIVE SYNC (AUDIO + JSON + MD + SETTINGS) =================
     function getClientId() { return (settings.gasUrl || DEFAULT_OAUTH_CLIENT_ID).trim(); }
 
     function updateDriveStatusUI() {
@@ -2316,7 +2611,7 @@
 
     async function findFileInFolder(token, folderId, fileName) {
       const q = encodeURIComponent(`name='${fileName.replace(/'/g, "\\'")}' and '${folderId}' in parents and trashed=false`);
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=drive`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,mimeType)&spaces=drive`, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) return null;
       const files = (await res.json()).files || [];
       return files.length > 0 ? files[0] : null;
@@ -2331,95 +2626,155 @@
         content,
         `\r\n--${boundary}--`
       ], { type: `multipart/related; boundary=${boundary}` });
-      const url = existingFileId ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart&fields=id,name` : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name';
+      const url = existingFileId
+        ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart&fields=id,name`
+        : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name';
       const res = await fetch(url, { method: existingFileId ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${token}` }, body: bodyBlob });
       if (!res.ok) throw new Error(`Drive保存失敗 (${res.status})`);
       return await res.json();
     }
 
-    async function saveHistoryToGoogleDrive() {
-      const memo = getCurrentMemo();
+    // Unified Save: Saves Audio Blob + Full JSON (with driveAudioFileId link) + Markdown in one operation
+    async function saveUnifiedMemoToDrive(targetMemoId) {
+      const memo = getMemoById(targetMemoId);
       if (!memo) return;
       const btn = document.getElementById('saveHistoryDriveBtn');
       const orig = btn.textContent;
-      btn.disabled = true; btn.textContent = '保存中...';
+      btn.disabled = true; btn.textContent = '一括保存中...';
       try {
         const token = await ensureGoogleAccessToken(true);
         const folderId = await getOrCreateDriveFolder(token);
+
+        // 1. Upload local IndexedDB audio if available
+        const audioRec = await idbLoadAudioFile(targetMemoId);
+        if (audioRec && audioRec.blob && audioRec.blob.size > 0) {
+          const mimeType = (audioRec.mimeType || audioRec.blob.type || 'audio/webm').split(';')[0];
+          const ext = mimeType.includes('mp4') ? 'm4a' : (mimeType.includes('ogg') ? 'ogg' : 'webm');
+          const audioFileName = `${memo.id}_audio.${ext}`;
+          const existingAudio = memo.driveAudioFileId ? { id: memo.driveAudioFileId } : await findFileInFolder(token, folderId, audioFileName);
+          const audioRes = await uploadMultipartToDrive(token, folderId, audioFileName, mimeType, audioRec.blob, existingAudio?.id || null);
+          memo.driveAudioFileId = audioRes.id;
+          memo.driveAudioFileName = audioFileName;
+          memo.audioMimeType = mimeType;
+        }
+
+        // 2. Upload Markdown report
         const safeTitle = sanitizeFilename(memo.title || '無題のボイスメモ');
         const datePrefix = formatDateForFile(memo.createdAt);
         const mdFileName = `${datePrefix}_${safeTitle}.md`;
-        const jsonFileName = `${memo.id}_transcript.json`;
         const existingMd = memo.driveFileId ? { id: memo.driveFileId } : await findFileInFolder(token, folderId, mdFileName);
         const mdRes = await uploadMultipartToDrive(token, folderId, mdFileName, 'text/markdown; charset=UTF-8', buildMarkdownContent(memo), existingMd?.id || null);
-        const existingJson = await findFileInFolder(token, folderId, jsonFileName);
-        await uploadMultipartToDrive(token, folderId, jsonFileName, 'application/json; charset=UTF-8', JSON.stringify(memo, null, 2), existingJson?.id || null);
         memo.driveFileId = mdRes.id;
-        persistCurrentSession();
-        showToast('Googleドライブへ履歴を保存しました！');
-      } catch (err) { showToast('Drive保存エラー: ' + err.message); }
-      finally { btn.disabled = false; btn.textContent = orig; }
+
+        // 3. Upload Full JSON (excluding heavy raw chunk arrays if needed, keeping utterances & driveAudioFileId)
+        const jsonFileName = `${memo.id}_transcript.json`;
+        const existingJson = memo.driveJsonFileId ? { id: memo.driveJsonFileId } : await findFileInFolder(token, folderId, jsonFileName);
+        const jsonPayload = JSON.stringify(memo, null, 2);
+        const jsonRes = await uploadMultipartToDrive(token, folderId, jsonFileName, 'application/json; charset=UTF-8', jsonPayload, existingJson?.id || null);
+        memo.driveJsonFileId = jsonRes.id;
+
+        await persistMemoById(targetMemoId);
+        if (currentMemoId === targetMemoId) await loadAudioForDisplayedMemo(memo);
+        showToast('音声・文字起こし・議事録をGoogleドライブへ一元保存しました！');
+      } catch (err) {
+        showToast('Drive一括保存エラー: ' + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = orig;
+      }
     }
 
-    async function loadHistoryFromGoogleDrive() {
+    async function restoreAudioFromDriveForMemo(memo) {
+      if (!memo || !memo.driveAudioFileId) return false;
+      const token = await ensureGoogleAccessToken(true);
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(memo.driveAudioFileId)}?alt=media`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error(`音声ダウンロード失敗 (${res.status})`);
+      const blob = await res.blob();
+      if (!blob || blob.size === 0) return false;
+      const mime = memo.audioMimeType || blob.type || 'audio/webm';
+      const fname = memo.driveAudioFileName || `${sanitizeFilename(memo.title)}.webm`;
+      await idbSaveAudioFile(memo.id, blob, fname, mime);
+      memo.hasLocalAudio = true;
+      memo.audioFilename = fname;
+      memo.audioMimeType = mime;
+      await persistMemoById(memo.id, { skipSidebar: true });
+      return true;
+    }
+
+    // Unified Restore: Restores Settings + All Memo JSONs + Missing Audio Blobs from Drive
+    async function loadUnifiedFromGoogleDrive() {
       const btn = document.getElementById('loadHistoryDriveBtn');
       const orig = btn.textContent;
-      btn.disabled = true; btn.textContent = '読込中...';
+      btn.disabled = true; btn.textContent = '復元中...';
       try {
         const token = await ensureGoogleAccessToken(true);
         const folderId = await getOrCreateDriveFolder(token);
+        await syncSettingsWithDrive(true);
+
         const q = encodeURIComponent(`'${folderId}' in parents and name contains '_transcript.json' and trashed=false`);
         const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&orderBy=modifiedTime desc&pageSize=50`, { headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) throw new Error('一覧取得エラー: ' + res.status);
         const files = (await res.json()).files || [];
-        let count = 0;
+        let metaCount = 0;
+        let audioRestoredCount = 0;
+
         for (const f of files) {
           const fRes = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
           if (!fRes.ok) continue;
           const remote = normalizeMemoSchema(await fRes.json());
           if (!remote.id) continue;
-          const idx = memos.findIndex(m => m.id === remote.id);
-          if (idx === -1) { memos.push(remote); count++; }
-          else if (new Date(remote.updatedAt) > new Date(memos[idx].updatedAt)) { memos[idx] = remote; count++; }
-        }
-        memos.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(memos));
-        renderSidebar();
-        if (currentMemoId) selectMemo(currentMemoId);
-        showToast(`Googleドライブから ${count} 件の履歴を読み込みました`);
-      } catch (err) { showToast('Drive読込エラー: ' + err.message); }
-      finally { btn.disabled = false; btn.textContent = orig; }
-    }
 
-    async function uploadAudioToDrive() {
-      const memo = getCurrentMemo();
-      if (!memo || !lastAudioBlob) return;
-      const orig = uploadAudioDriveBtn.textContent;
-      uploadAudioDriveBtn.disabled = true; uploadAudioDriveBtn.textContent = '保存中...';
-      try {
-        const token = await ensureGoogleAccessToken(true);
-        const folderId = await getOrCreateDriveFolder(token);
-        const mimeType = (lastAudioBlob.type || 'audio/webm').split(';')[0];
-        const ext = mimeType.includes('mp4') ? 'm4a' : (mimeType.includes('ogg') ? 'ogg' : 'webm');
-        const safeTitle = sanitizeFilename((memo.title || '無題のボイスメモ').trim());
-        let fileName = `${safeTitle}.${ext}`;
-        const existing = await findFileInFolder(token, folderId, fileName);
-        let targetId = null;
-        if (existing) {
-          if (memo.driveAudioFileId === existing.id || confirm(`同名の音声「${fileName}」が存在します。\nOKで上書き、キャンセルで別名保存します。`)) {
-            targetId = existing.id;
-          } else {
-            const now = new Date();
-            fileName = `${safeTitle}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}.${ext}`;
+          const idx = memos.findIndex(m => m.id === remote.id);
+          if (idx === -1) { memos.push(remote); metaCount++; }
+          else if (new Date(remote.updatedAt) > new Date(memos[idx].updatedAt)) { memos[idx] = remote; metaCount++; }
+
+          // Automatically restore audio into IndexedDB if missing locally on this device
+          const localAudio = await idbLoadAudioFile(remote.id);
+          if ((!localAudio || !localAudio.blob || localAudio.blob.size === 0) && remote.driveAudioFileId) {
+            try {
+              const ok = await restoreAudioFromDriveForMemo(remote);
+              if (ok) audioRestoredCount++;
+            } catch (e) {}
           }
         }
-        const res = await uploadMultipartToDrive(token, folderId, fileName, mimeType, lastAudioBlob, targetId);
-        memo.driveAudioFileId = res.id;
-        memo.driveAudioFileName = fileName;
-        persistCurrentSession();
-        showToast(`音声ファイル「${fileName}」をGoogleドライブへ保存しました！`);
-      } catch (err) { showToast('音声Drive保存エラー: ' + err.message); }
-      finally { uploadAudioDriveBtn.disabled = false; uploadAudioDriveBtn.textContent = orig; }
+
+        memos.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        await persistAllMemos();
+        renderSidebar();
+        if (currentMemoId) await selectMemo(currentMemoId);
+        showToast(`Driveから ${metaCount}件の履歴 と ${audioRestoredCount}件の音声 を復元しました`);
+      } catch (err) {
+        showToast('Drive復元エラー: ' + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = orig;
+      }
+    }
+
+    async function syncSettingsWithDrive(silent = false) {
+      const token = await ensureGoogleAccessToken(true);
+      const folderId = await getOrCreateDriveFolder(token);
+      const existing = await findFileInFolder(token, folderId, DRIVE_SETTINGS_FILE);
+      if (existing) {
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${existing.id}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
+        if (res.ok) {
+          const remote = await res.json();
+          if (remote.customGlossary && !settings.customGlossary) settings.customGlossary = remote.customGlossary;
+          if (remote.replacementDict && !settings.replacementDict) settings.replacementDict = remote.replacementDict;
+          if (Array.isArray(remote.presets) && remote.presets.length > 0) settings.presets = remote.presets;
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+          loadSettings();
+        }
+      }
+      const payload = JSON.stringify({
+        schemaVersion: 2,
+        updatedAt: new Date().toISOString(),
+        customGlossary: settings.customGlossary || '',
+        replacementDict: settings.replacementDict || '',
+        presets: settings.presets || []
+      }, null, 2);
+      await uploadMultipartToDrive(token, folderId, DRIVE_SETTINGS_FILE, 'application/json', payload, existing?.id || null);
+      if (!silent) showToast('辞書・会議プリセット設定をGoogleドライブと同期しました');
     }
 
     async function openDriveFolderInBrowser() {
@@ -2432,13 +2787,250 @@
       }
     }
 
-    // ================= PRESETS & MODALS =================
+    // ================= SIDEBAR, TRANSCRIPTS & COMPARE VIEW =================
+    function getFilteredMemos() {
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      const q = searchQuery.trim().toLowerCase();
+
+      return memos.filter(m => {
+        const f = (m.folder || '').trim();
+        const g = (m.group || '').trim();
+        if (filterFolder === '__unassigned__' && f !== '') return false;
+        if (filterFolder !== 'all' && filterFolder !== '__unassigned__' && f !== filterFolder) return false;
+        if (filterGroup === '__unassigned__' && g !== '') return false;
+        if (filterGroup !== 'all' && filterGroup !== '__unassigned__' && g !== filterGroup) return false;
+
+        if (filterPeriod !== 'all') {
+          const ts = new Date(m.createdAt || Date.now()).getTime();
+          if (filterPeriod === 'today' && ts < startOfToday) return false;
+          if (filterPeriod === '7days' && ts < now.getTime() - 7 * 86400000) return false;
+          if (filterPeriod === '30days' && ts < now.getTime() - 30 * 86400000) return false;
+          if (filterPeriod === 'thisMonth' && ts < startOfMonth) return false;
+        }
+
+        if (q) {
+          const inTitle = (m.title || '').toLowerCase().includes(q);
+          const inFolder = f.toLowerCase().includes(q);
+          const inGroup = g.toLowerCase().includes(q);
+          const inAttendees = (m.attendees || '').toLowerCase().includes(q);
+          const inRt = (m.realtimeTranscripts || []).some(u => (u.text || '').toLowerCase().includes(q));
+          const inPt = (m.postTranscripts || []).some(u => (u.text || '').toLowerCase().includes(q));
+          const inSummary = (m.summary || '').toLowerCase().includes(q);
+          if (!inTitle && !inFolder && !inGroup && !inAttendees && !inRt && !inPt && !inSummary) return false;
+        }
+        return true;
+      });
+    }
+
+    function refreshFilterOptions() {
+      const folders = Array.from(new Set(memos.map(m => (m.folder || '').trim()).filter(Boolean))).sort();
+      const prevF = folderFilterSelect.value;
+      folderFilterSelect.innerHTML = `<option value="all">フォルダ（すべて）</option><option value="__unassigned__">未分類</option>${folders.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('')}`;
+      if ([...folderFilterSelect.options].some(o => o.value === prevF)) folderFilterSelect.value = prevF;
+      else { folderFilterSelect.value = 'all'; filterFolder = 'all'; }
+      folderSuggestionsEl.innerHTML = folders.map(f => `<option value="${escapeHtml(f)}">`).join('');
+
+      const groups = Array.from(new Set(memos.map(m => (m.group || '').trim()).filter(Boolean))).sort();
+      const prevG = groupFilterSelect.value;
+      groupFilterSelect.innerHTML = `<option value="all">所属グループ（すべて）</option><option value="__unassigned__">未設定</option>${groups.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('')}`;
+      if ([...groupFilterSelect.options].some(o => o.value === prevG)) groupFilterSelect.value = prevG;
+      else { groupFilterSelect.value = 'all'; filterGroup = 'all'; }
+      groupSuggestionsEl.innerHTML = groups.map(g => `<option value="${escapeHtml(g)}">`).join('');
+    }
+
+    function renderSidebar() {
+      refreshFilterOptions();
+      const filtered = getFilteredMemos();
+      toggleSelectModeBtn.classList.toggle('active', isSelectMode);
+      sidebarTargetLabel.textContent = isSelectMode ? '対象: チェック選択メモ' : '対象: 編集中メモ';
+      selectedCountLabel.textContent = `${selectedMemoIds.size}件選択`;
+
+      if (filtered.length === 0) {
+        memoListEl.innerHTML = '<div style="padding:16px;text-align:center;font-size:11.5px;color:var(--text-muted);">該当するボイスメモがありません</div>';
+        return;
+      }
+
+      memoListEl.innerHTML = filtered.map(m => {
+        const isCurrent = m.id === currentMemoId;
+        const isRecThis = isRecording && recordingMemoId === m.id;
+        const rtCount = m.realtimeTranscripts?.length || 0;
+        const ptCount = m.postTranscripts?.length || 0;
+        const checked = selectedMemoIds.has(m.id) ? 'checked' : '';
+        const folderLabel = m.folder ? escapeHtml(m.folder) : '未分類';
+        const groupText = m.group ? `🏢 ${escapeHtml(m.group)}` : '';
+        const audioIcon = m.hasLocalAudio ? '💾' : (m.driveAudioFileId ? '☁️' : '');
+        return `
+          <div class="memo-card ${isCurrent ? 'active' : ''}" data-id="${m.id}">
+            ${isSelectMode ? `<input type="checkbox" class="memo-chk" data-chk-id="${m.id}" ${checked} style="margin-top:3px;accent-color:var(--primary);">` : ''}
+            <div class="memo-card-body">
+              <div class="memo-card-top">
+                <div class="memo-card-title">${audioIcon} ${escapeHtml(m.title || '無題のボイスメモ')}</div>
+                <span class="folder-pill">${folderLabel}</span>
+              </div>
+              ${groupText ? `<div class="memo-card-mid"><span>${groupText}</span></div>` : ''}
+              <div class="memo-card-bottom">
+                <span>リアルタイム ${rtCount}件 / 後から ${ptCount}件</span>
+                ${isRecThis ? '<span class="recording-pill">録音中</span>' : (isCurrent ? '<span class="editing-pill">編集中</span>' : '')}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      memoListEl.querySelectorAll('.memo-chk').forEach(chk => {
+        chk.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = chk.dataset.chkId;
+          if (chk.checked) selectedMemoIds.add(id);
+          else selectedMemoIds.delete(id);
+          selectedCountLabel.textContent = `${selectedMemoIds.size}件選択`;
+        });
+      });
+
+      memoListEl.querySelectorAll('.memo-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const id = card.dataset.id;
+          if (isSelectMode) {
+            if (selectedMemoIds.has(id)) selectedMemoIds.delete(id);
+            else selectedMemoIds.add(id);
+            renderSidebar();
+            return;
+          }
+          selectMemo(id);
+          sidebar.classList.remove('open');
+          sidebarOverlay.classList.remove('open');
+        });
+      });
+    }
+
+    function renderAllTranscripts() {
+      renderTranscriptList('realtime');
+      renderTranscriptList('post');
+      renderComparePreview();
+    }
+
+    function renderTranscriptList(kind) {
+      const memo = getCurrentMemo();
+      const isRt = kind === 'realtime';
+      const list = memo ? (isRt ? memo.realtimeTranscripts : memo.postTranscripts) : [];
+      const listEl = isRt ? realtimeListEl : postListEl;
+      const hintEl = isRt ? realtimeEmptyHint : postEmptyHint;
+
+      if (list.length === 0) {
+        listEl.innerHTML = '';
+        hintEl.style.display = 'block';
+        return;
+      }
+      hintEl.style.display = 'none';
+      listEl.innerHTML = list.map((u, idx) => `
+        <div class="utterance-card">
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <input type="text" class="speaker-badge" value="${escapeHtml(u.speaker || '話者 1')}" data-spk-idx="${idx}">
+            <span class="ts-chip" data-sec="${u.timestampSec || 0}" title="音声の該当箇所へジャンプ">${formatMS(u.timestampSec || 0)}</span>
+          </div>
+          <div class="utterance-text" contenteditable="true" data-txt-idx="${idx}">${escapeHtml(u.text)}</div>
+          <button class="mini-btn" style="padding:2px 6px;border:none;background:transparent;color:var(--text-muted);" data-del-idx="${idx}" title="行を削除">✕</button>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.speaker-badge').forEach(inp => {
+        inp.addEventListener('change', (e) => {
+          const idx = parseInt(e.target.dataset.spkIdx, 10);
+          list[idx].speaker = e.target.value.trim() || '話者 1';
+          persistMemoById(memo.id);
+          renderComparePreview();
+        });
+      });
+
+      listEl.querySelectorAll('.utterance-text').forEach(div => {
+        div.addEventListener('blur', (e) => {
+          const idx = parseInt(e.target.dataset.txtIdx, 10);
+          list[idx].text = e.target.innerText.trim();
+          persistMemoById(memo.id, { skipSidebar: true });
+          renderComparePreview();
+        });
+      });
+
+      listEl.querySelectorAll('.ts-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const sec = parseFloat(chip.dataset.sec || '0');
+          if (audioPlayer.src && !isNaN(sec)) {
+            audioPlayer.currentTime = sec;
+            audioPlayer.play().catch(() => {});
+          }
+        });
+      });
+
+      listEl.querySelectorAll('[data-del-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          list.splice(parseInt(btn.dataset.delIdx, 10), 1);
+          persistMemoById(memo.id);
+          renderAllTranscripts();
+        });
+      });
+    }
+
+    function renderComparePreview() {
+      const memo = getCurrentMemo();
+      if (!memo) return;
+      const rt = memo.realtimeTranscripts || [];
+      const pt = memo.postTranscripts || [];
+      const maxLen = Math.max(rt.length, pt.length);
+      compareCountLabel.textContent = `リアルタイム ${rt.length}件 / 後から ${pt.length}件`;
+      if (maxLen === 0) {
+        compareListContainer.innerHTML = '<div style="font-size:11.5px;color:var(--text-muted);">文字起こしデータがあるとここに並列比較が表示されます。</div>';
+        return;
+      }
+      const rows = [];
+      for (let i = 0; i < maxLen; i++) {
+        const r = rt[i];
+        const p = pt[i];
+        rows.push(`
+          <div class="compare-grid-row">
+            <div>
+              <div style="font-size:10.5px;font-weight:700;color:var(--primary);margin-bottom:2px;">🎙️ リアルタイム ${r ? `[${formatMS(r.timestampSec || 0)}] ${escapeHtml(r.speaker)}` : ''}</div>
+              <div>${r ? escapeHtml(r.text) : '<span style="color:var(--text-muted);">-</span>'}</div>
+            </div>
+            <div style="border-left:1px solid var(--border-neutral);padding-left:8px;">
+              <div style="font-size:10.5px;font-weight:700;color:#0284C7;margin-bottom:2px;">🎧 後から文字起こし ${p ? `[${formatMS(p.timestampSec || 0)}] ${escapeHtml(p.speaker)}` : ''}</div>
+              <div>${p ? escapeHtml(p.text) : '<span style="color:var(--text-muted);">-</span>'}</div>
+            </div>
+          </div>
+        `);
+      }
+      compareListContainer.innerHTML = rows.join('');
+    }
+
+    function bulkRenameSpeaker(kind) {
+      const memo = getCurrentMemo();
+      if (!memo) return;
+      const list = kind === 'post' ? memo.postTranscripts : memo.realtimeTranscripts;
+      if (!list || list.length === 0) { showToast('対象の発言データがありません'); return; }
+      const speakers = Array.from(new Set(list.map(u => u.speaker || '話者 1')));
+      const oldName = prompt(`変更前の話者名を入力してください:\n（現在の話者: ${speakers.join(', ')}）`, speakers[0]);
+      if (!oldName || !oldName.trim()) return;
+      const newName = prompt(`「${oldName.trim()}」の新しい話者名を入力してください:`, oldName.trim());
+      if (!newName || !newName.trim() || newName.trim() === oldName.trim()) return;
+      let count = 0;
+      list.forEach(u => { if ((u.speaker || '話者 1') === oldName.trim()) { u.speaker = newName.trim(); count++; } });
+      if (count > 0) {
+        persistMemoById(memo.id);
+        renderAllTranscripts();
+        showToast(`「${oldName.trim()}」を「${newName.trim()}」に一括変更しました（${count}件）`);
+      } else {
+        showToast('該当する話者名が見つかりませんでした');
+      }
+    }
+
+    // ================= MODALS & EVENTS =================
     function renderPresetManageList() {
       const container = document.getElementById('presetManageList');
       if (!container) return;
       container.innerHTML = (settings.presets || []).map((p, idx) => `
         <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;background:var(--bg-subtle);border:1px solid var(--border-neutral);border-radius:6px;font-size:11.5px;">
-          <span><strong>${escapeHtml(p.label)}</strong>（フォルダ: ${escapeHtml(p.folder || '未分類')}）</span>
+          <span><strong>${escapeHtml(p.label)}</strong>（所属G: ${escapeHtml(p.group || '未設定')} / フォルダ: ${escapeHtml(p.folder || '未分類')}）</span>
           <button type="button" class="mini-btn" data-del-preset="${idx}" style="color:var(--danger);">削除</button>
         </div>
       `).join('');
@@ -2451,32 +3043,34 @@
       });
     }
 
-    function openPresetModal() {
+    function openMeetingInfoModal() {
       const memo = getCurrentMemo();
-      document.getElementById('modalFolderInput').value = memo ? (memo.folder || '') : '';
+      if (!memo) return;
+      document.getElementById('modalMeetingTitleInput').value = memo.title || '';
+      document.getElementById('modalGroupInput').value = memo.group || '';
+      document.getElementById('modalFolderInput').value = memo.folder || '';
+      document.getElementById('modalAttendeesInput').value = memo.attendees || '';
+
       const quickList = document.getElementById('presetQuickList');
       quickList.innerHTML = (settings.presets || []).map((p, idx) => `
         <button type="button" class="btn-outline" data-apply-preset="${idx}" style="justify-content:space-between;width:100%;">
           <span>📅 ${escapeHtml(p.label)}</span>
-          <span style="font-size:11px;color:var(--text-secondary);">📁 ${escapeHtml(p.folder || '未分類')}</span>
+          <span style="font-size:11px;color:var(--text-secondary);">🏢 ${escapeHtml(p.group || '未設定')} / 📁 ${escapeHtml(p.folder || '未分類')}</span>
         </button>
       `).join('');
       quickList.querySelectorAll('[data-apply-preset]').forEach(btn => {
         btn.addEventListener('click', () => {
           const p = settings.presets[parseInt(btn.dataset.applyPreset, 10)];
-          const cur = getCurrentMemo();
-          if (cur && p) {
-            const prefix = formatDefaultMeetingTitle(new Date(cur.createdAt || Date.now())).replace('ボイスメモ', '');
-            cur.title = `${prefix}${p.title}`;
-            cur.folder = p.folder || '';
-            syncTitleInputs(cur.title);
-            persistCurrentSession();
-            showToast(`プリセット「${p.label}」を適用しました`);
+          if (p) {
+            const prefix = formatDefaultMeetingTitle(new Date(memo.createdAt || Date.now())).replace('ボイスメモ', '');
+            document.getElementById('modalMeetingTitleInput').value = `${prefix}${p.title}`;
+            document.getElementById('modalGroupInput').value = p.group || '';
+            document.getElementById('modalFolderInput').value = p.folder || '';
+            if (p.attendees) document.getElementById('modalAttendeesInput').value = p.attendees;
           }
-          document.getElementById('presetModal').classList.remove('open');
         });
       });
-      document.getElementById('presetModal').classList.add('open');
+      document.getElementById('meetingInfoModal').classList.add('open');
     }
 
     function switchTab(tabId) {
@@ -2485,7 +3079,6 @@
     }
 
     function bindEvents() {
-      // Sidebar toggle (PC collapse & Mobile drawer)
       document.getElementById('menuToggleBtn').addEventListener('click', () => {
         if (window.innerWidth <= 820) {
           sidebar.classList.toggle('open');
@@ -2507,15 +3100,14 @@
         sidebarOverlay.classList.remove('open');
       });
 
-      // New Memo buttons
       document.getElementById('sidebarNewMemoBtn').addEventListener('click', () => createNewMemo(true));
       document.getElementById('mainNewMemoBtn').addEventListener('click', () => createNewMemo(true));
 
-      // Search & Filter & Bulk
       searchQueryInput.addEventListener('input', () => { searchQuery = searchQueryInput.value; renderSidebar(); });
       document.getElementById('clearSearchBtn').addEventListener('click', () => { searchQuery = ''; searchQueryInput.value = ''; renderSidebar(); });
       periodFilterSelect.addEventListener('change', () => { filterPeriod = periodFilterSelect.value; renderSidebar(); });
       folderFilterSelect.addEventListener('change', () => { filterFolder = folderFilterSelect.value; renderSidebar(); });
+      groupFilterSelect.addEventListener('change', () => { filterGroup = groupFilterSelect.value; renderSidebar(); });
 
       toggleSelectModeBtn.addEventListener('click', () => {
         isSelectMode = !isSelectMode;
@@ -2523,77 +3115,86 @@
         renderSidebar();
       });
 
-      document.getElementById('applyFolderBtn').addEventListener('click', () => {
+      document.getElementById('applyFolderBtn').addEventListener('click', async () => {
         const folderName = bulkFolderInput.value.trim();
         if (isSelectMode) {
           if (selectedMemoIds.size === 0) { showToast('対象のメモを選択してください'); return; }
           memos.forEach(m => { if (selectedMemoIds.has(m.id)) m.folder = folderName; });
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(memos));
+          await persistAllMemos();
           showToast(`${selectedMemoIds.size}件のフォルダを「${folderName || '未分類'}」に更新しました`);
           selectedMemoIds.clear(); isSelectMode = false; bulkFolderInput.value = '';
+          const cur = getCurrentMemo(); if (cur) syncMeetingMetaStrip(cur);
           renderSidebar();
         } else {
           const cur = getCurrentMemo();
           if (cur) {
             cur.folder = folderName;
-            persistCurrentSession();
+            await persistMemoById(cur.id);
+            syncMeetingMetaStrip(cur);
             bulkFolderInput.value = '';
             showToast(`編集中メモのフォルダを「${folderName || '未分類'}」に設定しました`);
           }
         }
       });
 
-      document.getElementById('bulkDeleteBtn').addEventListener('click', () => {
+      document.getElementById('bulkDeleteBtn').addEventListener('click', async () => {
         if (isSelectMode) {
           if (selectedMemoIds.size === 0) { showToast('削除するメモを選択してください'); return; }
-          if (!confirm(`選択した ${selectedMemoIds.size} 件のボイスメモを削除しますか？`)) return;
+          if (!confirm(`選択した ${selectedMemoIds.size} 件のボイスメモと端末内音声を削除しますか？`)) return;
+          const toDelete = Array.from(selectedMemoIds);
+          for (const id of toDelete) await idbDeleteAudioAll(id);
           const needReselect = currentMemoId && selectedMemoIds.has(currentMemoId);
           memos = memos.filter(m => !selectedMemoIds.has(m.id));
           selectedMemoIds.clear(); isSelectMode = false;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(memos));
-          if (memos.length === 0) createNewMemo(true);
-          else if (needReselect) { resetAudioBar(); selectMemo(memos[0].id); }
+          await persistAllMemos();
+          if (memos.length === 0) await createNewMemo(true);
+          else if (needReselect) await selectMemo(memos[0].id);
           renderSidebar();
           showToast('選択したメモを削除しました');
         } else {
           const cur = getCurrentMemo();
-          if (!cur || !confirm(`「${cur.title}」を削除しますか？`)) return;
+          if (!cur || !confirm(`「${cur.title}」と端末内音声を削除しますか？`)) return;
+          await idbDeleteAudioAll(cur.id);
           memos = memos.filter(m => m.id !== cur.id);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(memos));
-          if (memos.length === 0) createNewMemo(true);
-          else { resetAudioBar(); selectMemo(memos[0].id); }
+          await persistAllMemos();
+          if (memos.length === 0) await createNewMemo(true);
+          else await selectMemo(memos[0].id);
           renderSidebar();
           showToast('編集中メモを削除しました');
         }
       });
 
-      // Title sync between top control and panel input
       topMemoTitleInput.addEventListener('input', () => {
         const memo = getCurrentMemo();
-        if (memo) { memo.title = topMemoTitleInput.value; syncTitleInputs(memo.title); persistCurrentSession(); }
+        if (memo) { memo.title = topMemoTitleInput.value; syncTitleInputs(memo.title); persistMemoById(memo.id); }
       });
       panelMemoTitleInput.addEventListener('input', () => {
         const memo = getCurrentMemo();
-        if (memo) { memo.title = panelMemoTitleInput.value; syncTitleInputs(memo.title); persistCurrentSession(); }
+        if (memo) { memo.title = panelMemoTitleInput.value; syncTitleInputs(memo.title); persistMemoById(memo.id); }
       });
 
-      // Recording controls
       toggleRecBtn.addEventListener('click', () => { if (!isStopping) { isRecording ? stopRecording() : startRecording(); } });
       pauseRecBtn.addEventListener('click', togglePauseRecording);
       enableRealtimeChk.addEventListener('change', () => {
-        if (isRecording && !isPaused) {
-          if (enableRealtimeChk.checked) startRealtimeRecognition();
+        if (isRecording && !isPaused && recordingMemoId) {
+          if (enableRealtimeChk.checked) startRealtimeRecognition(recordingMemoId);
           else stopRealtimeRecognition();
         }
       });
 
-      // Tabs
       document.querySelectorAll('.folder-tab-btn').forEach(btn => {
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
       });
 
-      // Tab actions
-      transcribeAudioBtn.addEventListener('click', transcribeRecordedAudioWithGemini);
+      // Bound strictly to currentMemoId at click time
+      transcribeAudioBtn.addEventListener('click', () => { if (currentMemoId) runTranscriptionForMemo(currentMemoId); });
+      document.getElementById('resumeChunksBtn').addEventListener('click', () => { if (currentMemoId) runTranscriptionForMemo(currentMemoId); });
+      document.getElementById('retranscribeAllBtn').addEventListener('click', () => {
+        if (currentMemoId && confirm('既存の文字起こし結果をリセットして最初から全パート再実行しますか？')) {
+          runTranscriptionForMemo(currentMemoId, { forceReset: true });
+        }
+      });
+
       document.getElementById('renameRealtimeSpeakerBtn').addEventListener('click', () => bulkRenameSpeaker('realtime'));
       document.getElementById('renamePostSpeakerBtn').addEventListener('click', () => bulkRenameSpeaker('post'));
 
@@ -2612,36 +3213,59 @@
         if (summaryEditor.value.trim()) copyTextToClipboard(summaryEditor.value, 'AIまとめをコピーしました');
       });
 
-      document.getElementById('realtimeToSummaryBtn').addEventListener('click', () => generateAISummaryFromSource('realtime'));
-      document.getElementById('postToSummaryBtn').addEventListener('click', () => generateAISummaryFromSource('post'));
-      document.getElementById('mergedToSummaryBtn').addEventListener('click', () => generateAISummaryFromSource('merged'));
-      document.getElementById('generateSummaryBtn').addEventListener('click', () => generateAISummaryFromSource('auto'));
-      document.getElementById('runMergeBtn').addEventListener('click', runTranscriptMerge);
+      document.getElementById('realtimeToSummaryBtn').addEventListener('click', () => { if (currentMemoId) generateAISummaryForMemo(currentMemoId, 'realtime'); });
+      document.getElementById('postToSummaryBtn').addEventListener('click', () => { if (currentMemoId) generateAISummaryForMemo(currentMemoId, 'post'); });
+      document.getElementById('mergedToSummaryBtn').addEventListener('click', () => { if (currentMemoId) generateAISummaryForMemo(currentMemoId, 'merged'); });
+      document.getElementById('generateSummaryBtn').addEventListener('click', () => { if (currentMemoId) generateAISummaryForMemo(currentMemoId, 'auto'); });
+      document.getElementById('runMergeBtn').addEventListener('click', () => { if (currentMemoId) runTranscriptMergeForMemo(currentMemoId); });
 
-      mergedEditor.addEventListener('input', () => { const memo = getCurrentMemo(); if (memo) { memo.mergedTranscript = mergedEditor.value; persistCurrentSession({ skipSidebar: true }); } });
-      summaryEditor.addEventListener('input', () => { const memo = getCurrentMemo(); if (memo) { memo.summary = summaryEditor.value; persistCurrentSession({ skipSidebar: true }); } });
+      mergedEditor.addEventListener('input', () => { const memo = getCurrentMemo(); if (memo) { memo.mergedTranscript = mergedEditor.value; persistMemoById(memo.id, { skipSidebar: true }); } });
+      summaryEditor.addEventListener('input', () => { const memo = getCurrentMemo(); if (memo) { memo.summary = summaryEditor.value; persistMemoById(memo.id, { skipSidebar: true }); } });
 
-      // Audio import & Drive & Export
+      // Audio file import -> persist immediately in IndexedDB for currentMemoId
       const fileInput = document.getElementById('audioFileInput');
       document.getElementById('importAudioBtn').addEventListener('click', () => fileInput.click());
-      fileInput.addEventListener('change', (e) => {
+      fileInput.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
-        if (!file) return;
-        setAudioSource(file, file.name);
+        const memo = getCurrentMemo();
+        if (!file || !memo) return;
+        await idbSaveAudioFile(memo.id, file, file.name, file.type || 'audio/webm');
+        memo.hasLocalAudio = true;
+        memo.audioFilename = file.name;
+        memo.audioMimeType = file.type || 'audio/webm';
+        memo.transcriptionChunks = [];
+        await persistMemoById(memo.id);
+        await loadAudioForDisplayedMemo(memo);
+        renderChunkStatusPanel(memo);
         switchTab('postTab');
-        showToast(`音声ファイル「${file.name}」を読み込みました`);
+        showToast(`音声ファイル「${file.name}」を端末内に永続保存しました`);
         e.target.value = '';
       });
-      uploadAudioDriveBtn.addEventListener('click', uploadAudioToDrive);
+
+      downloadAudioBtn.addEventListener('click', () => {
+        if (!activeDisplayAudioBlob) return;
+        const a = document.createElement('a');
+        const url = URL.createObjectURL(activeDisplayAudioBlob);
+        a.href = url;
+        a.download = activeDisplayAudioFilename || 'recording.webm';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      uploadAudioDriveBtn.addEventListener('click', () => { if (currentMemoId) saveUnifiedMemoToDrive(currentMemoId); });
       document.getElementById('openDriveFolderBtn').addEventListener('click', openDriveFolderInBrowser);
-      document.getElementById('saveHistoryDriveBtn').addEventListener('click', saveHistoryToGoogleDrive);
-      document.getElementById('loadHistoryDriveBtn').addEventListener('click', loadHistoryFromGoogleDrive);
+      document.getElementById('saveHistoryDriveBtn').addEventListener('click', () => { if (currentMemoId) saveUnifiedMemoToDrive(currentMemoId); });
+      document.getElementById('loadHistoryDriveBtn').addEventListener('click', loadUnifiedFromGoogleDrive);
       document.getElementById('exportMdBtn').addEventListener('click', exportMarkdown);
 
-      // Modals
+      // Settings Modal
       document.getElementById('openSettingsBtn').addEventListener('click', () => document.getElementById('settingsModal').classList.add('open'));
       document.getElementById('closeSettingsBtn').addEventListener('click', () => document.getElementById('settingsModal').classList.remove('open'));
       document.getElementById('saveSettingsBtn').addEventListener('click', () => { saveSettings(); document.getElementById('settingsModal').classList.remove('open'); });
+      document.getElementById('syncSettingsDriveBtn').addEventListener('click', async () => {
+        try { saveSettings(); await syncSettingsWithDrive(false); }
+        catch (err) { showToast('設定Drive同期エラー: ' + err.message); }
+      });
       document.getElementById('googleSignInBtn').addEventListener('click', async () => {
         try {
           settings.gasUrl = document.getElementById('oauthClientIdInput').value.trim() || DEFAULT_OAUTH_CLIENT_ID;
@@ -2659,25 +3283,35 @@
       });
       document.getElementById('addPresetBtn').addEventListener('click', () => {
         const label = document.getElementById('presetNameInput').value.trim();
+        const group = document.getElementById('presetGroupInput').value.trim();
         const folder = document.getElementById('presetFolderInput').value.trim();
+        const attendees = document.getElementById('presetAttendeesInput').value.trim();
         if (!label) return;
-        settings.presets.push({ id: 'preset_' + Date.now(), label, title: label, folder });
+        settings.presets.push({ id: 'preset_' + Date.now(), label, title: label, group, folder, attendees });
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
         document.getElementById('presetNameInput').value = '';
+        document.getElementById('presetGroupInput').value = '';
         document.getElementById('presetFolderInput').value = '';
+        document.getElementById('presetAttendeesInput').value = '';
         renderPresetManageList();
       });
 
-      document.getElementById('openPresetModalBtn').addEventListener('click', openPresetModal);
-      document.getElementById('closePresetModalBtn').addEventListener('click', () => document.getElementById('presetModal').classList.remove('open'));
-      document.getElementById('applyModalFolderBtn').addEventListener('click', () => {
+      // Meeting Info Modal
+      document.getElementById('openMeetingInfoModalBtn').addEventListener('click', openMeetingInfoModal);
+      document.getElementById('closeMeetingInfoModalBtn').addEventListener('click', () => document.getElementById('meetingInfoModal').classList.remove('open'));
+      document.getElementById('applyMeetingInfoBtn').addEventListener('click', async () => {
         const cur = getCurrentMemo();
         if (cur) {
+          cur.title = document.getElementById('modalMeetingTitleInput').value.trim() || cur.title;
+          cur.group = document.getElementById('modalGroupInput').value.trim();
           cur.folder = document.getElementById('modalFolderInput').value.trim();
-          persistCurrentSession();
-          showToast('フォルダ設定を反映しました');
+          cur.attendees = document.getElementById('modalAttendeesInput').value.trim();
+          syncTitleInputs(cur.title);
+          syncMeetingMetaStrip(cur);
+          await persistMemoById(cur.id);
+          showToast('会議情報・出席者・所属グループを保存しました');
         }
-        document.getElementById('presetModal').classList.remove('open');
+        document.getElementById('meetingInfoModal').classList.remove('open');
       });
     }
 
@@ -2689,7 +3323,7 @@
     function buildMarkdownContent(memo) {
       const rt = (memo.realtimeTranscripts || []).map(u => `- **[${formatMS(u.timestampSec || 0)}] ${u.speaker}**: ${u.text}`).join('\n');
       const pt = (memo.postTranscripts || []).map(u => `- **[${formatMS(u.timestampSec || 0)}] ${u.speaker}**: ${u.text}`).join('\n');
-      return `# ${memo.title || '無題のボイスメモ'}\n\n- **フォルダ**: ${memo.folder || '未分類'}\n- **録音時間**: ${formatHMS(memo.durationSec || 0)}\n\n## AIまとめ\n\n${memo.summary || '（未生成）'}\n\n## 文字起こし（まとめ）\n\n${memo.mergedTranscript || '（未統合）'}\n\n## 後から文字起こし\n\n${pt || '（なし）'}\n\n## リアルタイム文字起こし\n\n${rt || '（なし）'}\n`;
+      return `# ${memo.title || '無題のボイスメモ'}\n\n- **所属グループ**: ${memo.group || '未設定'}\n- **フォルダ**: ${memo.folder || '未分類'}\n- **出席者**: ${memo.attendees || '未登録'}\n- **録音時間**: ${formatHMS(memo.durationSec || 0)}\n\n## AIまとめ\n\n${memo.summary || '（未生成）'}\n\n## 文字起こし（まとめ）\n\n${memo.mergedTranscript || '（未統合）'}\n\n## 後から文字起こし\n\n${pt || '（なし）'}\n\n## リアルタイム文字起こし\n\n${rt || '（なし）'}\n`;
     }
 
     function exportMarkdown() {
@@ -2714,6 +3348,12 @@
         reader.onerror = reject;
         reader.readAsDataURL(blob);
       });
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const k = 1024, sizes = ['B', 'KB', 'MB', 'GB'], i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
     }
 
     function formatHMS(sec) {
@@ -2742,7 +3382,7 @@
       el.className = 'toast';
       el.textContent = msg;
       container.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 250); }, 3000);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 250); }, 3200);
     }
 
     init();
