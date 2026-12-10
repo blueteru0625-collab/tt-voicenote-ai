@@ -150,7 +150,7 @@
 
     /* ================= LEFT SIDEBAR ================= */
     .sidebar {
-      width: 274px;
+      width: 282px;
       background: var(--bg-surface);
       border-right: 1px solid var(--border-neutral);
       display: flex;
@@ -300,7 +300,7 @@
     }
 
     .memo-card {
-      padding: 10px 11px;
+      padding: 9px 11px;
       border-radius: 9px;
       border: 1px solid var(--border-neutral);
       background: #fff;
@@ -344,20 +344,25 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
-    .memo-card-mid {
+    .memo-card-meta-line {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       font-size: 10px;
-      color: var(--text-muted);
-      margin-bottom: 3px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .memo-card-bottom {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 10.5px;
-      color: var(--text-secondary);
+      font-size: 10px;
+      color: var(--text-muted);
     }
     .editing-pill {
       font-size: 10px;
@@ -493,7 +498,7 @@
       margin-bottom: 16px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
     }
 
     .rec-title-row {
@@ -540,20 +545,34 @@
 
     .meeting-meta-strip {
       display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      font-size: 11.5px;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
       color: var(--text-secondary);
       background: var(--bg-subtle);
-      padding: 6px 10px;
+      padding: 7px 10px;
       border-radius: 8px;
       border: 1px solid var(--border-neutral);
+    }
+    .meta-strip-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .meta-chip {
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      font-weight: 600;
+    }
+    .attendee-grp-badge {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--primary-hover);
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
       font-weight: 600;
     }
 
@@ -685,31 +704,34 @@
     .audio-drive-btn:not(:disabled):hover { background: var(--primary-hover); }
     .audio-drive-btn:disabled { cursor: not-allowed; opacity: 0.85; }
 
-    /* ================= 4 CONNECTED TABS ================= */
+    /* ================= 4 CONNECTED TABS (2-LINE, FIXED HEIGHT) ================= */
     .folder-tabs {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 4px;
-      align-items: end;
+      align-items: stretch;
       position: relative;
       z-index: 2;
       margin-bottom: -1px;
     }
     .folder-tab-btn {
-      padding: 10px 8px;
+      height: 42px;
+      padding: 4px 4px;
       border-radius: 10px 10px 0 0;
       border: 1px solid var(--border-neutral);
       background: #F1F5F9;
       color: var(--text-secondary);
-      font-size: 12.5px;
+      font-size: 11.5px;
       font-weight: 700;
+      line-height: 1.22;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       text-align: center;
-      transition: all 0.15s;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
       font-family: inherit;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      word-break: keep-all;
     }
     .folder-tab-btn:hover { background: #FFF7ED; color: var(--primary); }
     .folder-tab-btn.active {
@@ -717,7 +739,6 @@
       color: var(--primary);
       border-color: var(--primary);
       border-bottom-color: var(--bg-surface);
-      padding-top: 11px;
     }
 
     /* ================= TAB CONTENT PANEL ================= */
@@ -947,6 +968,17 @@
       font-size: 12px;
     }
 
+    .policy-inline-box {
+      background: var(--primary-light);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
     /* ================= MODALS & TOAST ================= */
     .modal-backdrop {
       position: fixed;
@@ -965,7 +997,7 @@
       background: #fff;
       border-radius: var(--radius-lg);
       width: 100%;
-      max-width: 600px;
+      max-width: 620px;
       max-height: 90vh;
       overflow-y: auto;
       box-shadow: var(--shadow-lg);
@@ -994,6 +1026,13 @@
       width: 100%;
     }
     .form-control:focus { outline: none; border-color: var(--primary); }
+
+    .att-group-row {
+      display: grid;
+      grid-template-columns: 130px 1fr auto;
+      gap: 6px;
+      align-items: center;
+    }
 
     .toast-container {
       position: fixed;
@@ -1065,17 +1104,15 @@
       .audio-drive-btn { flex: 1; text-align: center; }
 
       .folder-tabs {
-        display: flex;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
         gap: 3px;
       }
-      .folder-tabs::-webkit-scrollbar { display: none; }
       .folder-tab-btn {
-        flex: 0 0 auto;
-        padding: 9px 11px;
-        font-size: 11.5px;
+        height: 42px;
+        padding: 3px 2px;
+        font-size: 10.5px;
+        line-height: 1.18;
       }
 
       .tab-card-container { padding: 12px; border-radius: 0 0 10px 10px; }
@@ -1083,6 +1120,7 @@
       .panel-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
       .panel-actions button { justify-content: center; padding: 7px 6px; font-size: 11px; }
 
+      .att-group-row { grid-template-columns: 105px 1fr auto; }
       .utterance-card { flex-direction: column; gap: 6px; padding: 9px 11px; }
       .compare-grid-row { grid-template-columns: 1fr; }
       .rich-textarea { min-height: 220px; font-size: 13px; }
@@ -1100,7 +1138,7 @@
     <div class="topbar-right">
       <input type="file" id="audioFileInput" accept="audio/*,video/mp4,video/webm" style="display:none;">
       <button class="icon-square-btn" id="importAudioBtn" title="音声ファイル読込">📂</button>
-      <button class="icon-square-btn" id="openSettingsBtn" title="API・Google Drive・辞書設定">⚙️</button>
+      <button class="icon-square-btn" id="openSettingsBtn" title="API・Google Drive・辞書・会議マスタ設定">⚙️</button>
     </div>
   </header>
 
@@ -1117,7 +1155,7 @@
 
       <div class="sidebar-controls">
         <div class="search-row">
-          <input type="text" class="sidebar-input" id="searchQueryInput" placeholder="検索（タイトル・所属・出席者・本文）">
+          <input type="text" class="sidebar-input" id="searchQueryInput" placeholder="検索（タイトル・会議情報・出席者・本文）">
           <button class="mini-btn" id="clearSearchBtn">クリア</button>
         </div>
 
@@ -1136,14 +1174,6 @@
           </select>
         </div>
 
-        <div class="filter-row">
-          <span class="filter-label">所属G</span>
-          <select class="sidebar-select" id="groupFilterSelect" title="所属グループ">
-            <option value="all">所属グループ（すべて）</option>
-            <option value="__unassigned__">未設定</option>
-          </select>
-        </div>
-
         <div class="bulk-action-row">
           <button class="mini-btn" id="toggleSelectModeBtn">選択</button>
           <input type="text" class="sidebar-input" id="bulkFolderInput" list="folderSuggestions" placeholder="分類" style="text-align:center;">
@@ -1151,7 +1181,6 @@
           <button class="mini-btn" id="bulkDeleteBtn" style="color:var(--danger);">削除</button>
         </div>
         <datalist id="folderSuggestions"></datalist>
-        <datalist id="groupSuggestions"></datalist>
 
         <div class="bulk-status-bar">
           <span id="sidebarTargetLabel">対象: 編集中メモ</span>
@@ -1188,16 +1217,23 @@
         <div class="rec-title-row">
           <span class="rec-section-label">録音コントロール</span>
           <input type="text" class="rec-title-input" id="topMemoTitleInput" value="" placeholder="会議タイトルを入力...">
-          <button class="preset-quick-btn" id="openMeetingInfoModalBtn">📅 会議・出席者</button>
+          <button class="preset-quick-btn" id="openMeetingInfoModalBtn">📅 会議・出席者・方針</button>
         </div>
 
-        <!-- 会議メタ情報バー（所属グループ・フォルダ・出席者） -->
+        <!-- 会議メタ情報バー（フォルダ・出席者グループ・会議情報・AIまとめ方針の要約表示） -->
         <div class="meeting-meta-strip">
-          <span class="meta-chip">🏢 所属G: <strong id="metaGroupLabel">未設定</strong></span>
-          <span>|</span>
-          <span class="meta-chip">📁 フォルダ: <strong id="metaFolderLabel">未分類</strong></span>
-          <span>|</span>
-          <span class="meta-chip">👥 出席者: <strong id="metaAttendeesLabel">未登録</strong></span>
+          <div class="meta-strip-line">
+            <span class="meta-chip">📁 フォルダ: <strong id="metaFolderLabel">未分類</strong></span>
+            <span>|</span>
+            <span class="meta-chip">👥 出席者:</span>
+            <span id="metaAttendeesContainer" style="display:inline-flex;gap:4px;flex-wrap:wrap;">未登録</span>
+          </div>
+          <div class="meta-strip-line" id="metaInfoLine" style="display:none;">
+            <span class="meta-chip">📝 会議情報: <span id="metaMeetingInfoLabel" style="font-weight:500;"></span></span>
+          </div>
+          <div class="meta-strip-line" id="metaPolicyLine" style="display:none;">
+            <span class="meta-chip">🎯 AIまとめ方針: <span id="metaSummaryPolicyLabel" style="font-weight:500;"></span></span>
+          </div>
         </div>
 
         <div class="rec-transport-row">
@@ -1230,11 +1266,11 @@
         </div>
       </section>
 
-      <!-- 4連フォルダタブ -->
+      <!-- 4連フォルダタブ（二行表示・高さ42px統一） -->
       <nav class="folder-tabs" role="tablist">
-        <button class="folder-tab-btn" data-tab="realtimeTab">リアルタイム文字起こし</button>
-        <button class="folder-tab-btn active" data-tab="postTab">後から文字起こし</button>
-        <button class="folder-tab-btn" data-tab="mergeTab">文字起こし（まとめ）</button>
+        <button class="folder-tab-btn" data-tab="realtimeTab">リアルタイム<br>文字起こし</button>
+        <button class="folder-tab-btn active" data-tab="postTab">後から<br>文字起こし</button>
+        <button class="folder-tab-btn" data-tab="mergeTab">文字起こし<br>（まとめ）</button>
         <button class="folder-tab-btn" data-tab="summaryTab">AIまとめ</button>
       </nav>
 
@@ -1305,7 +1341,7 @@
           <p class="helper-hint-text">リアルタイム文字起こしと後から文字起こしを比較・統合し、専門用語や誤認識を補正した確定版テキストを編集できます。</p>
           <textarea class="rich-textarea" id="mergedEditor" placeholder="「✨ AI統合を実行」を押すと、リアルタイムと後から文字起こしを統合したテキストが生成されます。直接入力・編集も可能です。"></textarea>
 
-          <!-- 並列比較プレビュー（復元機能） -->
+          <!-- 並列比較プレビュー -->
           <div class="compare-box">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
               <strong style="font-size:12px;color:var(--text-primary);">🔍 リアルタイム vs 後から文字起こし 並列比較</strong>
@@ -1332,7 +1368,14 @@
               <button class="btn-outline" id="copySummaryBtn">コピー</button>
             </div>
           </div>
-          <textarea class="rich-textarea" id="summaryEditor" style="min-height:320px;" placeholder="「✨ AIまとめ生成」または各タブの「これでAIまとめ」を押すと、会議タイトル・所属グループ・出席者情報を含めた構造化議事録がここに生成されます。"></textarea>
+
+          <!-- AIまとめ方針の直接確認・編集ボックス -->
+          <div class="policy-inline-box">
+            <label style="font-size:11.5px;font-weight:700;color:var(--primary-hover);">🎯 AIまとめの方針（要約の観点・重視事項・出力ルール）</label>
+            <input type="text" class="form-control" id="tabSummaryPolicyInput" placeholder="例: 決定事項と担当者別ToDoを明確にし、役員報告向けに結論ファーストで簡潔にまとめる" style="background:#fff;">
+          </div>
+
+          <textarea class="rich-textarea" id="summaryEditor" style="min-height:300px;" placeholder="「✨ AIまとめ生成」または各タブの「これでAIまとめ」を押すと、会議タイトル・出席者グループ（当社／相手先・役員／報告者）・会議情報・AIまとめの方針を反映した議事録がここに生成されます。"></textarea>
         </section>
       </div>
     </main>
@@ -1342,7 +1385,7 @@
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal">
       <div class="modal-header">
-        <h2>⚙️ API・Google Drive・辞書設定</h2>
+        <h2>⚙️ API・Google Drive・辞書・会議マスタ設定</h2>
         <button class="mini-btn" id="closeSettingsBtn">✕</button>
       </div>
       <div class="modal-body">
@@ -1365,20 +1408,14 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <input type="text" class="form-control" id="oauthClientIdInput" placeholder="xxxx.apps.googleusercontent.com" style="flex:1;min-width:200px;">
             <button type="button" class="btn-orange" id="googleSignInBtn">🔐 ログイン</button>
-            <button type="button" class="btn-outline" id="syncSettingsDriveBtn" title="設定・辞書・プリセットをDriveと同期">☁️ 設定Drive同期</button>
+            <button type="button" class="btn-outline" id="syncSettingsDriveBtn" title="設定・辞書・会議マスタをDriveと同期">☁️ 設定Drive同期</button>
           </div>
           <small id="googleAuthDetailText">マイドライブ直下の「TT_VoiceNote_AI」フォルダへ音声・文字起こし・議事録・設定（settings.json）を一元保存します。</small>
         </div>
         <div class="form-group">
-          <label>会議プリセット管理（「📅 会議・出席者」ボタン用）</label>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;">
-            <input type="text" class="form-control" id="presetNameInput" placeholder="会議名 (例: 週次定例)">
-            <input type="text" class="form-control" id="presetGroupInput" list="groupSuggestions" placeholder="所属G (例: 開発部)">
-            <input type="text" class="form-control" id="presetFolderInput" list="folderSuggestions" placeholder="フォルダ (例: 定例)">
-            <button type="button" class="btn-orange" id="addPresetBtn">追加</button>
-          </div>
-          <input type="text" class="form-control" id="presetAttendeesInput" placeholder="定例出席者（カンマ区切り 例: 鶴長, 川島, 佐藤）">
-          <div id="presetManageList" style="display:flex;flex-direction:column;gap:4px;margin-top:4px;"></div>
+          <label>登録済み会議テンプレート一覧（「📅 会議・出席者・方針」からワンクリック適用）</label>
+          <div id="presetManageList" style="display:flex;flex-direction:column;gap:5px;"></div>
+          <small>※新しい会議テンプレートの登録は、画面上部の「📅 会議・出席者・方針」モーダル内の「この内容を会議マスタに登録」ボタンから行えます。</small>
         </div>
       </div>
       <div class="modal-footer">
@@ -1388,40 +1425,52 @@
     </div>
   </div>
 
-  <!-- 会議登録・出席者・所属グループ・プリセットモーダル -->
+  <!-- 会議登録・出席者グループ管理・会議情報・AIまとめ方針モーダル -->
   <div class="modal-backdrop" id="meetingInfoModal">
-    <div class="modal" style="max-width:480px;">
+    <div class="modal" style="max-width:560px;">
       <div class="modal-header">
-        <h2>📅 会議登録・出席者・所属グループ管理</h2>
+        <h2>📅 会議登録・出席者グループ・AIまとめ方針</h2>
         <button class="mini-btn" id="closeMeetingInfoModalBtn">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label>会議タイトル</label>
-          <input type="text" class="form-control" id="modalMeetingTitleInput" placeholder="会議タイトルを入力...">
+          <label>登録済み会議テンプレートをワンクリック適用</label>
+          <div id="presetQuickList" style="display:flex;flex-direction:column;gap:5px;"></div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+
+        <div style="display:grid;grid-template-columns:1fr 140px;gap:8px;">
           <div class="form-group">
-            <label>所属グループ（部署・PJ）</label>
-            <input type="text" class="form-control" id="modalGroupInput" list="groupSuggestions" placeholder="例: 渋谷開発事業部">
+            <label>会議タイトル</label>
+            <input type="text" class="form-control" id="modalMeetingTitleInput" placeholder="例: ○○プロジェクト定例会議">
           </div>
           <div class="form-group">
             <label>フォルダ分類</label>
             <input type="text" class="form-control" id="modalFolderInput" list="folderSuggestions" placeholder="例: 定例会議">
           </div>
         </div>
+
         <div class="form-group">
-          <label>出席者管理（カンマ区切り・議事録に自動反映）</label>
-          <input type="text" class="form-control" id="modalAttendeesInput" placeholder="例: 鶴長, 川島, 田中">
-          <small>登録した出席者名はAI議事録の参加者欄および話者推定のヒントに活用されます。</small>
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <label>👥 出席者グループ登録（当社／相手先・役員／報告者など）</label>
+            <button type="button" class="mini-btn" id="addAttendeeGroupRowBtn" style="background:var(--primary-light);color:var(--primary-hover);border-color:var(--border);">＋ グループ行を追加</button>
+          </div>
+          <div id="attendeeGroupsEditor" style="display:flex;flex-direction:column;gap:6px;"></div>
+          <small>例: 左欄に「当社」「相手先」「役員」「報告者」、右欄に氏名（カンマ区切り）を入力します。AI話者分離と議事録出席者欄に自動反映されます。</small>
         </div>
+
         <div class="form-group">
-          <label>登録済み会議プリセットをワンクリック適用</label>
-          <div id="presetQuickList" style="display:flex;flex-direction:column;gap:6px;"></div>
+          <label>📝 会議情報（どのような会議か・目的・前提背景）</label>
+          <textarea class="form-control" id="modalMeetingInfoInput" rows="2" placeholder="例: 来期のシステム刷新に関する○○社との初回要件定義打ち合わせ。予算感とスケジュールの合意が目的。"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>🎯 AIまとめの方針（議事録作成時の指示・重視する観点）</label>
+          <textarea class="form-control" id="modalSummaryPolicyInput" rows="2" placeholder="例: 相手先からの要望と当社側の宿題事項を明確に分けて整理し、未決事項と次回までの期限を強調すること。"></textarea>
         </div>
       </div>
-      <div class="modal-footer">
-        <button class="btn-orange" id="applyMeetingInfoBtn">💾 会議情報を反映</button>
+      <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;">
+        <button type="button" class="btn-outline" id="saveAsMeetingPresetBtn">📌 この構成を会議テンプレート登録</button>
+        <button type="button" class="btn-orange" id="applyMeetingInfoBtn">💾 この会議に反映</button>
       </div>
     </div>
   </div>
@@ -1455,9 +1504,9 @@
     const SETTINGS_KEY = 'tt_voicenote_settings_v1';
     const IDB_NAME = 'TT_VoiceNote_DB_v1';
     const IDB_VERSION = 1;
-    const STORE_AUDIO_CHUNKS = 'audio_chunks';   // 録音中の1秒ごとのチャンク（異常終了復旧用）
-    const STORE_AUDIO_FILES = 'audio_files';     // 確定済み・読込済み・Drive復元済み音声Blob（メモID主キー）
-    const STORE_MEMO_CACHE = 'memo_records';     // localStorage容量超過対策のバックアップストア
+    const STORE_AUDIO_CHUNKS = 'audio_chunks';
+    const STORE_AUDIO_FILES = 'audio_files';
+    const STORE_MEMO_CACHE = 'memo_records';
 
     const GEMINI_MODEL = 'gemini-3.5-flash-lite';
     const GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
@@ -1465,11 +1514,45 @@
     const DRIVE_SETTINGS_FILE = 'settings.json';
     const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
     const DEFAULT_OAUTH_CLIENT_ID = '287946958301-h299nnb978l72f7q5n51346t1v6q56be.apps.googleusercontent.com';
+
     const DEFAULT_PRESETS = [
-      { id: 'preset_weekly', label: '週次定例MTG', title: '週次定例MTG', group: '開発部', folder: '定例会議', attendees: '' },
-      { id: 'preset_client', label: 'お打ち合わせメモ', title: 'お打ち合わせメモ', group: '社外折衝', folder: '商談・社外', attendees: '' },
-      { id: 'preset_exec', label: '重要会議メモ', title: '重要会議メモ', group: '経営会議', folder: '重要会議', attendees: '' }
+      {
+        id: 'preset_client_mtg',
+        label: '社外お打ち合わせ（当社／相手先）',
+        title: 'お打ち合わせメモ',
+        folder: '社外・商談',
+        attendeeGroups: [
+          { groupName: '当社', members: '' },
+          { groupName: '相手先', members: '' }
+        ],
+        meetingInfo: '社外関係者との定例・商談打ち合わせ',
+        summaryPolicy: '相手先からの要望・合意事項と、当社側の宿題・次回までのアクションを明確に分けてまとめること。'
+      },
+      {
+        id: 'preset_exec_report',
+        label: '役員報告会（役員／報告者）',
+        title: '役員報告会',
+        folder: '重要会議',
+        attendeeGroups: [
+          { groupName: '役員', members: '' },
+          { groupName: '報告者', members: '' }
+        ],
+        meetingInfo: '経営層・役員へのプロジェクト進捗および方針承認の報告会議',
+        summaryPolicy: '結論・承認事項・役員からの指摘事項・追加検討指示を優先して簡潔に整理すること。'
+      },
+      {
+        id: 'preset_weekly',
+        label: '週次定例MTG',
+        title: '週次定例MTG',
+        folder: '定例会議',
+        attendeeGroups: [
+          { groupName: 'メンバー', members: '' }
+        ],
+        meetingInfo: 'チーム内の週次進捗共有および課題解決ミーティング',
+        summaryPolicy: '決定事項と担当者別のネクストアクション（期限付き）を箇条書きで整理すること。'
+      }
     ];
+
     const HALLUCINATION_PATTERNS = [
       /^ご視聴ありがとうございました[。！!]?$/,
       /^チャンネル登録[・、]?高評価よろしくお願いします[。！!]?$/,
@@ -1609,7 +1692,7 @@
     let memos = [];
     let currentMemoId = null;
     let settings = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       geminiApiKey: '',
       gasUrl: DEFAULT_OAUTH_CLIENT_ID,
       customGlossary: '',
@@ -1620,7 +1703,6 @@
     let searchQuery = '';
     let filterPeriod = 'all';
     let filterFolder = 'all';
-    let filterGroup = 'all';
     let isSelectMode = false;
     let selectedMemoIds = new Set();
 
@@ -1629,7 +1711,6 @@
     let googleTokenExpiresAt = 0;
     let cachedDriveFolderId = null;
 
-    // Recording & Audio states (strictly bound to recordingMemoId)
     let mediaRecorder = null;
     let recordingMemoId = null;
     let liveChunkSeq = 0;
@@ -1650,15 +1731,12 @@
     let lastGeminiChunkIndex = 0;
     let lastRealtimeAutoSaveAt = 0;
 
-    // Active audio playback state for currently displayed memo
     let activeDisplayAudioUrl = null;
     let activeDisplayAudioBlob = null;
     let activeDisplayAudioFilename = '';
 
-    // Per-memo active background jobs (prevents cross-memo contamination)
     const activeTranscriptionJobs = new Set();
 
-    // Screen Wake Lock (スリープ防止)
     let wakeLockSentinel = null;
     async function requestWakeLock() {
       const badge = document.getElementById('wakeLockBadge');
@@ -1693,9 +1771,7 @@
     const searchQueryInput = document.getElementById('searchQueryInput');
     const periodFilterSelect = document.getElementById('periodFilterSelect');
     const folderFilterSelect = document.getElementById('folderFilterSelect');
-    const groupFilterSelect = document.getElementById('groupFilterSelect');
     const folderSuggestionsEl = document.getElementById('folderSuggestions');
-    const groupSuggestionsEl = document.getElementById('groupSuggestions');
     const toggleSelectModeBtn = document.getElementById('toggleSelectModeBtn');
     const bulkFolderInput = document.getElementById('bulkFolderInput');
     const sidebarTargetLabel = document.getElementById('sidebarTargetLabel');
@@ -1704,9 +1780,12 @@
 
     const topMemoTitleInput = document.getElementById('topMemoTitleInput');
     const panelMemoTitleInput = document.getElementById('panelMemoTitleInput');
-    const metaGroupLabel = document.getElementById('metaGroupLabel');
     const metaFolderLabel = document.getElementById('metaFolderLabel');
-    const metaAttendeesLabel = document.getElementById('metaAttendeesLabel');
+    const metaAttendeesContainer = document.getElementById('metaAttendeesContainer');
+    const metaInfoLine = document.getElementById('metaInfoLine');
+    const metaMeetingInfoLabel = document.getElementById('metaMeetingInfoLabel');
+    const metaPolicyLine = document.getElementById('metaPolicyLine');
+    const metaSummaryPolicyLabel = document.getElementById('metaSummaryPolicyLabel');
 
     const toggleRecBtn = document.getElementById('toggleRecBtn');
     const pauseRecBtn = document.getElementById('pauseRecBtn');
@@ -1733,6 +1812,7 @@
     const compareCountLabel = document.getElementById('compareCountLabel');
     const summaryEditor = document.getElementById('summaryEditor');
     const summaryTemplateSelect = document.getElementById('summaryTemplateSelect');
+    const tabSummaryPolicyInput = document.getElementById('tabSummaryPolicyInput');
 
     // ================= INITIALIZATION & DATA MIGRATION =================
     async function init() {
@@ -1748,23 +1828,44 @@
       updateDriveStatusUI();
     }
 
+    function normalizePresetItem(p) {
+      let attGroups = [];
+      if (Array.isArray(p.attendeeGroups) && p.attendeeGroups.length > 0) {
+        attGroups = p.attendeeGroups.map(g => ({
+          groupName: (g.groupName || '').trim(),
+          members: (g.members || '').trim()
+        }));
+      } else if (p.attendees && typeof p.attendees === 'string') {
+        attGroups = [{ groupName: p.group || '出席者', members: p.attendees.trim() }];
+      } else {
+        attGroups = [
+          { groupName: '当社', members: '' },
+          { groupName: '相手先', members: '' }
+        ];
+      }
+      return {
+        id: p.id || ('preset_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
+        label: p.label || p.title || '会議テンプレート',
+        title: p.title || p.label || '会議メモ',
+        folder: p.folder || '',
+        attendeeGroups: attGroups,
+        meetingInfo: p.meetingInfo || '',
+        summaryPolicy: p.summaryPolicy || ''
+      };
+    }
+
     function loadSettings() {
       try {
         const saved = localStorage.getItem(SETTINGS_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
-          settings = { ...settings, ...parsed, schemaVersion: 2 };
+          settings = { ...settings, ...parsed, schemaVersion: 3 };
         }
         if (!settings.gasUrl || !settings.gasUrl.trim()) settings.gasUrl = DEFAULT_OAUTH_CLIENT_ID;
-        if (!Array.isArray(settings.presets)) settings.presets = [...DEFAULT_PRESETS];
-        settings.presets = settings.presets.map(p => ({
-          id: p.id || 'preset_' + Date.now() + Math.random(),
-          label: p.label || p.title || '会議',
-          title: p.title || p.label || '会議',
-          group: p.group || '',
-          folder: p.folder || '',
-          attendees: p.attendees || ''
-        }));
+        if (!Array.isArray(settings.presets) || settings.presets.length === 0) {
+          settings.presets = [...DEFAULT_PRESETS];
+        }
+        settings.presets = settings.presets.map(normalizePresetItem);
       } catch (e) {}
       document.getElementById('geminiApiKeyInput').value = settings.geminiApiKey || '';
       document.getElementById('oauthClientIdInput').value = settings.gasUrl || DEFAULT_OAUTH_CLIENT_ID;
@@ -1774,7 +1875,7 @@
     }
 
     function saveSettings() {
-      settings.schemaVersion = 2;
+      settings.schemaVersion = 3;
       settings.geminiApiKey = document.getElementById('geminiApiKeyInput').value.trim();
       settings.gasUrl = document.getElementById('oauthClientIdInput').value.trim() || DEFAULT_OAUTH_CLIENT_ID;
       settings.customGlossary = document.getElementById('customGlossaryInput').value.trim();
@@ -1792,24 +1893,38 @@
         : (Array.isArray(raw.transcripts) ? raw.transcripts : []);
       const post = Array.isArray(raw.postTranscripts) ? raw.postTranscripts : [];
       const chunksMeta = Array.isArray(raw.transcriptionChunks) ? raw.transcriptionChunks : [];
+
+      let attendeeGroups = [];
+      if (Array.isArray(raw.attendeeGroups)) {
+        attendeeGroups = raw.attendeeGroups.map(g => ({
+          groupName: String(g.groupName || '').trim(),
+          members: String(g.members || '').trim()
+        })).filter(g => g.groupName || g.members);
+      } else if (raw.attendees) {
+        const legacyStr = Array.isArray(raw.attendees) ? raw.attendees.join(', ') : String(raw.attendees);
+        if (legacyStr.trim()) {
+          attendeeGroups = [{ groupName: raw.group || '出席者', members: legacyStr.trim() }];
+        }
+      }
+
       return {
-        schemaVersion: 2,
+        schemaVersion: 3,
         id: raw.id || ('memo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
         title: raw.title || '無題のボイスメモ',
-        group: raw.group || raw.department || '',
         folder: raw.folder || '',
-        attendees: Array.isArray(raw.attendees)
-          ? raw.attendees.join(', ')
-          : (typeof raw.attendees === 'string' ? raw.attendees : ''),
+        attendeeGroups,
+        meetingInfo: typeof raw.meetingInfo === 'string' ? raw.meetingInfo : '',
+        summaryPolicy: typeof raw.summaryPolicy === 'string' ? raw.summaryPolicy : '',
         createdAt: raw.createdAt || new Date().toISOString(),
         updatedAt: raw.updatedAt || raw.createdAt || new Date().toISOString(),
         durationSec: Number(raw.durationSec) || 0,
+        audioSizeBytes: Number(raw.audioSizeBytes) || 0,
         hasLocalAudio: Boolean(raw.hasLocalAudio),
         audioMimeType: raw.audioMimeType || '',
         audioFilename: raw.audioFilename || '',
         realtimeTranscripts: realtime,
         postTranscripts: post,
-        transcriptionChunks: chunksMeta, // [{ index, offsetSec, durationSec, status: 'done'|'failed'|'pending', utterances: [] }]
+        transcriptionChunks: chunksMeta,
         mergedTranscript: typeof raw.mergedTranscript === 'string' ? raw.mergedTranscript : '',
         summary: typeof raw.summary === 'string' ? raw.summary : '',
         summaryTemplate: raw.summaryTemplate || 'standard',
@@ -1838,7 +1953,6 @@
 
       memos = Array.from(mergedMap.values()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-      // Verify IndexedDB audio presence for each memo
       for (const m of memos) {
         try {
           const audioRec = await idbLoadAudioFile(m.id);
@@ -1846,6 +1960,7 @@
           if (m.hasLocalAudio) {
             m.audioFilename = audioRec.filename;
             m.audioMimeType = audioRec.mimeType;
+            m.audioSizeBytes = audioRec.blob.size;
           }
         } catch (e) {}
       }
@@ -1866,6 +1981,7 @@
               m.hasLocalAudio = true;
               m.audioFilename = fname;
               m.audioMimeType = mime;
+              m.audioSizeBytes = recoveredBlob.size;
             }
             await idbClearLiveChunks(m.id);
             showToast(`前回中断された録音「${m.title}」を自動復旧しました！`);
@@ -1879,7 +1995,6 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(memos));
       } catch (e) {
-        // localStorage quota exceeded fallback: strip heavy chunk utterances in LS while keeping full data in IndexedDB
         const slim = memos.map(m => ({ ...m, transcriptionChunks: [] }));
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(slim)); } catch (e2) {}
       }
@@ -1902,14 +2017,43 @@
       if (!options.skipSidebar) renderSidebar();
     }
 
+    function getAllAttendeeNamesFromMemo(memo) {
+      if (!memo || !Array.isArray(memo.attendeeGroups)) return [];
+      const names = [];
+      memo.attendeeGroups.forEach(g => {
+        if (g.members) {
+          g.members.split(/[\n,、]+/).map(s => s.trim()).filter(Boolean).forEach(n => names.push(n));
+        }
+      });
+      return Array.from(new Set(names));
+    }
+
+    function formatAttendeeGroupsAsText(memo) {
+      if (!memo || !Array.isArray(memo.attendeeGroups) || memo.attendeeGroups.length === 0) return '未登録';
+      const lines = memo.attendeeGroups
+        .filter(g => g.groupName || g.members)
+        .map(g => `【${g.groupName || '出席者'}】${g.members || '未入力'}`);
+      return lines.length > 0 ? lines.join(' / ') : '未登録';
+    }
+
     function getGlossaryInstruction(memo = null) {
       const baseTerms = (settings.customGlossary || '').split(/[\n,、]+/).map(t => t.trim()).filter(Boolean);
-      const attendeeTerms = memo && memo.attendees
-        ? memo.attendees.split(/[\n,、]+/).map(t => t.trim()).filter(Boolean)
-        : [];
+      const attendeeTerms = getAllAttendeeNamesFromMemo(memo);
       const allTerms = Array.from(new Set([...baseTerms, ...attendeeTerms]));
-      if (allTerms.length === 0) return '';
-      return `\n【重要：優先変換する専門用語・固有名詞・出席者リスト】\n以下の用語・人名が音声に含まれる可能性があるため、同音異義語ではなく必ずこちらの表記を採用してください：\n${allTerms.join('、')}\n`;
+      let block = '';
+      if (allTerms.length > 0) {
+        block += `\n【重要：優先変換する専門用語・固有名詞・出席者リスト】\n以下の用語・人名が音声に含まれる可能性があるため、同音異義語ではなく必ずこちらの表記を採用してください：\n${allTerms.join('、')}\n`;
+      }
+      if (memo && Array.isArray(memo.attendeeGroups) && memo.attendeeGroups.length > 0) {
+        const grpDesc = memo.attendeeGroups
+          .filter(g => g.groupName && g.members)
+          .map(g => `・${g.groupName}: ${g.members}`)
+          .join('\n');
+        if (grpDesc) {
+          block += `\n【出席者グループ構成（話者推定の参考）】\n${grpDesc}\n`;
+        }
+      }
+      return block;
     }
 
     function applyReplacementDictionary(text) {
@@ -1951,9 +2095,12 @@
       const newMemo = normalizeMemoSchema({
         id: 'memo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         title,
-        group: (preset && preset.group) ? preset.group : '',
         folder: (preset && preset.folder) ? preset.folder : '',
-        attendees: (preset && preset.attendees) ? preset.attendees : '',
+        attendeeGroups: (preset && Array.isArray(preset.attendeeGroups))
+          ? preset.attendeeGroups.map(g => ({ ...g }))
+          : [],
+        meetingInfo: (preset && preset.meetingInfo) ? preset.meetingInfo : '',
+        summaryPolicy: (preset && preset.summaryPolicy) ? preset.summaryPolicy : '',
         createdAt: now.toISOString(),
         updatedAt: now.toISOString()
       });
@@ -1974,13 +2121,33 @@
 
     function syncMeetingMetaStrip(memo) {
       if (!memo) return;
-      metaGroupLabel.textContent = memo.group || '未設定';
       metaFolderLabel.textContent = memo.folder || '未分類';
-      metaAttendeesLabel.textContent = memo.attendees || '未登録';
+
+      const validGroups = (memo.attendeeGroups || []).filter(g => g.groupName || g.members);
+      if (validGroups.length === 0) {
+        metaAttendeesContainer.innerHTML = '<span>未登録</span>';
+      } else {
+        metaAttendeesContainer.innerHTML = validGroups.map(g =>
+          `<span class="attendee-grp-badge"><strong>${escapeHtml(g.groupName || '出席者')}</strong>: ${escapeHtml(g.members || '未入力')}</span>`
+        ).join('');
+      }
+
+      if (memo.meetingInfo && memo.meetingInfo.trim()) {
+        metaInfoLine.style.display = 'flex';
+        metaMeetingInfoLabel.textContent = memo.meetingInfo.trim();
+      } else {
+        metaInfoLine.style.display = 'none';
+      }
+
+      if (memo.summaryPolicy && memo.summaryPolicy.trim()) {
+        metaPolicyLine.style.display = 'flex';
+        metaSummaryPolicyLabel.textContent = memo.summaryPolicy.trim();
+      } else {
+        metaPolicyLine.style.display = 'none';
+      }
     }
 
     async function selectMemo(id) {
-      // Allow switching memos safely even while recording or AI transcribing another memo!
       currentMemoId = id;
       const memo = getCurrentMemo();
       if (!memo) return;
@@ -1989,6 +2156,7 @@
       syncMeetingMetaStrip(memo);
       mergedEditor.value = memo.mergedTranscript || '';
       summaryEditor.value = memo.summary || '';
+      tabSummaryPolicyInput.value = memo.summaryPolicy || '';
       if (memo.summaryTemplate) summaryTemplateSelect.value = memo.summaryTemplate;
 
       if (!isRecording || recordingMemoId !== id) {
@@ -2023,6 +2191,7 @@
           activeDisplayAudioFilename = audioRec.filename || `${sanitizeFilename(memo.title)}.webm`;
           activeDisplayAudioUrl = URL.createObjectURL(audioRec.blob);
           audioPlayer.src = activeDisplayAudioUrl;
+          memo.audioSizeBytes = audioRec.blob.size;
           indexedDbStatusBadge.textContent = `💾 端末永続保存済 (${formatBytes(audioRec.blob.size)})`;
         } else if (memo.driveAudioFileId) {
           indexedDbStatusBadge.textContent = '☁️ Drive上に音声あり（復元可）';
@@ -2101,7 +2270,10 @@
             const seq = liveChunkSeq++;
             const mime = mediaRecorder?.mimeType || recordingMimeType || 'audio/webm';
             liveChunksBuffer.push(e.data);
-            // Persist every 1-second chunk immediately into IndexedDB
+            const recMemo = getMemoById(recordingMemoId);
+            if (recMemo) {
+              recMemo.audioSizeBytes = (recMemo.audioSizeBytes || 0) + e.data.size;
+            }
             await idbAppendLiveChunk(recordingMemoId, seq, e.data, mime).catch(() => {});
           }
         };
@@ -2111,7 +2283,6 @@
           const finalMime = mediaRecorder?.mimeType || recordingMimeType || 'audio/webm';
           const ext = finalMime.includes('mp4') ? 'm4a' : (finalMime.includes('ogg') ? 'ogg' : 'webm');
 
-          // Reconstruct complete audio from IndexedDB chunks (fallback to memory buffer)
           let finalBlob = null;
           try {
             const storedChunks = await idbGetLiveChunks(finishedMemoId);
@@ -2132,6 +2303,7 @@
             finishedMemo.hasLocalAudio = true;
             finishedMemo.audioFilename = filename;
             finishedMemo.audioMimeType = finalMime;
+            finishedMemo.audioSizeBytes = finalBlob.size;
           }
           await idbClearLiveChunks(finishedMemoId).catch(() => {});
 
@@ -2152,6 +2324,7 @@
           showToast('録音を停止し、音声データを端末内(IndexedDB)に永続保存しました');
         };
 
+        targetMemo.audioSizeBytes = 0;
         mediaRecorder.start(1000);
         isRecording = true;
         isPaused = false;
@@ -2253,7 +2426,7 @@
         const recMemo = getMemoById(recordingMemoId);
         if (recMemo) recMemo.durationSec = totalSec;
         lastRealtimeAutoSaveAt = Date.now();
-        persistMemoById(recordingMemoId, { skipSidebar: true });
+        persistMemoById(recordingMemoId, { skipSidebar: false });
       }
     }
 
@@ -2402,7 +2575,6 @@
       }
     }
 
-    // Extract a single 10-minute segment on demand to keep peak memory minimal for 120-min audio
     async function extractSingleWavChunkFromAudioBuffer(audioBuffer, startSec, durSec) {
       const targetRate = 16000;
       const frameCount = Math.max(1, Math.floor(durSec * targetRate));
@@ -2412,8 +2584,7 @@
       src.connect(offline.destination);
       src.start(0, startSec, durSec);
       const rendered = await offline.startRendering();
-      const wavBlob = encodeWavMono16k(rendered.getChannelData(0), targetRate);
-      return wavBlob;
+      return encodeWavMono16k(rendered.getChannelData(0), targetRate);
     }
 
     function extractJsonArrayFromText(rawText) {
@@ -2518,7 +2689,6 @@
       });
     }
 
-    // Bound strictly to memoId so switching memos mid-flight never mixes data
     async function runTranscriptionForMemo(targetMemoId, options = {}) {
       const memo = getMemoById(targetMemoId);
       if (!memo) return;
@@ -2532,7 +2702,6 @@
         return;
       }
 
-      // Retrieve audio blob from IndexedDB (or auto-download from Drive if needed)
       let audioRec = await idbLoadAudioFile(targetMemoId);
       if ((!audioRec || !audioRec.blob || audioRec.blob.size === 0) && memo.driveAudioFileId) {
         try {
@@ -2558,11 +2727,10 @@
 
       let audioBuffer = null;
       try {
-        const CHUNK_SEC = 600; // 10 minutes per chunk (120 min = 12 chunks)
+        const CHUNK_SEC = 600;
         audioBuffer = await decodeAudioBufferSafe(audioRec.blob);
         const totalDurSec = audioBuffer ? Math.ceil(audioBuffer.duration) : Math.max(1, memo.durationSec || 60);
 
-        // Initialize or reuse chunk plan
         if (options.forceReset || !Array.isArray(memo.transcriptionChunks) || memo.transcriptionChunks.length === 0) {
           const numChunks = audioBuffer ? Math.max(1, Math.ceil(audioBuffer.duration / CHUNK_SEC)) : 1;
           memo.transcriptionChunks = [];
@@ -2592,9 +2760,7 @@
         }
 
         const knownSpeakers = new Set((memo.postTranscripts || []).map(u => u.speaker).filter(Boolean));
-        if (memo.attendees) {
-          memo.attendees.split(/[\n,、]+/).map(s => s.trim()).filter(Boolean).forEach(a => knownSpeakers.add(a));
-        }
+        getAllAttendeeNamesFromMemo(memo).forEach(a => knownSpeakers.add(a));
 
         for (const idx of targetIndices) {
           const chunkMeta = memo.transcriptionChunks.find(c => c.index === idx);
@@ -2625,13 +2791,13 @@
               const up = await uploadAudioToGeminiFileApi(chunkBlob, chunkMime, `${memo.id}_part_${idx + 1}.wav`);
               audioPart = { fileData: { mimeType: up.mimeType, fileUri: up.fileUri } };
             }
-            // Release reference immediately for GC
             chunkBlob = null;
 
             const speakerHint = knownSpeakers.size
               ? `\n登場人物・前パートまでの話者候補（${Array.from(knownSpeakers).join(', ')}）を踏まえ、声質・文脈から話者ラベルを一貫させてください。`
               : '';
-            const promptText = `添付された会議音声を最初から最後まで一言一句正確に文字起こししてください。複数の話者がいる場合は話者分離し、この音声パート内での開始秒数（timestampSec: 0以上の整数）を付与してください。無音区間は推測せずスキップしてください。${speakerHint}${getGlossaryInstruction(memo)}`;
+            const meetingContextHint = memo.meetingInfo ? `\n【会議の前提・背景】${memo.meetingInfo}` : '';
+            const promptText = `添付された会議音声を最初から最後まで一言一句正確に文字起こししてください。複数の話者がいる場合は話者分離し、この音声パート内での開始秒数（timestampSec: 0以上の整数）を付与してください。無音区間は推測せずスキップしてください。${speakerHint}${meetingContextHint}${getGlossaryInstruction(memo)}`;
 
             const rawRes = await callGeminiAPI({
               contents: [{ parts: [{ text: promptText }, audioPart] }],
@@ -2678,7 +2844,6 @@
             chunkMeta.status = 'done';
             rebuildPostTranscriptsFromChunks(memo);
 
-            // Persist incrementally after each chunk completes so progress is never lost
             await persistMemoById(targetMemoId);
             if (currentMemoId === targetMemoId) {
               renderAllTranscripts();
@@ -2770,15 +2935,25 @@
       btn.innerHTML = '<span class="spinner"></span> 生成中...';
       const tpl = summaryTemplateSelect.value;
       const prompts = {
-        standard: 'あなたは優秀な秘書です。以下の会議の文字起こしから、日本語で構造化された議事録を作成してください。\n構成：\n## 1. 会議概要（日時・所属・出席者）\n## 2. 会議の要約（3〜5行）\n## 3. 主な議論・決定事項（箇条書き）\n## 4. ネクストアクション / ToDo（担当者・期限があれば明記）\n## 5. 懸念点・確認事項',
+        standard: 'あなたは優秀な秘書です。以下の会議の文字起こしから、日本語で構造化された議事録を作成してください。\n構成：\n## 1. 会議概要（日時・会議の目的・出席者グループ別一覧）\n## 2. 会議の要約（3〜5行）\n## 3. 主な議論・決定事項（箇条書き）\n## 4. ネクストアクション / ToDo（担当者・グループ・期限があれば明記）\n## 5. 懸念点・確認事項',
         executive: '以下の文字起こしから、経営層向けのエグゼクティブサマリーを日本語で作成してください。\n構成：\n## エグゼクティブサマリー（重要結論3行）\n## 重要な意思決定事項\n## ビジネスインパクトと次のステップ',
         interview: '以下の商談・インタビューの文字起こしから、ヒアリング記録を作成してください。\n構成：\n## 相手の背景と現状\n## 顕在・潜在課題\n## ニーズ・要望\n## ネクストアクション',
         lecture: '以下の講義・セミナーの文字起こしから、復習しやすい学習ノートを作成してください。\n構成：\n## 全体テーマと結論\n## トピック別まとめ\n## 重要キーワード解説'
       };
-      const metaHeader = `会議タイトル: ${memo.title}\n所属グループ: ${memo.group || '未設定'}\n出席者: ${memo.attendees || '未登録'}\n録音時間: ${formatHMS(memo.durationSec || 0)}`;
+
+      const attendeeText = formatAttendeeGroupsAsText(memo);
+      const policyBlock = memo.summaryPolicy && memo.summaryPolicy.trim()
+        ? `\n【最重要：今回のAIまとめの方針・作成指示】\n${memo.summaryPolicy.trim()}\n必ず上記の方針・観点に従って構成・要約してください。\n`
+        : '';
+      const infoBlock = memo.meetingInfo && memo.meetingInfo.trim()
+        ? `会議情報（目的・背景）: ${memo.meetingInfo.trim()}\n`
+        : '';
+
+      const metaHeader = `会議タイトル: ${memo.title}\n日時: ${formatDisplayDateTime(memo.createdAt)}\n出席者構成: ${attendeeText}\n${infoBlock}録音時間: ${formatHMS(memo.durationSec || 0)}`;
+
       try {
         const resText = await callGeminiAPI({
-          contents: [{ parts: [{ text: `${prompts[tpl]}${getGlossaryInstruction(memo)}\n\n---\n${metaHeader}\n文字起こし:\n${fullText}` }] }]
+          contents: [{ parts: [{ text: `${prompts[tpl]}${policyBlock}${getGlossaryInstruction(memo)}\n\n---\n${metaHeader}\n\n文字起こし:\n${fullText}` }] }]
         });
         memo.summary = applyReplacementDictionary(resText);
         memo.summaryTemplate = tpl;
@@ -2823,7 +2998,7 @@
       throw lastErr;
     }
 
-    // ================= UNIFIED GOOGLE DRIVE SYNC (AUDIO + JSON + MD + SETTINGS) =================
+    // ================= UNIFIED GOOGLE DRIVE SYNC =================
     function getClientId() { return (settings.gasUrl || DEFAULT_OAUTH_CLIENT_ID).trim(); }
 
     function updateDriveStatusUI() {
@@ -2901,7 +3076,6 @@
       return await res.json();
     }
 
-    // Unified Save: Saves Audio Blob + Full JSON (with driveAudioFileId link) + Markdown in one operation
     async function saveUnifiedMemoToDrive(targetMemoId) {
       const memo = getMemoById(targetMemoId);
       if (!memo) return;
@@ -2912,7 +3086,6 @@
         const token = await ensureGoogleAccessToken(true);
         const folderId = await getOrCreateDriveFolder(token);
 
-        // 1. Upload local IndexedDB audio if available
         const audioRec = await idbLoadAudioFile(targetMemoId);
         if (audioRec && audioRec.blob && audioRec.blob.size > 0) {
           const mimeType = (audioRec.mimeType || audioRec.blob.type || 'audio/webm').split(';')[0];
@@ -2923,9 +3096,9 @@
           memo.driveAudioFileId = audioRes.id;
           memo.driveAudioFileName = audioFileName;
           memo.audioMimeType = mimeType;
+          memo.audioSizeBytes = audioRec.blob.size;
         }
 
-        // 2. Upload Markdown report
         const safeTitle = sanitizeFilename(memo.title || '無題のボイスメモ');
         const datePrefix = formatDateForFile(memo.createdAt);
         const mdFileName = `${datePrefix}_${safeTitle}.md`;
@@ -2933,7 +3106,6 @@
         const mdRes = await uploadMultipartToDrive(token, folderId, mdFileName, 'text/markdown; charset=UTF-8', buildMarkdownContent(memo), existingMd?.id || null);
         memo.driveFileId = mdRes.id;
 
-        // 3. Upload Full JSON (excluding heavy raw chunk arrays if needed, keeping utterances & driveAudioFileId)
         const jsonFileName = `${memo.id}_transcript.json`;
         const existingJson = memo.driveJsonFileId ? { id: memo.driveJsonFileId } : await findFileInFolder(token, folderId, jsonFileName);
         const jsonPayload = JSON.stringify(memo, null, 2);
@@ -2965,11 +3137,11 @@
       memo.hasLocalAudio = true;
       memo.audioFilename = fname;
       memo.audioMimeType = mime;
+      memo.audioSizeBytes = blob.size;
       await persistMemoById(memo.id, { skipSidebar: true });
       return true;
     }
 
-    // Unified Restore: Restores Settings + All Memo JSONs + Missing Audio Blobs from Drive
     async function loadUnifiedFromGoogleDrive() {
       const btn = document.getElementById('loadHistoryDriveBtn');
       const orig = btn.textContent;
@@ -2996,7 +3168,6 @@
           if (idx === -1) { memos.push(remote); metaCount++; }
           else if (new Date(remote.updatedAt) > new Date(memos[idx].updatedAt)) { memos[idx] = remote; metaCount++; }
 
-          // Automatically restore audio into IndexedDB if missing locally on this device
           const localAudio = await idbLoadAudioFile(remote.id);
           if ((!localAudio || !localAudio.blob || localAudio.blob.size === 0) && remote.driveAudioFileId) {
             try {
@@ -3028,20 +3199,20 @@
           const remote = await res.json();
           if (remote.customGlossary && !settings.customGlossary) settings.customGlossary = remote.customGlossary;
           if (remote.replacementDict && !settings.replacementDict) settings.replacementDict = remote.replacementDict;
-          if (Array.isArray(remote.presets) && remote.presets.length > 0) settings.presets = remote.presets;
+          if (Array.isArray(remote.presets) && remote.presets.length > 0) settings.presets = remote.presets.map(normalizePresetItem);
           localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
           loadSettings();
         }
       }
       const payload = JSON.stringify({
-        schemaVersion: 2,
+        schemaVersion: 3,
         updatedAt: new Date().toISOString(),
         customGlossary: settings.customGlossary || '',
         replacementDict: settings.replacementDict || '',
         presets: settings.presets || []
       }, null, 2);
       await uploadMultipartToDrive(token, folderId, DRIVE_SETTINGS_FILE, 'application/json', payload, existing?.id || null);
-      if (!silent) showToast('辞書・会議プリセット設定をGoogleドライブと同期しました');
+      if (!silent) showToast('辞書・会議テンプレート設定をGoogleドライブと同期しました');
     }
 
     async function openDriveFolderInBrowser() {
@@ -3063,11 +3234,8 @@
 
       return memos.filter(m => {
         const f = (m.folder || '').trim();
-        const g = (m.group || '').trim();
         if (filterFolder === '__unassigned__' && f !== '') return false;
         if (filterFolder !== 'all' && filterFolder !== '__unassigned__' && f !== filterFolder) return false;
-        if (filterGroup === '__unassigned__' && g !== '') return false;
-        if (filterGroup !== 'all' && filterGroup !== '__unassigned__' && g !== filterGroup) return false;
 
         if (filterPeriod !== 'all') {
           const ts = new Date(m.createdAt || Date.now()).getTime();
@@ -3080,12 +3248,13 @@
         if (q) {
           const inTitle = (m.title || '').toLowerCase().includes(q);
           const inFolder = f.toLowerCase().includes(q);
-          const inGroup = g.toLowerCase().includes(q);
-          const inAttendees = (m.attendees || '').toLowerCase().includes(q);
+          const inInfo = (m.meetingInfo || '').toLowerCase().includes(q);
+          const inPolicy = (m.summaryPolicy || '').toLowerCase().includes(q);
+          const inAttendees = formatAttendeeGroupsAsText(m).toLowerCase().includes(q);
           const inRt = (m.realtimeTranscripts || []).some(u => (u.text || '').toLowerCase().includes(q));
           const inPt = (m.postTranscripts || []).some(u => (u.text || '').toLowerCase().includes(q));
           const inSummary = (m.summary || '').toLowerCase().includes(q);
-          if (!inTitle && !inFolder && !inGroup && !inAttendees && !inRt && !inPt && !inSummary) return false;
+          if (!inTitle && !inFolder && !inInfo && !inPolicy && !inAttendees && !inRt && !inPt && !inSummary) return false;
         }
         return true;
       });
@@ -3098,13 +3267,6 @@
       if ([...folderFilterSelect.options].some(o => o.value === prevF)) folderFilterSelect.value = prevF;
       else { folderFilterSelect.value = 'all'; filterFolder = 'all'; }
       folderSuggestionsEl.innerHTML = folders.map(f => `<option value="${escapeHtml(f)}">`).join('');
-
-      const groups = Array.from(new Set(memos.map(m => (m.group || '').trim()).filter(Boolean))).sort();
-      const prevG = groupFilterSelect.value;
-      groupFilterSelect.innerHTML = `<option value="all">所属グループ（すべて）</option><option value="__unassigned__">未設定</option>${groups.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('')}`;
-      if ([...groupFilterSelect.options].some(o => o.value === prevG)) groupFilterSelect.value = prevG;
-      else { groupFilterSelect.value = 'all'; filterGroup = 'all'; }
-      groupSuggestionsEl.innerHTML = groups.map(g => `<option value="${escapeHtml(g)}">`).join('');
     }
 
     function renderSidebar() {
@@ -3126,17 +3288,26 @@
         const ptCount = m.postTranscripts?.length || 0;
         const checked = selectedMemoIds.has(m.id) ? 'checked' : '';
         const folderLabel = m.folder ? escapeHtml(m.folder) : '未分類';
-        const groupText = m.group ? `🏢 ${escapeHtml(m.group)}` : '';
-        const audioIcon = m.hasLocalAudio ? '💾' : (m.driveAudioFileId ? '☁️' : '');
+
+        const dateStr = formatDisplayDateTime(m.createdAt);
+        const durStr = formatHMS(m.durationSec || 0);
+        const sizeStr = m.audioSizeBytes > 0 ? formatBytes(m.audioSizeBytes) : '音声なし';
+
         return `
           <div class="memo-card ${isCurrent ? 'active' : ''}" data-id="${m.id}">
             ${isSelectMode ? `<input type="checkbox" class="memo-chk" data-chk-id="${m.id}" ${checked} style="margin-top:3px;accent-color:var(--primary);">` : ''}
             <div class="memo-card-body">
               <div class="memo-card-top">
-                <div class="memo-card-title">${audioIcon} ${escapeHtml(m.title || '無題のボイスメモ')}</div>
+                <div class="memo-card-title">${escapeHtml(m.title || '無題のボイスメモ')}</div>
                 <span class="folder-pill">${folderLabel}</span>
               </div>
-              ${groupText ? `<div class="memo-card-mid"><span>${groupText}</span></div>` : ''}
+              <div class="memo-card-meta-line">
+                <span>${dateStr}</span>
+                <span>・</span>
+                <span>${durStr}</span>
+                <span>・</span>
+                <span>${sizeStr}</span>
+              </div>
               <div class="memo-card-bottom">
                 <span>リアルタイム ${rtCount}件 / 後から ${ptCount}件</span>
                 ${isRecThis ? '<span class="recording-pill">録音中</span>' : (isCurrent ? '<span class="editing-pill">編集中</span>' : '')}
@@ -3291,16 +3462,22 @@
       }
     }
 
-    // ================= MODALS & EVENTS =================
+    // ================= MODALS & ATTENDEE GROUP EDITOR =================
     function renderPresetManageList() {
       const container = document.getElementById('presetManageList');
       if (!container) return;
-      container.innerHTML = (settings.presets || []).map((p, idx) => `
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;background:var(--bg-subtle);border:1px solid var(--border-neutral);border-radius:6px;font-size:11.5px;">
-          <span><strong>${escapeHtml(p.label)}</strong>（所属G: ${escapeHtml(p.group || '未設定')} / フォルダ: ${escapeHtml(p.folder || '未分類')}）</span>
-          <button type="button" class="mini-btn" data-del-preset="${idx}" style="color:var(--danger);">削除</button>
-        </div>
-      `).join('');
+      container.innerHTML = (settings.presets || []).map((p, idx) => {
+        const grpLabels = (p.attendeeGroups || []).map(g => g.groupName).filter(Boolean).join('・');
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 9px;background:var(--bg-subtle);border:1px solid var(--border-neutral);border-radius:6px;font-size:11.5px;gap:8px;">
+            <div style="min-width:0;">
+              <strong>${escapeHtml(p.label)}</strong>
+              <span style="color:var(--text-secondary);">（📁 ${escapeHtml(p.folder || '未分類')}${grpLabels ? ' / 👥 ' + escapeHtml(grpLabels) : ''}）</span>
+            </div>
+            <button type="button" class="mini-btn" data-del-preset="${idx}" style="color:var(--danger);">削除</button>
+          </div>
+        `;
+      }).join('');
       container.querySelectorAll('[data-del-preset]').forEach(btn => {
         btn.addEventListener('click', () => {
           settings.presets.splice(parseInt(btn.dataset.delPreset, 10), 1);
@@ -3310,30 +3487,76 @@
       });
     }
 
+    function renderAttendeeGroupsEditor(groups) {
+      const container = document.getElementById('attendeeGroupsEditor');
+      const rows = (Array.isArray(groups) && groups.length > 0)
+        ? groups
+        : [{ groupName: '当社', members: '' }, { groupName: '相手先', members: '' }];
+
+      container.innerHTML = rows.map((g, idx) => `
+        <div class="att-group-row" data-att-row="${idx}">
+          <input type="text" class="form-control att-grp-name" value="${escapeHtml(g.groupName || '')}" placeholder="例: 当社 / 役員">
+          <input type="text" class="form-control att-grp-members" value="${escapeHtml(g.members || '')}" placeholder="氏名（カンマ区切り 例: 鶴長, 川島）">
+          <button type="button" class="mini-btn att-grp-del" style="color:var(--danger);" title="行を削除">✕</button>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('.att-grp-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const row = btn.closest('.att-group-row');
+          if (container.querySelectorAll('.att-group-row').length > 1) {
+            row.remove();
+          } else {
+            row.querySelector('.att-grp-name').value = '';
+            row.querySelector('.att-grp-members').value = '';
+          }
+        });
+      });
+    }
+
+    function readAttendeeGroupsFromEditor() {
+      const rows = document.querySelectorAll('#attendeeGroupsEditor .att-group-row');
+      const result = [];
+      rows.forEach(row => {
+        const groupName = row.querySelector('.att-grp-name').value.trim();
+        const members = row.querySelector('.att-grp-members').value.trim();
+        if (groupName || members) {
+          result.push({ groupName: groupName || '出席者', members });
+        }
+      });
+      return result;
+    }
+
     function openMeetingInfoModal() {
       const memo = getCurrentMemo();
       if (!memo) return;
       document.getElementById('modalMeetingTitleInput').value = memo.title || '';
-      document.getElementById('modalGroupInput').value = memo.group || '';
       document.getElementById('modalFolderInput').value = memo.folder || '';
-      document.getElementById('modalAttendeesInput').value = memo.attendees || '';
+      document.getElementById('modalMeetingInfoInput').value = memo.meetingInfo || '';
+      document.getElementById('modalSummaryPolicyInput').value = memo.summaryPolicy || '';
+      renderAttendeeGroupsEditor(memo.attendeeGroups);
 
       const quickList = document.getElementById('presetQuickList');
-      quickList.innerHTML = (settings.presets || []).map((p, idx) => `
-        <button type="button" class="btn-outline" data-apply-preset="${idx}" style="justify-content:space-between;width:100%;">
-          <span>📅 ${escapeHtml(p.label)}</span>
-          <span style="font-size:11px;color:var(--text-secondary);">🏢 ${escapeHtml(p.group || '未設定')} / 📁 ${escapeHtml(p.folder || '未分類')}</span>
-        </button>
-      `).join('');
+      quickList.innerHTML = (settings.presets || []).map((p, idx) => {
+        const grpPreview = (p.attendeeGroups || []).map(g => g.groupName).filter(Boolean).join('・');
+        return `
+          <button type="button" class="btn-outline" data-apply-preset="${idx}" style="justify-content:space-between;width:100%;text-align:left;">
+            <span>📅 ${escapeHtml(p.label)}</span>
+            <span style="font-size:10.5px;color:var(--text-secondary);">📁 ${escapeHtml(p.folder || '未分類')}${grpPreview ? ' / 👥 ' + escapeHtml(grpPreview) : ''}</span>
+          </button>
+        `;
+      }).join('');
       quickList.querySelectorAll('[data-apply-preset]').forEach(btn => {
         btn.addEventListener('click', () => {
           const p = settings.presets[parseInt(btn.dataset.applyPreset, 10)];
           if (p) {
             const prefix = formatDefaultMeetingTitle(new Date(memo.createdAt || Date.now())).replace('ボイスメモ', '');
             document.getElementById('modalMeetingTitleInput').value = `${prefix}${p.title}`;
-            document.getElementById('modalGroupInput').value = p.group || '';
             document.getElementById('modalFolderInput').value = p.folder || '';
-            if (p.attendees) document.getElementById('modalAttendeesInput').value = p.attendees;
+            renderAttendeeGroupsEditor(p.attendeeGroups);
+            if (p.meetingInfo) document.getElementById('modalMeetingInfoInput').value = p.meetingInfo;
+            if (p.summaryPolicy) document.getElementById('modalSummaryPolicyInput').value = p.summaryPolicy;
+            showToast(`「${p.label}」のテンプレートを読み込みました`);
           }
         });
       });
@@ -3374,7 +3597,6 @@
       document.getElementById('clearSearchBtn').addEventListener('click', () => { searchQuery = ''; searchQueryInput.value = ''; renderSidebar(); });
       periodFilterSelect.addEventListener('change', () => { filterPeriod = periodFilterSelect.value; renderSidebar(); });
       folderFilterSelect.addEventListener('change', () => { filterFolder = folderFilterSelect.value; renderSidebar(); });
-      groupFilterSelect.addEventListener('change', () => { filterGroup = groupFilterSelect.value; renderSidebar(); });
 
       toggleSelectModeBtn.addEventListener('click', () => {
         isSelectMode = !isSelectMode;
@@ -3439,6 +3661,14 @@
         const memo = getCurrentMemo();
         if (memo) { memo.title = panelMemoTitleInput.value; syncTitleInputs(memo.title); persistMemoById(memo.id); }
       });
+      tabSummaryPolicyInput.addEventListener('input', () => {
+        const memo = getCurrentMemo();
+        if (memo) {
+          memo.summaryPolicy = tabSummaryPolicyInput.value;
+          syncMeetingMetaStrip(memo);
+          persistMemoById(memo.id, { skipSidebar: true });
+        }
+      });
 
       toggleRecBtn.addEventListener('click', () => { if (!isStopping) { isRecording ? stopRecording() : startRecording(); } });
       pauseRecBtn.addEventListener('click', togglePauseRecording);
@@ -3453,7 +3683,6 @@
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
       });
 
-      // Bound strictly to currentMemoId at click time
       transcribeAudioBtn.addEventListener('click', () => { if (currentMemoId) runTranscriptionForMemo(currentMemoId); });
       document.getElementById('resumeChunksBtn').addEventListener('click', () => { if (currentMemoId) runTranscriptionForMemo(currentMemoId); });
       document.getElementById('retranscribeAllBtn').addEventListener('click', () => {
@@ -3489,7 +3718,6 @@
       mergedEditor.addEventListener('input', () => { const memo = getCurrentMemo(); if (memo) { memo.mergedTranscript = mergedEditor.value; persistMemoById(memo.id, { skipSidebar: true }); } });
       summaryEditor.addEventListener('input', () => { const memo = getCurrentMemo(); if (memo) { memo.summary = summaryEditor.value; persistMemoById(memo.id, { skipSidebar: true }); } });
 
-      // Audio file import -> persist immediately in IndexedDB for currentMemoId
       const fileInput = document.getElementById('audioFileInput');
       document.getElementById('importAudioBtn').addEventListener('click', () => fileInput.click());
       fileInput.addEventListener('change', async (e) => {
@@ -3500,6 +3728,7 @@
         memo.hasLocalAudio = true;
         memo.audioFilename = file.name;
         memo.audioMimeType = file.type || 'audio/webm';
+        memo.audioSizeBytes = file.size;
         memo.transcriptionChunks = [];
         await persistMemoById(memo.id);
         await loadAudioForDisplayedMemo(memo);
@@ -3526,7 +3755,7 @@
       document.getElementById('exportMdBtn').addEventListener('click', exportMarkdown);
 
       // Settings Modal
-      document.getElementById('openSettingsBtn').addEventListener('click', () => document.getElementById('settingsModal').classList.add('open'));
+      document.getElementById('openSettingsBtn').addEventListener('click', () => { renderPresetManageList(); document.getElementById('settingsModal').classList.add('open'); });
       document.getElementById('closeSettingsBtn').addEventListener('click', () => document.getElementById('settingsModal').classList.remove('open'));
       document.getElementById('saveSettingsBtn').addEventListener('click', () => { saveSettings(); document.getElementById('settingsModal').classList.remove('open'); });
       document.getElementById('syncSettingsDriveBtn').addEventListener('click', async () => {
@@ -3548,35 +3777,51 @@
         updateDriveStatusUI();
         showToast('ログアウトしました');
       });
-      document.getElementById('addPresetBtn').addEventListener('click', () => {
-        const label = document.getElementById('presetNameInput').value.trim();
-        const group = document.getElementById('presetGroupInput').value.trim();
-        const folder = document.getElementById('presetFolderInput').value.trim();
-        const attendees = document.getElementById('presetAttendeesInput').value.trim();
-        if (!label) return;
-        settings.presets.push({ id: 'preset_' + Date.now(), label, title: label, group, folder, attendees });
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-        document.getElementById('presetNameInput').value = '';
-        document.getElementById('presetGroupInput').value = '';
-        document.getElementById('presetFolderInput').value = '';
-        document.getElementById('presetAttendeesInput').value = '';
-        renderPresetManageList();
-      });
 
-      // Meeting Info Modal
+      // Meeting Info & Attendee Groups Modal
       document.getElementById('openMeetingInfoModalBtn').addEventListener('click', openMeetingInfoModal);
       document.getElementById('closeMeetingInfoModalBtn').addEventListener('click', () => document.getElementById('meetingInfoModal').classList.remove('open'));
+
+      document.getElementById('addAttendeeGroupRowBtn').addEventListener('click', () => {
+        const current = readAttendeeGroupsFromEditor();
+        current.push({ groupName: '', members: '' });
+        renderAttendeeGroupsEditor(current);
+      });
+
+      document.getElementById('saveAsMeetingPresetBtn').addEventListener('click', () => {
+        const rawTitle = document.getElementById('modalMeetingTitleInput').value.trim();
+        const cleanTitle = rawTitle.replace(/^\d{4}-\d{2}-\d{2}\s*\(.\)\s*\d{2}:\d{2}\s*/, '').trim() || '定例会議';
+        const templateLabel = prompt('会議テンプレートの登録名を入力してください:', cleanTitle);
+        if (!templateLabel || !templateLabel.trim()) return;
+        const newPreset = normalizePresetItem({
+          id: 'preset_' + Date.now(),
+          label: templateLabel.trim(),
+          title: cleanTitle,
+          folder: document.getElementById('modalFolderInput').value.trim(),
+          attendeeGroups: readAttendeeGroupsFromEditor(),
+          meetingInfo: document.getElementById('modalMeetingInfoInput').value.trim(),
+          summaryPolicy: document.getElementById('modalSummaryPolicyInput').value.trim()
+        });
+        settings.presets.push(newPreset);
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        renderPresetManageList();
+        openMeetingInfoModal();
+        showToast(`会議テンプレート「${templateLabel.trim()}」を登録しました`);
+      });
+
       document.getElementById('applyMeetingInfoBtn').addEventListener('click', async () => {
         const cur = getCurrentMemo();
         if (cur) {
           cur.title = document.getElementById('modalMeetingTitleInput').value.trim() || cur.title;
-          cur.group = document.getElementById('modalGroupInput').value.trim();
           cur.folder = document.getElementById('modalFolderInput').value.trim();
-          cur.attendees = document.getElementById('modalAttendeesInput').value.trim();
+          cur.attendeeGroups = readAttendeeGroupsFromEditor();
+          cur.meetingInfo = document.getElementById('modalMeetingInfoInput').value.trim();
+          cur.summaryPolicy = document.getElementById('modalSummaryPolicyInput').value.trim();
           syncTitleInputs(cur.title);
           syncMeetingMetaStrip(cur);
+          tabSummaryPolicyInput.value = cur.summaryPolicy;
           await persistMemoById(cur.id);
-          showToast('会議情報・出席者・所属グループを保存しました');
+          showToast('会議情報・出席者グループ・AIまとめ方針を反映しました');
         }
         document.getElementById('meetingInfoModal').classList.remove('open');
       });
@@ -3590,7 +3835,10 @@
     function buildMarkdownContent(memo) {
       const rt = (memo.realtimeTranscripts || []).map(u => `- **[${formatMS(u.timestampSec || 0)}] ${u.speaker}**: ${u.text}`).join('\n');
       const pt = (memo.postTranscripts || []).map(u => `- **[${formatMS(u.timestampSec || 0)}] ${u.speaker}**: ${u.text}`).join('\n');
-      return `# ${memo.title || '無題のボイスメモ'}\n\n- **所属グループ**: ${memo.group || '未設定'}\n- **フォルダ**: ${memo.folder || '未分類'}\n- **出席者**: ${memo.attendees || '未登録'}\n- **録音時間**: ${formatHMS(memo.durationSec || 0)}\n\n## AIまとめ\n\n${memo.summary || '（未生成）'}\n\n## 文字起こし（まとめ）\n\n${memo.mergedTranscript || '（未統合）'}\n\n## 後から文字起こし\n\n${pt || '（なし）'}\n\n## リアルタイム文字起こし\n\n${rt || '（なし）'}\n`;
+      const attLines = (memo.attendeeGroups || []).length > 0
+        ? memo.attendeeGroups.map(g => `  - **${g.groupName || '出席者'}**: ${g.members || '未入力'}`).join('\n')
+        : '  - 未登録';
+      return `# ${memo.title || '無題のボイスメモ'}\n\n- **日時**: ${formatDisplayDateTime(memo.createdAt)}\n- **フォルダ**: ${memo.folder || '未分類'}\n- **録音時間**: ${formatHMS(memo.durationSec || 0)}\n- **会議情報**: ${memo.meetingInfo || '未設定'}\n- **AIまとめ方針**: ${memo.summaryPolicy || '未設定'}\n- **出席者構成**:\n${attLines}\n\n## AIまとめ\n\n${memo.summary || '（未生成）'}\n\n## 文字起こし（まとめ）\n\n${memo.mergedTranscript || '（未統合）'}\n\n## 後から文字起こし\n\n${pt || '（なし）'}\n\n## リアルタイム文字起こし\n\n${rt || '（なし）'}\n`;
     }
 
     function exportMarkdown() {
@@ -3617,8 +3865,19 @@
       });
     }
 
+    function formatDisplayDateTime(iso) {
+      const d = new Date(iso || Date.now());
+      if (isNaN(d.getTime())) return '';
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${y}/${m}/${day} ${hh}:${mm}`;
+    }
+
     function formatBytes(bytes) {
-      if (!bytes) return '0 B';
+      if (!bytes || bytes <= 0) return '0 B';
       const k = 1024, sizes = ['B', 'KB', 'MB', 'GB'], i = Math.floor(Math.log(bytes) / Math.log(k));
       return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
     }
