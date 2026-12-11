@@ -736,11 +736,19 @@
       color: var(--primary-hover);
     }
 
-    .rec-transport-row {
+.rec-transport-row {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
+    }
+
+    .rec-primary-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      flex-wrap: nowrap;
     }
 
     .rec-btn-start {
@@ -748,14 +756,15 @@
       color: #fff;
       border: none;
       border-radius: 8px;
-      padding: 8px 14px;
-      font-size: 12.5px;
+      padding: 8px 10px;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .rec-btn-start:hover:not(:disabled) {
       background: var(--primary-hover);
@@ -773,11 +782,12 @@
       color: var(--text-secondary);
       border: 1px solid var(--border-neutral);
       border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 12px;
+      padding: 8px 9px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .rec-btn-pause:not(:disabled) {
       color: var(--text-primary);
@@ -788,14 +798,18 @@
     }
 
     .mic-mode-select {
+      flex: 1;
+      min-width: 0;
+      height: 34px;
       border: 1px solid var(--border-neutral);
       border-radius: 8px;
-      padding: 7px 8px;
-      font-size: 11px;
-      font-weight: 600;
+      padding: 0 6px;
+      font-size: 11.5px;
+      font-weight: 700;
       color: var(--text-primary);
       background: var(--bg-surface);
       outline: none;
+      text-overflow: ellipsis;
     }
 
     .dark-status-bar {
@@ -1611,14 +1625,15 @@
           </div>
         </div>
 
-        <div class="rec-transport-row">
-          <button class="rec-btn-start" id="toggleRecBtn">● 録音開始</button>
-          <button class="rec-btn-pause" id="pauseRecBtn" disabled>一時停止</button>
-
-          <select class="mic-mode-select" id="micModeSelect" title="録音環境に合わせたマイク前処理モード">
-            <option value="meeting_room">🎙️ 会議室モード（弱ノイズ抑制・エコー除去OFF）</option>
-            <option value="web_meeting">💻 Web会議モード（ノイズ抑制・エコー除去ON）</option>
-          </select>
+<div class="rec-transport-row">
+          <div class="rec-primary-line">
+            <button class="rec-btn-start" id="toggleRecBtn">● 録音開始</button>
+            <button class="rec-btn-pause" id="pauseRecBtn" disabled>一時停止</button>
+            <select class="mic-mode-select" id="micModeSelect" title="録音環境に合わせたマイク前処理モード">
+              <option value="meeting_room">🎙️ 会議室</option>
+              <option value="web_meeting">💻 Web会議</option>
+            </select>
+          </div>
 
           <div class="dark-status-bar">
             <span class="dark-status-text" id="recStateLabel">停止中</span>
@@ -1893,18 +1908,18 @@
         <button class="mini-btn" id="closeMeetingInfoModalBtn">✕</button>
       </div>
       <div class="modal-body">
-        <div style="display:grid;grid-template-columns:190px 1fr;gap:8px;align-items:start;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;">
           <div class="form-group">
-            <label>フォルダ分類（会議選択）</label>
+            <label style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📁 フォルダ分類（会議選択）</label>
             <div class="folder-combo-wrap modal-combo" id="modalFolderComboWrap">
-              <input type="text" id="modalFolderInput" placeholder="▼選択または新規入力">
+              <input type="text" id="modalFolderInput" placeholder="▼選択/新規入力">
               <button type="button" class="combo-dropdown-btn" id="modalFolderComboBtn" title="登録済み会議から選択">▼</button>
               <div class="combo-dropdown-menu" id="modalFolderComboMenu"></div>
             </div>
           </div>
           <div class="form-group">
-            <label>会議タイトル（選択で日時＋フォルダ名＋ボイスメモ自動設定）</label>
-            <input type="text" class="form-control" id="modalMeetingTitleInput" placeholder="例: 2026-12-10 (木) 15:00 定例会議 ボイスメモ">
+            <label style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📝 会議タイトル（自動設定）</label>
+            <input type="text" class="form-control" id="modalMeetingTitleInput" placeholder="日時＋フォルダ名＋ボイスメモ">
           </div>
         </div>
 
@@ -3604,10 +3619,26 @@ ${lines.join('\n')}\n`;
       if (audioContext && audioContext.state !== 'closed') audioContext.close().catch(() => {});
     }
 
-    // ================= REALTIME RECOGNITION =================
+// ================= REALTIME RECOGNITION (ANDROID MIC-LOCK SAFE) =================
+    const isAndroidDevice = /Android/i.test(navigator.userAgent || '');
+
     function startRealtimeRecognition(boundMemoId, boundRecordingId) {
       stopRealtimeRecognition();
       const myGen = ++recognitionSessionGen;
+
+      // Android端末はMediaRecorder録音中にWeb Speech APIを開くとOSのマイク排他制御で無音になるため、
+      // 録音中の音声チャンクを直接Geminiへ送るリアルタイムキューを優先起動する
+      if (isAndroidDevice) {
+        if (settings.geminiApiKey) {
+          interimBanner.textContent = 'Androidモード: 録音音声からリアルタイム文字起こし中...';
+          interimBanner.classList.add('visible');
+          startGeminiRealtimeQueue(boundMemoId, boundRecordingId, myGen);
+        } else {
+          interimBanner.textContent = '⚠️ Androidでリアルタイム文字起こしを行うには⚙️設定でGemini APIキーを登録してください';
+          interimBanner.classList.add('visible');
+        }
+        return;
+      }
 
       if (isSpeechApiSupported) {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3618,12 +3649,22 @@ ${lines.join('\n')}\n`;
         recInst.interimResults = true;
 
         let speechStartSec = getCurrentRecordingSeconds();
+        let gotAnyResult = false;
+        const fallbackTimer = setTimeout(() => {
+          if (!gotAnyResult && myGen === recognitionSessionGen && isRecording && !isPaused) {
+            try { recInst.stop(); } catch (e) {}
+            startGeminiRealtimeQueue(boundMemoId, boundRecordingId, myGen);
+          }
+        }, 8000);
+
         recInst.onspeechstart = () => {
           speechStartSec = getCurrentRecordingSeconds();
         };
 
         recInst.onresult = (event) => {
           if (myGen !== recognitionSessionGen || activeRecordingId !== boundRecordingId) return;
+          gotAnyResult = true;
+          clearTimeout(fallbackTimer);
           let interim = '';
           for (let i = event.resultIndex; i < event.results.length; i++) {
             const res = event.results[i];
@@ -3642,7 +3683,8 @@ ${lines.join('\n')}\n`;
 
         recInst.onerror = (e) => {
           if (myGen !== recognitionSessionGen) return;
-          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          clearTimeout(fallbackTimer);
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture' || e.error === 'no-speech') {
             startGeminiRealtimeQueue(boundMemoId, boundRecordingId, myGen);
           }
         };
@@ -3650,7 +3692,7 @@ ${lines.join('\n')}\n`;
         recInst.onend = () => {
           if (myGen !== recognitionSessionGen) return;
           interimBanner.classList.remove('visible');
-          if (isRecording && !isPaused && enableRealtimeChk.checked && recordingMemoId === boundMemoId && activeRecordingId === boundRecordingId) {
+          if (isRecording && !isPaused && enableRealtimeChk.checked && recordingMemoId === boundMemoId && activeRecordingId === boundRecordingId && !geminiRealtimeInterval) {
             try { recInst.start(); } catch (e) {}
           }
         };
@@ -3658,6 +3700,7 @@ ${lines.join('\n')}\n`;
         try {
           recInst.start();
         } catch (e) {
+          clearTimeout(fallbackTimer);
           startGeminiRealtimeQueue(boundMemoId, boundRecordingId, myGen);
         }
       } else {
@@ -3704,21 +3747,26 @@ ${lines.join('\n')}\n`;
         if (sliceBlobs.length === 0) return;
 
         const mimeType = mediaRecorder?.mimeType || recordingMimeType || 'audio/webm';
+        // WebM/MP4コンテナの初期化ヘッダ(seq=0)を先頭に付与して有効な音声ファイルとして送信
         const payloadBlobs = (fromSeq > 0 && liveChunksMemory[0])
           ? [liveChunksMemory[0].blob, ...sliceBlobs]
           : sliceBlobs;
         const chunkBlob = new Blob(payloadBlobs, { type: mimeType });
-        if (chunkBlob.size < 2500) return;
+        if (chunkBlob.size < 2000) return;
 
         const targetMemo = getMemoById(boundMemoId);
         rtQueueInFlight = true;
+        if (currentMemoId === boundMemoId) {
+          interimBanner.textContent = `リアルタイム認識中（${formatHMS(segmentStartSec)}〜）...`;
+          interimBanner.classList.add('visible');
+        }
         try {
           const base64 = await blobToBase64(chunkBlob);
           if (myGen !== recognitionSessionGen || activeRecordingId !== boundRecordingId) return;
 
           const resObj = await callGeminiAPI({
             contents: [{ parts: [
-              { text: `この音声の末尾約${sliceBlobs.length}秒間の新規発話部分だけを日本語でそのまま文字起こししてください。発話がない無音・環境音のみの場合は「無音」とだけ返してください。${getGlossaryInstruction(targetMemo)}` },
+              { text: `この音声データの末尾約${sliceBlobs.length}秒間の新規発話部分だけを日本語でそのまま文字起こししてください（冒頭の短い音声はコンテナヘッダ用のため無視してください）。発話がない無音・環境音のみの場合は「無音」とだけ返してください。${getGlossaryInstruction(targetMemo)}` },
               { inlineData: { mimeType, data: base64 } }
             ] }]
           });
@@ -3731,6 +3779,9 @@ ${lines.join('\n')}\n`;
             addUtteranceToMemo(boundMemoId, boundRecordingId, 'realtime', cleaned, '話者 1', segmentStartSec);
           }
         } catch (err) {
+          if (currentMemoId === boundMemoId) {
+            interimBanner.textContent = `⚠️ リアルタイム認識一時待機中: ${err.message}`;
+          }
         } finally {
           rtQueueInFlight = false;
         }
