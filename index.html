@@ -2329,7 +2329,7 @@
       renderSidebar();
     }
 
-    function initIndexedDB() {
+   function initIndexedDB(forceUpgradeVersion = null) {
       return new Promise((resolve) => {
         if (!window.indexedDB) {
           storageStatusBadge.textContent = '⚠️ IndexedDB非対応ブラウザ';
@@ -2345,7 +2345,8 @@
         }, 3000);
 
         try {
-          const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+          const targetVersion = forceUpgradeVersion || IDB_VERSION;
+          const req = indexedDB.open(IDB_NAME, targetVersion);
           req.onupgradeneeded = (e) => {
             const idb = e.target.result;
             if (!idb.objectStoreNames.contains('memos')) {
@@ -2359,9 +2360,20 @@
               store.createIndex('recordingId', 'recordingId', { unique: false });
             }
           };
-          req.onsuccess = (e) => {
+          req.onsuccess = async (e) => {
             clearTimeout(timer);
-            db = e.target.result;
+            const openedDb = e.target.result;
+            const requiredStores = ['memos', 'audioFiles', 'liveChunks'];
+            const missing = requiredStores.some(name => !openedDb.objectStoreNames.contains(name));
+
+            if (missing && !forceUpgradeVersion) {
+              const nextVersion = openedDb.version + 1;
+              openedDb.close();
+              await initIndexedDB(nextVersion);
+              done();
+              return;
+            }
+            db = openedDb;
             done();
           };
           req.onerror = () => {
