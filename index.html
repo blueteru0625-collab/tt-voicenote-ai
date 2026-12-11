@@ -2298,28 +2298,35 @@
       }, 4000);
     }
 
-    // ================= INITIALIZATION & LEGACY DB MIGRATION =================
+// ================= INITIALIZATION & LEGACY DB MIGRATION =================
     async function init() {
       loadSettings();
-      await initIndexedDB();
-      await migrateLegacyIndexedDBIfNeeded();
-      await requestPersistentStorage();
-      await loadAllMemosFromStorage();
-      setupCrossTabSync();
-      startLockHeartbeat();
-      await checkAndOfferCrashRecovery();
+      // 1. 非同期のDB初期化より先にボタンイベントと初期UIを必ず有効化する
+      bindEvents();
+      renderSidebar();
+      renderStructuredGlossaryTable();
+      renderPresetManageList();
+      updateDriveStatusUI();
+
+      try {
+        await initIndexedDB();
+        await migrateLegacyIndexedDBIfNeeded();
+        await requestPersistentStorage();
+        await loadAllMemosFromStorage();
+        setupCrossTabSync();
+        startLockHeartbeat();
+        await checkAndOfferCrashRecovery();
+      } catch (err) {
+        console.error('初期化エラー:', err);
+        showToast('⚠️ ストレージ初期化で一部制限が発生しました: ' + err.message);
+      }
 
       if (memos.length === 0) {
         await createNewMemo(false);
       } else {
         await selectMemo(memos[0].id);
       }
-
       renderSidebar();
-      renderStructuredGlossaryTable();
-      renderPresetManageList();
-      updateDriveStatusUI();
-      bindEvents();
     }
 
     function initIndexedDB() {
@@ -2330,86 +2337,127 @@
           resolve();
           return;
         }
-        const req = indexedDB.open(IDB_NAME, IDB_VERSION);
-        req.onupgradeneeded = (e) => {
-          const idb = e.target.result;
-          if (!idb.objectStoreNames.contains('memos')) {
-            idb.createObjectStore('memos', { keyPath: 'id' });
-          }
-          if (!idb.objectStoreNames.contains('audioFiles')) {
-            idb.createObjectStore('audioFiles', { keyPath: 'recordingId' });
-          }
-          if (!idb.objectStoreNames.contains('liveChunks')) {
-            const store = idb.createObjectStore('liveChunks', { keyPath: 'id' });
-            store.createIndex('recordingId', 'recordingId', { unique: false });
-          }
-        };
-        req.onsuccess = (e) => {
-          db = e.target.result;
-          resolve();
-        };
-        req.onerror = () => {
-          storageStatusBadge.textContent = '⚠️ IndexedDB初期化エラー';
+        let settled = false;
+        const done = () => { if (!settled) { settled = true; resolve(); } };
+        const timer = setTimeout(() => {
+          storageStatusBadge.textContent = '⚠️ IndexedDB応答遅延（メモリ動作）';
+          done();
+        }, 3000);
+
+        try {
+          const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const idb = e.target.result;
+            if (!idb.objectStoreNames.contains('memos')) {
+              idb.createObjectStore('memos', { keyPath: 'id' });
+            }
+            if (!idb.objectStoreNames.contains('audioFiles')) {
+              idb.createObjectStore('audioFiles', { keyPath: 'recordingId' });
+            }
+            if (!idb.objectStoreNames.contains('liveChunks')) {
+              const store = idb.createObjectStore('liveChunks', { keyPath: 'id' });
+              store.createIndex('recordingId', 'recordingId', { unique: false });
+            }
+          };
+          req.onsuccess = (e) => {
+            clearTimeout(timer);
+            db = e.target.result;
+            done();
+          };
+          req.onerror = () => {
+            clearTimeout(timer);
+            storageStatusBadge.textContent = '⚠️ IndexedDB利用不可（localStorage動作）';
+            storageStatusBadge.classList.add('error');
+            done();
+          };
+          req.onblocked = () => {
+            clearTimeout(timer);
+            done();
+          };
+        } catch (e) {
+          clearTimeout(timer);
+          storageStatusBadge.textContent = '⚠️ IndexedDB制限環境';
           storageStatusBadge.classList.add('error');
-          resolve();
-        };
+          done();
+        }
       });
     }
 
     async function migrateLegacyIndexedDBIfNeeded() {
       if (!db || !window.indexedDB) return;
+      // indexedDB.databases() 対応ブラウザでは存在するDBのみ移行し、不要な新規作成・abortを回避
+      let existingDbNames = null;
+      if (typeof indexedDB.databases === 'function') {
+        try {
+          const dbs = await indexedDB.databases();
+          existingDbNames = new Set(dbs.map(d => d.name));
+        } catch (e) {}
+      }
+
       for (const oldName of LEGACY_IDB_NAMES) {
         if (oldName === IDB_NAME) continue;
+        if (existingDbNames && !existingDbNames.has(oldName)) continue;
+
         await new Promise((resolve) => {
-          let existed = true;
-          const openReq = indexedDB.open(oldName);
-          openReq.onupgradeneeded = () => {
-            existed = false;
-            openReq.transaction.abort();
-          };
-          openReq.onsuccess = async (e) => {
-            const oldDb = e.target.result;
-            if (!existed) { oldDb.close(); resolve(); return; }
-            try {
-              const storeNames = Array.from(oldDb.objectStoreNames);
-              if (storeNames.includes('memos')) {
-                const oldMemos = await new Promise((res) => {
-                  const tx = oldDb.transaction('memos', 'readonly');
-                  const r = tx.objectStore('memos').getAll();
-                  r.onsuccess = () => res(r.result || []);
-                  r.onerror = () => res([]);
-                });
-                for (const m of oldMemos) {
-                  if (m && m.id) {
-                    const existing = await idbGetSingleRecord('memos', m.id);
-                    if (!existing) await idbUpsertMemoRecord(normalizeMemoSchema(m));
-                  }
-                }
-              }
-              const audioStoreName = storeNames.includes('audioFiles') ? 'audioFiles' : (storeNames.includes('audios') ? 'audios' : null);
-              if (audioStoreName) {
-                const oldAudios = await new Promise((res) => {
-                  const tx = oldDb.transaction(audioStoreName, 'readonly');
-                  const r = tx.objectStore(audioStoreName).getAll();
-                  r.onsuccess = () => res(r.result || []);
-                  r.onerror = () => res([]);
-                });
-                for (const a of oldAudios) {
-                  const recId = a.recordingId || a.id;
-                  const mId = a.memoId || recId;
-                  if (recId && a.blob) {
-                    const existingAudio = await idbGetSingleRecord('audioFiles', recId);
-                    if (!existingAudio) {
-                      await idbSaveAudioFile(recId, mId, a.blob, a.filename || 'migrated_audio.webm', a.mimeType || a.blob.type || 'audio/webm');
+          let settled = false;
+          const done = () => { if (!settled) { settled = true; resolve(); } };
+          const timer = setTimeout(done, 2000);
+          try {
+            let existed = true;
+            const openReq = indexedDB.open(oldName);
+            openReq.onupgradeneeded = () => {
+              existed = false;
+              try { openReq.transaction.abort(); } catch (e) {}
+            };
+            openReq.onsuccess = async (e) => {
+              clearTimeout(timer);
+              const oldDb = e.target.result;
+              if (!existed) { oldDb.close(); done(); return; }
+              try {
+                const storeNames = Array.from(oldDb.objectStoreNames);
+                if (storeNames.includes('memos')) {
+                  const oldMemos = await new Promise((res) => {
+                    const tx = oldDb.transaction('memos', 'readonly');
+                    const r = tx.objectStore('memos').getAll();
+                    r.onsuccess = () => res(r.result || []);
+                    r.onerror = () => res([]);
+                  });
+                  for (const m of oldMemos) {
+                    if (m && m.id) {
+                      const existing = await idbGetSingleRecord('memos', m.id);
+                      if (!existing) await idbUpsertMemoRecord(normalizeMemoSchema(m));
                     }
                   }
                 }
-              }
-            } catch (err) {}
-            oldDb.close();
-            resolve();
-          };
-          openReq.onerror = () => resolve();
+                const audioStoreName = storeNames.includes('audioFiles') ? 'audioFiles' : (storeNames.includes('audios') ? 'audios' : null);
+                if (audioStoreName) {
+                  const oldAudios = await new Promise((res) => {
+                    const tx = oldDb.transaction(audioStoreName, 'readonly');
+                    const r = tx.objectStore(audioStoreName).getAll();
+                    r.onsuccess = () => res(r.result || []);
+                    r.onerror = () => res([]);
+                  });
+                  for (const a of oldAudios) {
+                    const recId = a.recordingId || a.id;
+                    const mId = a.memoId || recId;
+                    if (recId && a.blob) {
+                      const existingAudio = await idbGetSingleRecord('audioFiles', recId);
+                      if (!existingAudio) {
+                        await idbSaveAudioFile(recId, mId, a.blob, a.filename || 'migrated_audio.webm', a.mimeType || a.blob.type || 'audio/webm');
+                      }
+                    }
+                  }
+                }
+              } catch (err) {}
+              oldDb.close();
+              done();
+            };
+            openReq.onerror = () => { clearTimeout(timer); done(); };
+            openReq.onblocked = () => { clearTimeout(timer); done(); };
+          } catch (e) {
+            clearTimeout(timer);
+            done();
+          }
         });
       }
     }
@@ -2813,16 +2861,17 @@
       showToast('AI設定・辞書を保存しました');
     }
 
-    async function loadAllMemosFromStorage() {
+async function loadAllMemosFromStorage() {
       const idbList = await idbGetAllMemoRecords();
       let lsList = [];
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) lsList = JSON.parse(raw);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) lsList = parsed;
       } catch (e) {}
 
       const mergedMap = new Map();
-      [...lsList, ...idbList].forEach(item => {
+      [...(Array.isArray(idbList) ? idbList : []), ...lsList].forEach(item => {
         if (!item || !item.id || deletedMemoTombstones[item.id]) return;
         const norm = normalizeMemoSchema(item);
         const existing = mergedMap.get(norm.id);
@@ -5387,9 +5436,11 @@ ${sourceText}`;
       }
     }
 
-    // ================= DOCUMENT GLOSSARY EXTRACTION =================
+ // extractGlossaryFromDocument の冒頭（保存前でも入力欄のAPIキーを反映）
     async function extractGlossaryFromDocument(file) {
       if (!file) return;
+      const inputKey = document.getElementById('geminiApiKeyInput').value.trim();
+      if (inputKey) settings.geminiApiKey = inputKey;
       if (!settings.geminiApiKey) {
         showToast('先にGemini APIキーを入力してください');
         return;
