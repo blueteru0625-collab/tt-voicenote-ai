@@ -1610,8 +1610,8 @@
               <div class="toolbar-group">
                 <select id="postModelSelect" class="sidebar-select" style="height:31px;">
                   <option value="hybrid">精度優先: 全体+要確認区間のハイブリッド解析</option>
-                  <option value="gemini-2.5-pro">最高精度: 全区間 Proモデル解析</option>
-                  <option value="gemini-2.5-flash">高速: 標準 Flashモデル解析</option>
+                  <option value="gemini-3.8-pro">最高精度: 全区間 Proモデル解析</option>
+                  <option value="gemini-3.8-flash">高速: 標準 Flashモデル解析</option>
                 </select>
                 <button type="button" id="transcribeAudioBtn" class="btn-orange" disabled>文字起こし</button>
                 <button type="button" id="resumeChunksBtn" class="btn-outline">未完了パート再開</button>
@@ -3435,7 +3435,7 @@
     }
 
     /* ==========================================================================
-       8. GEMINI AI ENGINE (長尺・高圧縮音声対応 文字起こし / 統合 / AIまとめ)
+       8. GEMINI AI ENGINE (gemini-3.8-flash/pro & 利用可能モデル自動検出対応)
        ========================================================================== */
     function getGeminiApiKey() {
       return (localStorage.getItem(STORAGE_KEYS.API_KEY) || "").trim();
@@ -3482,6 +3482,25 @@
       return `\n【出席者リスト（声質・文脈・呼びかけから可能な限り実名で話者分離すること）】\n${lines.join("\n")}\n`;
     }
 
+    async function fetchAvailableGenerateModels(apiKey) {
+      if (state.availableModels && state.availableModels.length > 0) {
+        return state.availableModels;
+      }
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        const models = (data.models || [])
+          .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+          .map(m => m.name.replace("models/", ""))
+          .filter(n => n.includes("gemini") && !n.includes("embedding") && !n.includes("tts") && !n.includes("image"));
+        state.availableModels = models;
+        return models;
+      } catch (e) {
+        return [];
+      }
+    }
+
     async function verifyGeminiModels() {
       const apiKey = getGeminiApiKey();
       const infoEl = document.getElementById("availableModelsInfoText");
@@ -3490,22 +3509,17 @@
         return;
       }
       if (infoEl) infoEl.textContent = "接続確認中...";
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
-        const models = (data.models || [])
-          .map(m => m.name.replace("models/", ""))
-          .filter(n => n.includes("gemini"));
-        state.availableModels = models;
+      state.availableModels = [];
+      const models = await fetchAvailableGenerateModels(apiKey);
+      if (models.length > 0) {
         if (infoEl) {
           infoEl.textContent = `✅ 接続成功（利用可能モデル例: ${models.slice(0, 4).join(", ")}）`;
           infoEl.style.color = "#047857";
         }
         showToast("✅ Gemini APIキーの接続を確認しました");
-      } catch (err) {
+      } else {
         if (infoEl) {
-          infoEl.textContent = `❌ 接続エラー: ${err.message}`;
+          infoEl.textContent = "❌ 接続エラー: 有効なGeminiモデルが取得できませんでした。APIキーを確認してください。";
           infoEl.style.color = "var(--danger)";
         }
       }
@@ -3586,21 +3600,18 @@
       return fileObj;
     }
 
-    // 途中切れJSONやMarkdownフェンス付きJSONから発話配列を確実に salvaging する堅牢パーサー
+    // 途中切れJSONやMarkdownフェンス付きJSONから発話配列を確実に救済抽出する堅牢パーサー
     function robustParseUtterancesJson(rawText) {
       if (!rawText || typeof rawText !== "string") return [];
       let cleaned = rawText.trim();
-      // ```json ... ``` の除去
       cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
 
-      // 1. そのままパース試行
       try {
         const parsed = JSON.parse(cleaned);
         if (Array.isArray(parsed)) return parsed;
         if (parsed && Array.isArray(parsed.utterances)) return parsed.utterances;
       } catch (e) {}
 
-      // 2. 最初の '[' から最後の ']' までを抽出して試行
       const firstBracket = cleaned.indexOf("[");
       const lastBracket = cleaned.lastIndexOf("]");
       if (firstBracket !== -1 && lastBracket > firstBracket) {
@@ -3611,7 +3622,6 @@
         } catch (e) {}
       }
 
-      // 3. トークン上限等でJSONが途中で切れた場合、完結しているオブジェクト {...} を正規表現で救済抽出
       const salvaged = [];
       const objRegex = /\{[^{}]*"text"\s*:\s*"(?:\\.|[^"\\])*"[^{}]*\}/g;
       let match;
@@ -3641,7 +3651,15 @@
 
     async function callGeminiGenerateContent(modelCandidates, payload, apiKey) {
       let lastError = null;
-      for (const modelName of modelCandidates) {
+      const tried = new Set();
+      const queue = [...modelCandidates];
+      let fetchedDynamic = false;
+
+      while (queue.length > 0) {
+        const modelName = queue.shift();
+        if (!modelName || tried.has(modelName)) continue;
+        tried.add(modelName);
+
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
           const res = await fetch(url, {
@@ -3652,9 +3670,21 @@
           const data = await res.json();
           if (!res.ok) {
             const msg = data.error?.message || `HTTP ${res.status}`;
-            // モデル未存在(404)や一時過負荷(503/429)は次候補へフォールバック
-            if (res.status === 404 || res.status === 503 || res.status === 429) {
+            const isModelUnavailable =
+              res.status === 404 ||
+              (res.status === 400 && /no longer available|not found|not supported/i.test(msg)) ||
+              res.status === 503 ||
+              res.status === 429;
+
+            if (isModelUnavailable) {
               lastError = new Error(`${modelName}: ${msg}`);
+              if (!fetchedDynamic) {
+                fetchedDynamic = true;
+                const dynamicModels = await fetchAvailableGenerateModels(apiKey);
+                for (const dm of dynamicModels) {
+                  if (!tried.has(dm)) queue.push(dm);
+                }
+              }
               continue;
             }
             throw new Error(msg);
@@ -3693,9 +3723,9 @@
       updateActionButtonsState();
 
       const selectedMode = document.getElementById("postModelSelect").value;
-      const modelCandidates = selectedMode === "gemini-2.5-pro"
-        ? ["gemini-2.5-pro", "gemini-2.5-flash"]
-        : ["gemini-2.5-flash", "gemini-2.5-pro"];
+      const modelCandidates = selectedMode.includes("pro")
+        ? ["gemini-3.8-pro", "gemini-3.8-flash"]
+        : ["gemini-3.8-flash", "gemini-3.8-pro"];
 
       const transcribeBtn = document.getElementById("transcribeAudioBtn");
       const origBtnText = transcribeBtn ? transcribeBtn.textContent : "文字起こし";
@@ -3707,9 +3737,6 @@
           memo.chunkStatuses = [];
         }
 
-        // 各パートを15分(900秒)ごとの時間区間に分割してプラン作成
-        // ※スマホブラウザで巨大なM4AをAudioContextデコードするとメモリ不足クラッシュするため、
-        //   Files APIで1回アップロードした fileUri に対し、プロンプトで時間区間を指定する安全方式を採用！
         const SEGMENT_SEC = 900; // 15分刻み
         const tasks = [];
         let cumulativeBaseSec = 0;
@@ -3763,7 +3790,7 @@
         }
         renderPostTab();
 
-        const uploadedFileCache = new Map(); // partId -> fileObj
+        const uploadedFileCache = new Map();
         let lastUsedModel = "";
 
         for (let i = 0; i < tasks.length; i++) {
@@ -3782,7 +3809,6 @@
               throw new Error("音声データが見つかりません（再度音声ファイルを読み込んでください）");
             }
 
-            // 10MB以上または分割対象は Gemini Files API を使用（メモリ安全・高信頼）
             let audioContentPart;
             if (blob.size > 8 * 1024 * 1024 || task.isSegmented) {
               let fileObj = uploadedFileCache.get(task.part.partId);
@@ -3843,7 +3869,6 @@ ${memo.meetingInfo ? `【会議の前提情報】${memo.meetingInfo}\n` : ""}
             const parsedItems = robustParseUtterancesJson(rawResponse);
 
             if (parsedItems.length === 0) {
-              // 無音区間か解析失敗かを判定
               if (statusObj) {
                 statusObj.status = "silent";
                 statusObj.utteranceCount = 0;
@@ -3888,7 +3913,6 @@ ${memo.meetingInfo ? `【会議の前提情報】${memo.meetingInfo}\n` : ""}
           }
         }
 
-        // バージョン履歴スナップショット保存
         if (memo.postUtterances.length > 0) {
           memo.postVersions.unshift({
             versionId: generateId("ver"),
@@ -3960,7 +3984,7 @@ ${postText || "（なし）"}
 }`;
 
         const { text } = await callGeminiGenerateContent(
-          ["gemini-2.5-flash", "gemini-2.5-pro"],
+          ["gemini-3.8-flash", "gemini-3.8-pro"],
           {
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
@@ -4049,7 +4073,7 @@ ${sourceText}
 }`;
 
         const { text } = await callGeminiGenerateContent(
-          ["gemini-2.5-pro", "gemini-2.5-flash"],
+          ["gemini-3.8-pro", "gemini-3.8-flash"],
           {
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             generationConfig: { temperature: 0.25, responseMimeType: "application/json" }
@@ -4165,7 +4189,7 @@ ${combinedText.slice(0, 45000)}
 
         const parts = [...imageParts, { text: prompt }];
         const { text } = await callGeminiGenerateContent(
-          ["gemini-2.5-flash", "gemini-2.5-pro"],
+          ["gemini-3.8-flash", "gemini-3.8-pro"],
           {
             contents: [{ role: "user", parts }],
             generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
@@ -4715,6 +4739,55 @@ ${combinedText.slice(0, 45000)}
         }
       });
 
+      // Crash recovery banner actions
+      const discardBtn = document.getElementById("discardRecoveryBtn");
+      if (discardBtn) {
+        discardBtn.addEventListener("click", async () => {
+          await clearRecoveryData();
+          document.getElementById("recoveryBanner").style.display = "none";
+          showToast("中断データを破棄しました");
+        });
+      }
+      const recoverBtn = document.getElementById("recoverAudioBtn");
+      if (recoverBtn) {
+        recoverBtn.addEventListener("click", async () => {
+          const banner = document.getElementById("recoveryBanner");
+          const sessionId = banner.dataset.sessionId;
+          if (!sessionId || !state.dbInstance) return;
+          try {
+            const tx = state.dbInstance.transaction([STORE_RECOVERY], "readonly");
+            const req = tx.objectStore(STORE_RECOVERY).getAll();
+            req.onsuccess = async () => {
+              const items = (req.result || [])
+                .filter(r => r.sessionId === sessionId)
+                .sort((a, b) => a.index - b.index);
+              if (items.length === 0) return;
+              const mime = items[0].meta?.mimeType || "audio/webm";
+              const blob = new Blob(items.map(it => it.blob), { type: mime });
+              const dur = await probeAudioDurationSec(blob);
+              const memo = getActiveMemo();
+              const partId = generateId("part");
+              await saveAudioBlobSafe(partId, blob, { memoId: memo.id, mimeType: mime });
+              memo.audioParts.push({
+                partId,
+                label: `復元録音 Part${memo.audioParts.length + 1}`,
+                mimeType: mime,
+                durationSec: dur,
+                sizeBytes: blob.size,
+                createdAt: Date.now(),
+                isImported: false
+              });
+              await clearRecoveryData();
+              banner.style.display = "none";
+              saveStateToLocalStorage();
+              renderAll();
+              await loadPartIntoAudioPlayer(partId);
+              showToast("✅ 中断された録音データを復元しました");
+            };
+          } catch (e) {}
+        });
+      }
+
       // Sidebar search & filter
       document.getElementById("searchQueryInput").addEventListener("input", (e) => {
         state.searchQuery = e.target.value;
@@ -4866,6 +4939,17 @@ ${combinedText.slice(0, 45000)}
           seekAudioToTimestamp(Number(chip.dataset.sec || 0), chip.dataset.partId || null);
         }
       });
+
+      // Audit panel detail toggle
+      const toggleAuditBtn = document.getElementById("toggleAuditDetailBtn");
+      if (toggleAuditBtn) {
+        toggleAuditBtn.addEventListener("click", () => {
+          const list = document.getElementById("precisionAuditList");
+          if (list) {
+            list.style.display = list.style.display === "none" ? "flex" : "none";
+          }
+        });
+      }
 
       // Inline editing for realtime & post utterances
       document.getElementById("realtimeList").addEventListener("input", (e) => {
@@ -5187,6 +5271,14 @@ ${combinedText.slice(0, 45000)}
           : "https://drive.google.com/drive/my-drive";
         window.open(url, "_blank", "noopener");
       });
+
+      // Conflict modal close
+      const closeConflictBtn = document.getElementById("closeConflictModalBtn");
+      if (closeConflictBtn) {
+        closeConflictBtn.addEventListener("click", () => {
+          document.getElementById("conflictResolveModal").classList.remove("open");
+        });
+      }
 
       // Close open combo dropdowns when clicking outside
       document.addEventListener("click", () => {
