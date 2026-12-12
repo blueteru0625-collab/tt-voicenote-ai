@@ -4,402 +4,264 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TT_VoiceNote AI</title>
-  <!-- Google Identity Services (Drive API OAuth2) -->
+  <!-- Google Identity Services (OAuth 2.0 Direct Drive Access) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <!-- PDF / Word / Excel / PowerPoint クライアント解析用ライブラリ -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
+  <!-- PDF.js (大容量PDF・スキャンPDF・特殊エンコードPDFフォールバック解析用) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <!-- JSZip (Word .docx / PowerPoint .pptx XML解析用) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <!-- SheetJS (Excel .xlsx / .xls / .csv セルデータ解析用) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
   <style>
     :root {
-      --primary: #EA580C;
-      --primary-hover: #C2410C;
+      --primary: #F97316;
+      --primary-hover: #EA580C;
       --primary-light: #FFF7ED;
       --primary-border: #FDBA74;
-      --bg-app: #F3F4F6;
-      --bg-surface: #FFFFFF;
-      --bg-subtle: #F9FAFB;
-      --text-primary: #111827;
-      --text-secondary: #4B5563;
-      --text-muted: #9CA3AF;
-      --border: #E5E7EB;
-      --border-neutral: #D1D5DB;
-      --danger: #DC2626;
-      --danger-bg: #FEF2F2;
-      --success: #059669;
-      --success-bg: #ECFDF5;
-      --warning: #D97706;
-      --warning-bg: #FFFBEB;
-      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-      --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.16);
-      --radius-sm: 6px;
-      --radius-md: 10px;
-      --radius-lg: 14px;
+      --bg-page: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border: #E2E8F0;
+      --border-neutral: #CBD5E1;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #94A3B8;
+      --danger: #EF4444;
+      --success: #10B981;
+      --sidebar-width: 285px;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-    html, body {
-      height: 100%;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
-      background: var(--bg-app);
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background-color: var(--bg-page);
       color: var(--text-primary);
-      font-size: 13px;
-      line-height: 1.5;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
       overflow: hidden;
     }
 
-    /* ================= LAYOUT SHELL ================= */
-    .app-shell {
+    /* ================= TOP HEADER (1行目全ボタン統合配置) ================= */
+    .top-header {
+      min-height: 50px;
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border);
       display: flex;
-      height: 100dvh;
-      width: 100vw;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 30;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--text-primary);
+      font-size: 16px;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--bg-subtle); }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: -0.3px;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex-wrap: nowrap;
+    }
+
+    .header-btn {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-neutral);
+      background: #FFFFFF;
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .header-btn:hover { background: var(--bg-subtle); border-color: #94A3B8; }
+    .header-btn.new-rec {
+      border-color: var(--primary-border);
+      background: var(--primary-light);
+      color: var(--primary-hover);
+    }
+    .header-btn.new-rec:hover {
+      background: #FFEDD5;
+    }
+    .header-btn .btn-sub-hint {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* ================= APP BODY & SIDEBAR ================= */
+    .app-body {
+      display: flex;
+      flex: 1;
       overflow: hidden;
       position: relative;
     }
 
-    /* ================= SIDEBAR ================= */
     .sidebar {
-      width: 292px;
-      min-width: 292px;
-      background: var(--bg-surface);
+      width: var(--sidebar-width);
+      background: #FFFFFF;
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      height: 100%;
-      z-index: 40;
+      flex-shrink: 0;
       transition: margin-left 0.22s ease, transform 0.22s ease;
+      z-index: 25;
+      overflow: hidden;
     }
-
-    .sidebar.collapsed {
-      margin-left: -292px;
-    }
+    .sidebar.collapsed { margin-left: calc(var(--sidebar-width) * -1); }
 
     .sidebar-header {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
+      padding: 10px 12px 6px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      background: var(--bg-subtle);
-    }
-
-    .sidebar-header-title {
-      font-weight: 700;
-      font-size: 13px;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
       gap: 6px;
     }
-
-    .sidebar-new-wrap {
-      padding: 10px 12px 6px;
+    .sidebar-header-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
     }
+    .sidebar-close-btn {
+      display: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border-neutral);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-size: 14px;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sidebar-top-action { padding: 4px 10px 8px; }
+    .new-memo-btn {
+      width: 100%;
+      padding: 9px 10px;
+      background: var(--primary);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 2px 5px rgba(249, 115, 22, 0.25);
+      transition: background 0.15s;
+    }
+    .new-memo-btn:hover { background: var(--primary-hover); }
 
     .sidebar-controls {
-      padding: 6px 12px 10px;
+      padding: 0 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
       border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      background: var(--bg-surface);
     }
-
-    .sidebar-row {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .sidebar-input {
+    .search-row { display: flex; gap: 5px; }
+    .sidebar-input, .sidebar-select {
       height: 30px;
       padding: 0 8px;
       border: 1px solid var(--border-neutral);
-      border-radius: var(--radius-sm);
-      font-size: 12px;
+      border-radius: 7px;
+      font-size: 11.5px;
       color: var(--text-primary);
-      background: #fff;
+      background: #FFFFFF;
       outline: none;
-      min-width: 0;
     }
+    .sidebar-input:focus, .sidebar-select:focus { border-color: var(--primary); }
+    .search-row .sidebar-input { flex: 1; min-width: 0; }
+    .filter-row { display: flex; gap: 5px; }
+    .filter-row .sidebar-select { flex: 1; min-width: 0; }
 
-    .sidebar-input:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.14);
-    }
-
-    .sidebar-select {
-      height: 30px;
-      padding: 0 6px;
-      border: 1px solid var(--border-neutral);
-      border-radius: var(--radius-sm);
-      font-size: 11.5px;
-      color: var(--text-primary);
-      background: #fff;
-      outline: none;
-      cursor: pointer;
-    }
-
-    .sidebar-select:focus {
-      border-color: var(--primary);
-    }
-
-    .memo-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 8px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .memo-card {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      padding: 9px 10px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      background: #fff;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .memo-card:hover {
-      border-color: var(--primary-border);
+    .folder-manage-box {
       background: var(--bg-subtle);
-    }
-
-    .memo-card.active {
-      border-color: var(--primary);
-      background: var(--primary-light);
-      box-shadow: var(--shadow-sm);
-    }
-
-    .memo-card-body {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .memo-card-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    .memo-card-title {
-      font-weight: 700;
-      font-size: 12px;
-      color: var(--text-primary);
-      line-height: 1.35;
-      word-break: break-word;
-    }
-
-    .folder-pill {
-      flex-shrink: 0;
-      font-size: 10px;
-      font-weight: 600;
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: #F3F4F6;
-      color: var(--text-secondary);
       border: 1px solid var(--border-neutral);
-      max-width: 88px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .memo-card.active .folder-pill {
-      background: #FFEDD5;
-      border-color: var(--primary-border);
-      color: var(--primary-hover);
-    }
-
-    .memo-card-meta-line {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 10.5px;
-      color: var(--text-secondary);
-    }
-
-    .memo-card-bottom {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 10.5px;
-      color: var(--text-muted);
-    }
-
-    .recording-pill {
-      background: var(--danger);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      animation: pulseBadge 1.2s infinite;
-    }
-
-    .editing-pill {
-      background: var(--primary);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 600;
-      padding: 1px 6px;
-      border-radius: 999px;
-    }
-
-    @keyframes pulseBadge {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.55; }
-    }
-
-    .sidebar-footer {
-      padding: 10px 12px;
-      border-top: 1px solid var(--border);
-      background: var(--bg-subtle);
+      border-radius: 8px;
+      padding: 6px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-    }
-
-    .sidebar-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(17, 24, 39, 0.45);
-      z-index: 35;
-    }
-
-    .sidebar-overlay.open {
-      display: block;
-    }
-
-    /* ================= BUTTONS & COMBO DROPDOWN ================= */
-    .btn-primary, .btn-orange {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
       gap: 5px;
-      height: 32px;
-      padding: 0 12px;
-      border: none;
-      border-radius: var(--radius-sm);
-      background: var(--primary);
-      color: #fff;
-      font-weight: 700;
-      font-size: 12px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background 0.15s ease;
     }
+    .folder-manage-row { display: flex; gap: 4px; align-items: center; }
 
-    .btn-primary:hover:not(:disabled), .btn-orange:hover:not(:disabled) {
-      background: var(--primary-hover);
-    }
-
-    .btn-primary:disabled, .btn-orange:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .btn-outline {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      height: 30px;
-      padding: 0 10px;
-      border: 1px solid var(--border-neutral);
-      border-radius: var(--radius-sm);
-      background: #fff;
-      color: var(--text-primary);
-      font-weight: 600;
-      font-size: 11.5px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: all 0.15s ease;
-    }
-
-    .btn-outline:hover:not(:disabled) {
-      background: var(--bg-subtle);
-      border-color: #9CA3AF;
-    }
-
-    .btn-outline:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    .btn-danger {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      height: 30px;
-      padding: 0 10px;
-      border: 1px solid #FCA5A5;
-      border-radius: var(--radius-sm);
-      background: var(--danger-bg);
-      color: var(--danger);
-      font-weight: 700;
-      font-size: 11.5px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .btn-danger:hover:not(:disabled) {
-      background: #FEE2E2;
-    }
-
-    .mini-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      height: 26px;
-      padding: 0 8px;
-      border: 1px solid var(--border-neutral);
-      border-radius: 5px;
-      background: #fff;
-      color: var(--text-primary);
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .mini-btn:hover:not(:disabled) {
-      background: var(--bg-subtle);
-      border-color: var(--primary-border);
-    }
-
-    .mini-btn.active {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
-    }
-
-    .combo-dropdown-wrap {
+    .combo-input-wrap {
       position: relative;
       display: flex;
       align-items: center;
       flex: 1;
       min-width: 0;
     }
+    .combo-input-wrap input {
+      width: 100%;
+      padding-right: 26px !important;
+    }
+    .combo-arrow-btn {
+      position: absolute;
+      right: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 22px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+    }
+    .combo-arrow-btn:hover { background: var(--bg-subtle); color: var(--text-primary); }
 
     .combo-dropdown-menu {
       display: none;
@@ -407,643 +269,906 @@
       top: calc(100% + 3px);
       left: 0;
       right: 0;
-      max-height: 210px;
-      overflow-y: auto;
-      background: #fff;
+      background: #FFFFFF;
       border: 1px solid var(--border-neutral);
-      border-radius: var(--radius-sm);
-      box-shadow: var(--shadow-md);
-      z-index: 90;
+      border-radius: 8px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+      max-height: 190px;
+      overflow-y: auto;
+      z-index: 120;
     }
-
-    .combo-dropdown-menu.open {
-      display: block;
-    }
-
+    .combo-dropdown-menu.open { display: block; }
     .combo-dropdown-item {
-      display: block;
       width: 100%;
       text-align: left;
       padding: 7px 10px;
-      border: none;
-      background: transparent;
       font-size: 12px;
       color: var(--text-primary);
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--bg-subtle);
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
+    .combo-dropdown-item:last-child { border-bottom: none; }
+    .combo-dropdown-item:hover { background: var(--primary-light); color: var(--primary-hover); font-weight: 600; }
 
-    .combo-dropdown-item:hover {
+    .mini-btn {
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-neutral);
+      background: #FFFFFF;
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .mini-btn:hover { background: #E2E8F0; }
+    .mini-btn.active {
       background: var(--primary-light);
+      border-color: var(--primary);
       color: var(--primary-hover);
     }
+
+    .memo-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .memo-card {
+      padding: 9px 10px;
+      border: 1px solid var(--border-neutral);
+      border-radius: 10px;
+      background: #FFFFFF;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      gap: 7px;
+      align-items: flex-start;
+    }
+    .memo-card:hover { border-color: var(--primary-border); background: #FFFBF7; }
+    .memo-card.active {
+      border: 2px solid var(--primary);
+      background: var(--primary-light);
+      padding: 8px 9px;
+    }
+    .memo-card-body { flex: 1; min-width: 0; }
+    .memo-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+    .memo-card-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .folder-pill {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-neutral);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .memo-card-meta-line {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .memo-card-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+    .editing-pill {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--primary-hover);
+      background: #FFEDD5;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    .recording-pill {
+      font-size: 10px;
+      font-weight: 700;
+      color: #FFFFFF;
+      background: var(--danger);
+      padding: 1px 6px;
+      border-radius: 5px;
+      animation: pulse 1.2s infinite;
+    }
+
+    .sidebar-footer {
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      background: #FAFAFA;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .drive-sync-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+    .drive-status-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-neutral);
+    }
+    .drive-status-badge.connected {
+      background: #ECFDF5;
+      color: #047857;
+      border-color: #A7F3D0;
+    }
+    .drive-btn-row { display: flex; gap: 5px; }
+    .drive-btn {
+      flex: 1;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border-neutral);
+      background: #FFFFFF;
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+    .drive-btn:hover:not(:disabled) { background: var(--bg-subtle); }
+    .drive-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      z-index: 20;
+    }
+    .sidebar-overlay.open { display: block; }
 
     /* ================= MAIN WORKSPACE ================= */
     .main-area {
       flex: 1;
-      min-width: 0;
       display: flex;
       flex-direction: column;
-      height: 100%;
-      background: var(--bg-app);
-    }
-
-    .top-header {
-      min-height: 48px;
-      padding: 6px 14px;
-      background: var(--bg-surface);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 10px 12px 14px;
       gap: 10px;
-      flex-wrap: wrap;
+      min-width: 0;
     }
 
-    .top-header-left, .top-header-right {
+    /* Emergency / Recovery Banners */
+    .unsaved-audio-banner, .recovery-banner {
+      background: #FEF2F2;
+      border: 1.5px solid #FCA5A5;
+      border-radius: 10px;
+      padding: 9px 12px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      color: #991B1B;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .recovery-banner {
+      background: #FFFBEB;
+      border-color: #FCD34D;
+      color: #92400E;
+    }
+
+    /* Recorder Control Panel */
+    .recorder-panel {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+      flex-shrink: 0;
+    }
+
+    /* 2行目：ファイル名（タイトル）＋ 会議情報・出席者ボタン */
+    .title-and-meta-btn-row {
       display: flex;
       align-items: center;
       gap: 8px;
+      width: 100%;
+    }
+    .panel-title-input {
+      flex: 1;
       min-width: 0;
-    }
-
-    .top-header-left {
-      flex: 1;
-    }
-
-    .app-brand {
-      font-weight: 800;
-      font-size: 15px;
-      color: var(--primary);
-      letter-spacing: -0.02em;
-      white-space: nowrap;
-    }
-
-    .top-title-input {
-      flex: 1;
-      min-width: 140px;
-      max-width: 440px;
-      height: 30px;
-      padding: 0 10px;
-      border: 1px solid transparent;
-      border-radius: var(--radius-sm);
-      background: var(--bg-subtle);
-      font-size: 13px;
+      height: 36px;
+      font-size: 13.5px;
       font-weight: 700;
       color: var(--text-primary);
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      padding: 0 10px;
+      background: #FFFFFF;
       outline: none;
     }
+    .panel-title-input:focus { border-color: var(--primary); }
 
-    .top-title-input:focus {
-      background: #fff;
-      border-color: var(--primary);
-    }
-
-    .status-badge {
+    .meeting-info-btn {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-neutral);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      background: var(--bg-subtle);
-      color: var(--text-secondary);
-      border: 1px solid var(--border-neutral);
       white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .meeting-info-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--primary-border);
+      color: var(--primary-hover);
     }
 
-    .status-badge.active, .status-badge.connected {
-      background: var(--success-bg);
-      color: var(--success);
-      border-color: #A7F3D0;
-    }
-
-    .status-badge.error {
-      background: var(--danger-bg);
-      color: var(--danger);
-      border-color: #FECACA;
-    }
-
-    .workspace-scroll {
-      flex: 1;
-      overflow-y: auto;
-      padding: 12px 14px 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    /* ================= BANNERS ================= */
-    .recovery-banner, .unsaved-banner {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 9px 12px;
-      border-radius: var(--radius-md);
-      font-size: 12px;
-      flex-wrap: wrap;
-    }
-
-    .recovery-banner {
-      background: #EFF6FF;
-      border: 1px solid #93C5FD;
-      color: #1E40AF;
-    }
-
-    .unsaved-banner {
-      background: var(--danger-bg);
-      border: 1px solid #FCA5A5;
-      color: #991B1B;
-    }
-
-    /* ================= RECORDER CARD ================= */
-    .recorder-panel {
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 12px 14px;
-      box-shadow: var(--shadow-sm);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .recorder-title-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .panel-title-input {
-      flex: 1;
-      min-width: 200px;
-      height: 34px;
-      padding: 0 10px;
-      border: 1px solid var(--border-neutral);
-      border-radius: var(--radius-sm);
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--text-primary);
-      outline: none;
-    }
-
-    .panel-title-input:focus {
-      border-color: var(--primary);
-    }
-
-    .meta-strip {
+    /* 3行目：フォルダ・出席者 ＋ スリープ防止 ＋ ストレージ保護状態 */
+    .meeting-meta-strip {
       display: flex;
       flex-direction: column;
       gap: 4px;
-      padding: 7px 10px;
       background: var(--bg-subtle);
       border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      font-size: 11.5px;
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 11px;
       color: var(--text-secondary);
     }
-
-    .meta-strip-line {
+    .meta-strip-top-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+    }
+    .meta-folder-att-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 10px;
+      min-width: 0;
+    }
+    .meta-system-badges {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 5px;
       flex-wrap: wrap;
+      margin-left: auto;
+    }
+    .sys-status-chip {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 99px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-neutral);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .sys-status-chip.active {
+      background: #ECFDF5;
+      color: #047857;
+      border-color: #A7F3D0;
+    }
+    .sys-status-chip.error {
+      background: #FEF2F2;
+      color: #B91C1C;
+      border-color: #FECACA;
     }
 
     .attendee-grp-badge {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      background: #fff;
+      gap: 3px;
+      background: #FFFFFF;
       border: 1px solid var(--border-neutral);
       border-radius: 5px;
       padding: 1px 6px;
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--text-primary);
     }
+    .attendee-grp-badge strong { color: var(--primary-hover); }
 
-    .recorder-controls-row {
+    /* 4行目：録音開始・一時停止・録音モード・リアルタイム文字起こし（スマホ1行完結） */
+    .rec-one-line-bar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .rec-left-group, .rec-right-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 6px;
+      width: 100%;
+      flex-wrap: nowrap;
     }
 
     .rec-btn {
       height: 36px;
-      padding: 0 16px;
+      padding: 0 11px;
+      border-radius: 8px;
       border: none;
-      border-radius: 999px;
       background: var(--primary);
-      color: #fff;
-      font-weight: 800;
-      font-size: 13px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      box-shadow: var(--shadow-sm);
-      transition: all 0.15s ease;
-    }
-
-    .rec-btn:hover:not(:disabled) {
-      background: var(--primary-hover);
-    }
-
-    .rec-btn.recording {
-      background: var(--danger);
-      animation: pulseBadge 1.4s infinite;
-    }
-
-    .rec-timer-box {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 10px;
-      background: var(--bg-subtle);
-      border: 1px solid var(--border-neutral);
-      border-radius: var(--radius-sm);
-    }
-
-    .rec-timer {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--text-primary);
-    }
-
-    .wave-container {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-      height: 20px;
-      padding: 0 4px;
-    }
-
-    .wave-bar {
-      width: 3px;
-      height: 2px;
-      background: #D1D5DB;
-      border-radius: 2px;
-      transition: height 0.08s ease;
-    }
-
-    .wave-bar.active {
-      background: var(--primary);
-    }
-
-    .audio-bar-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      padding-top: 4px;
-      border-top: 1px dashed var(--border);
-    }
-
-    .audio-bar-row audio {
-      flex: 1;
-      min-width: 210px;
-      height: 34px;
-    }
-
-    /* ================= FOLDER TABS & WORKSPACE PANELS ================= */
-    .tabs-wrapper {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-height: 340px;
-    }
-
-    .folder-tabs {
-      display: flex;
-      align-items: flex-end;
-      gap: 4px;
-      padding: 0 6px;
-      overflow-x: auto;
-    }
-
-    .folder-tab-btn {
-      padding: 8px 14px;
-      border: 1px solid var(--border);
-      border-bottom: none;
-      border-radius: 9px 9px 0 0;
-      background: #E5E7EB;
-      color: var(--text-secondary);
+      color: #FFFFFF;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
-      white-space: nowrap;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      transition: background 0.15s ease;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 2px 5px rgba(249, 115, 22, 0.25);
+      transition: all 0.15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .rec-btn:hover { background: var(--primary-hover); }
+    .rec-btn.recording {
+      background: var(--danger);
+      box-shadow: 0 2px 6px rgba(239, 68, 68, 0.32);
+      animation: pulse 1.3s infinite;
     }
 
-    .folder-tab-btn:hover {
-      background: #F3F4F6;
+    .pause-btn {
+      height: 36px;
+      padding: 0 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border-neutral);
+      background: #FFFFFF;
+      color: var(--text-primary);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
+    .pause-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pause-btn:hover:not(:disabled) { background: var(--bg-subtle); }
 
-    .folder-tab-btn.active {
-      background: var(--bg-surface);
-      color: var(--primary);
-      border-color: var(--border);
-      position: relative;
-      z-index: 2;
-      box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.03);
-    }
-
-    .tab-panel {
-      display: none;
+    .mic-mode-select {
+      height: 36px;
+      padding: 0 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border-neutral);
+      background: #FFFFFF;
+      color: var(--text-primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      outline: none;
+      min-width: 0;
       flex: 1;
-      background: var(--bg-surface);
+      max-width: 175px;
+    }
+
+    .rt-toggle-compact {
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 6px;
+      border-radius: 8px;
       border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 12px 14px;
-      box-shadow: var(--shadow-sm);
-      flex-direction: column;
-      gap: 10px;
+      background: var(--bg-subtle);
+      cursor: pointer;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .rt-toggle-compact input {
+      accent-color: var(--primary);
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      flex-shrink: 0;
+    }
+    .rt-two-line-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--text-primary);
+      display: inline-block;
+      text-align: left;
+      white-space: nowrap;
     }
 
-    .tab-panel.active {
-      display: flex;
-    }
-
-    .panel-toolbar {
+    /* 5行目：録音状態・タイマー・波形 */
+    .rec-status-strip {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      flex-wrap: wrap;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 10px;
     }
-
-    .panel-toolbar-left, .panel-toolbar-right {
+    .timer-box {
       display: flex;
       align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 7px;
+      font-variant-numeric: tabular-nums;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-primary);
     }
-
-    .interim-banner {
-      display: none;
-      padding: 6px 10px;
-      background: var(--primary-light);
-      border: 1px solid var(--primary-border);
-      border-radius: var(--radius-sm);
-      color: var(--primary-hover);
-      font-size: 12px;
-      font-weight: 600;
+    .rec-state-text {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
     }
-
-    .interim-banner.visible {
-      display: block;
+    .wave-bars {
+      display: flex;
+      align-items: center;
+      gap: 2.5px;
+      height: 16px;
     }
+    .wave-bar {
+      width: 3px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--text-muted);
+      transition: height 0.08s ease;
+    }
+    .wave-bar.active { background: var(--primary); }
 
-    .transcript-list {
+    /* 6〜7行目：オーディオプレーヤー ＆ 保存・出力ボタン（Drive保存 / 音声DL / MD出力 同一行） */
+    .audio-playback-section {
       display: flex;
       flex-direction: column;
-      gap: 7px;
-      max-height: 460px;
-      overflow-y: auto;
-      padding-right: 4px;
+      gap: 6px;
+    }
+    .audio-player-full {
+      width: 100%;
+      height: 34px;
+      border-radius: 8px;
+    }
+    .audio-export-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      width: 100%;
+    }
+    .export-action-btn {
+      height: 34px;
+      padding: 0 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border-neutral);
+      background: #FFFFFF;
+      color: var(--text-primary);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .export-action-btn:hover:not(:disabled) {
+      background: var(--primary-light);
+      border-color: var(--primary-border);
+      color: var(--primary-hover);
+    }
+    .export-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Audio Parts Bar (Multi-part append playback) */
+    .audio-parts-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      background: #FFF7ED;
+      border: 1px solid #FED7AA;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 11px;
     }
 
+    /* ================= FOLDER TABS (スマホでも4タブ全て表示・改行仕立て) ================= */
+    .tabs-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 290px;
+    }
+
+    .folder-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      padding: 0 2px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .folder-tab-btn {
+      padding: 6px 4px;
+      min-height: 46px;
+      background: #E2E8F0;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-neutral);
+      border-bottom: none;
+      border-radius: 10px 10px 0 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.22;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      transition: all 0.15s;
+      word-break: keep-all;
+    }
+    .folder-tab-btn:hover { background: #CBD5E1; color: var(--text-primary); }
+    .folder-tab-btn.active {
+      background: #FFFFFF;
+      color: var(--primary-hover);
+      border-color: var(--border-neutral);
+      box-shadow: 0 -2px 5px rgba(15, 23, 42, 0.04);
+      position: relative;
+    }
+    .folder-tab-btn.active::after {
+      content: "";
+      position: absolute;
+      bottom: -2px;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: #FFFFFF;
+    }
+    .tab-sub-paren {
+      font-size: 9.5px;
+      font-weight: 600;
+      opacity: 0.88;
+    }
+
+    .tab-card {
+      flex: 1;
+      background: #FFFFFF;
+      border: 1px solid var(--border-neutral);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      height: 100%;
+      overflow: hidden;
+    }
+    .tab-panel.active { display: flex; }
+
+    .panel-toolbar {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      background: #FAFAFA;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-orange {
+      height: 31px;
+      padding: 0 11px;
+      border-radius: 7px;
+      border: none;
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .btn-orange:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-orange:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-outline {
+      height: 31px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border-neutral);
+      background: #FFFFFF;
+      color: var(--text-primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .btn-outline:hover:not(:disabled) { background: var(--bg-subtle); }
+    .btn-outline:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .stale-badge {
+      display: none;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #B45309;
+      background: #FEF3C7;
+      border: 1px solid #FCD34D;
+      padding: 2px 7px;
+      border-radius: 6px;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .panel-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Utterance Cards */
     .utterance-card {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
-      padding: 8px 10px;
+      gap: 7px;
+      padding: 7px 9px;
+      border-radius: 8px;
       border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      background: var(--bg-subtle);
+      background: #FFFFFF;
       transition: border-color 0.15s;
     }
-
-    .utterance-card:hover {
-      border-color: #CBD5E1;
-      background: #fff;
-    }
-
+    .utterance-card:hover { border-color: var(--primary-border); }
     .utterance-card.uncertain {
-      border-left: 3px solid var(--warning);
-      background: var(--warning-bg);
+      background: #FFFBEB;
+      border-color: #FCD34D;
     }
-
     .utterance-card.manual-edited {
       border-left: 3px solid var(--primary);
     }
 
     .speaker-badge {
-      width: 96px;
-      flex-shrink: 0;
-      height: 24px;
-      padding: 0 6px;
-      border: 1px solid var(--border-neutral);
-      border-radius: 4px;
-      background: #fff;
       font-size: 11px;
       font-weight: 700;
-      color: var(--text-primary);
+      color: var(--primary-hover);
+      background: var(--primary-light);
+      border: 1px solid var(--primary-border);
+      border-radius: 5px;
+      padding: 2px 6px;
+      width: 82px;
+      flex-shrink: 0;
       outline: none;
     }
-
-    .speaker-badge:focus {
-      border-color: var(--primary);
-    }
+    .speaker-badge:focus { background: #FFFFFF; border-color: var(--primary); }
 
     .ts-chip {
-      flex-shrink: 0;
-      font-family: monospace;
-      font-size: 11px;
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
       font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: #E5E7EB;
       color: var(--text-secondary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-neutral);
+      border-radius: 5px;
+      padding: 2px 6px;
       cursor: pointer;
-      user-select: none;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
-
     .ts-chip:hover {
       background: var(--primary);
-      color: #fff;
+      color: #FFFFFF;
+      border-color: var(--primary);
     }
 
     .utterance-text {
       flex: 1;
-      min-width: 0;
-      font-size: 12.5px;
+      font-size: 13px;
+      line-height: 1.5;
       color: var(--text-primary);
-      line-height: 1.55;
       outline: none;
+      min-width: 0;
       word-break: break-word;
     }
-
     .utterance-text:focus {
-      background: #fff;
-      box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.18);
+      background: #FFFBF7;
       border-radius: 4px;
-      padding: 2px 4px;
     }
 
-    /* ================= CHUNK PROGRESS ================= */
+    .interim-banner {
+      display: none;
+      padding: 7px 10px;
+      background: var(--primary-light);
+      border: 1px dashed var(--primary);
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--primary-hover);
+    }
+    .interim-banner.visible { display: block; }
+
+    /* Chunk Progress Panel */
     .chunk-status-panel {
       display: none;
-      flex-direction: column;
-      gap: 6px;
-      padding: 8px 10px;
       background: var(--bg-subtle);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      padding: 7px 9px;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
     }
-
-    .chunk-status-panel.visible {
-      display: flex;
-    }
-
+    .chunk-status-panel.visible { display: flex; }
     .chunk-chip-grid {
       display: flex;
       flex-wrap: wrap;
-      gap: 5px;
+      gap: 4px;
     }
-
     .chunk-chip {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 999px;
+      padding: 2px 6px;
+      border-radius: 5px;
       border: 1px solid var(--border-neutral);
-      background: #fff;
+      background: #FFFFFF;
       color: var(--text-secondary);
     }
-
     .chunk-chip.running {
-      background: #EFF6FF;
-      border-color: #93C5FD;
-      color: #1D4ED8;
+      background: #FFF7ED;
+      border-color: var(--primary);
+      color: var(--primary-hover);
+      animation: pulse 1.2s infinite;
     }
+    .chunk-chip.done { background: #ECFDF5; border-color: #A7F3D0; color: #047857; }
+    .chunk-chip.silent { background: #F1F5F9; color: #64748B; }
+    .chunk-chip.needs_review { background: #FFFBEB; border-color: #FCD34D; color: #B45309; }
+    .chunk-chip.failed { background: #FEF2F2; border-color: #FCA5A5; color: #B91C1C; cursor: pointer; }
 
-    .chunk-chip.done {
-      background: var(--success-bg);
-      border-color: #A7F3D0;
-      color: var(--success);
-    }
-
-    .chunk-chip.needs_review {
-      background: var(--warning-bg);
-      border-color: #FCD34D;
-      color: #B45309;
-    }
-
-    .chunk-chip.failed {
-      background: var(--danger-bg);
-      border-color: #FCA5A5;
-      color: var(--danger);
-      cursor: pointer;
-    }
-
-    /* ================= EDITORS & COMPARE ================= */
-    .transcript-editor {
+    /* Editors & Comparison Grid */
+    .rich-textarea {
       width: 100%;
-      min-height: 240px;
-      padding: 10px 12px;
+      flex: 1;
+      min-height: 170px;
       border: 1px solid var(--border-neutral);
-      border-radius: var(--radius-sm);
+      border-radius: 8px;
+      padding: 10px;
       font-family: inherit;
       font-size: 13px;
-      line-height: 1.65;
+      line-height: 1.6;
       color: var(--text-primary);
       resize: vertical;
       outline: none;
     }
+    .rich-textarea:focus { border-color: var(--primary); }
 
-    .transcript-editor:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.12);
+    .compare-grid-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #FAFAFA;
     }
-
+    .compare-grid-header {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      padding: 6px 10px;
+    }
     .compare-grid-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      padding: 6px 8px;
       border-bottom: 1px solid var(--border);
       font-size: 11.5px;
+      line-height: 1.45;
     }
+    .compare-grid-row:last-child { border-bottom: none; }
+    .compare-grid-row > div {
+      padding: 6px 8px;
+      word-break: break-word;
+    }
+    .compare-grid-row > div:first-child { border-right: 1px solid var(--border); }
 
     /* ================= MODALS ================= */
     .modal-backdrop {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(17, 24, 39, 0.55);
+      background: rgba(15, 23, 42, 0.45);
       z-index: 100;
       align-items: center;
       justify-content: center;
-      padding: 14px;
+      padding: 12px;
     }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
+    .modal-backdrop.open { display: flex; }
 
     .modal-card {
+      background: #FFFFFF;
+      border-radius: 12px;
       width: 100%;
-      max-width: 720px;
+      max-width: 680px;
       max-height: 90dvh;
-      background: #fff;
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-lg);
       display: flex;
       flex-direction: column;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
       overflow: hidden;
     }
-
     .modal-header {
-      padding: 12px 16px;
+      padding: 12px 15px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: var(--bg-subtle);
-    }
-
-    .modal-header h3 {
       font-size: 14px;
-      font-weight: 800;
-      color: var(--text-primary);
+      font-weight: 700;
     }
-
     .modal-body {
-      flex: 1;
+      padding: 14px;
       overflow-y: auto;
-      padding: 14px 16px;
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
-
     .modal-footer {
-      padding: 10px 16px;
+      padding: 10px 15px;
       border-top: 1px solid var(--border);
-      background: var(--bg-subtle);
+      background: #FAFAFA;
       display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 8px;
       flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 7px;
     }
 
     .form-group {
@@ -1051,68 +1176,97 @@
       flex-direction: column;
       gap: 4px;
     }
-
     .form-label {
       font-size: 11.5px;
       font-weight: 700;
       color: var(--text-secondary);
     }
-
-    .glossary-table {
+    .form-input, .form-textarea {
       width: 100%;
-      border-collapse: collapse;
-      font-size: 11.5px;
+      border: 1px solid var(--border-neutral);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-family: inherit;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      outline: none;
     }
+    .form-input:focus, .form-textarea:focus { border-color: var(--primary); }
 
-    .glossary-table th, .glossary-table td {
-      border: 1px solid var(--border);
-      padding: 5px 6px;
-      text-align: left;
-    }
-
-    .glossary-table th {
-      background: var(--bg-subtle);
-      font-weight: 700;
-      color: var(--text-secondary);
-    }
-
-    .att-group-card, .conflict-item-card {
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
+    .att-group-card {
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      padding: 8px;
       background: var(--bg-subtle);
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
-
     .att-group-header {
       display: flex;
       align-items: center;
       gap: 6px;
     }
 
-    /* ================= TOAST & SPINNER ================= */
-    .toast-container {
-      position: fixed;
-      bottom: 18px;
-      right: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      z-index: 200;
-      pointer-events: none;
+    /* Glossary Table */
+    .glossary-table-wrap {
+      border: 1px solid var(--border-neutral);
+      border-radius: 8px;
+      overflow-x: auto;
+      max-height: 240px;
+    }
+    .glossary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      min-width: 520px;
+    }
+    .glossary-table th {
+      background: var(--bg-subtle);
+      padding: 6px 7px;
+      text-align: left;
+      font-weight: 700;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border-neutral);
+      position: sticky;
+      top: 0;
+    }
+    .glossary-table td {
+      padding: 4px 5px;
+      border-bottom: 1px solid var(--border);
     }
 
+    /* Conflict Modal Items */
+    .conflict-item-card {
+      border: 1px solid #FDBA74;
+      background: #FFF7ED;
+      border-radius: 8px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
     .toast {
-      background: #1F2937;
-      color: #fff;
-      padding: 9px 14px;
-      border-radius: var(--radius-md);
+      background: #0F172A;
+      color: #FFFFFF;
+      padding: 9px 13px;
+      border-radius: 8px;
       font-size: 12px;
       font-weight: 600;
-      box-shadow: var(--shadow-md);
-      max-width: 340px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+      max-width: 320px;
     }
 
     .spinner {
@@ -1120,538 +1274,637 @@
       width: 12px;
       height: 12px;
       border: 2px solid rgba(255, 255, 255, 0.35);
-      border-top-color: #fff;
+      border-top-color: #FFFFFF;
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
     }
 
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.62; }
+    }
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
 
-    /* ================= RESPONSIVE ================= */
+    /* ================= MOBILE RESPONSIVE (スマホ1画面・見切れゼロ設計) ================= */
     @media (max-width: 820px) {
       .sidebar {
         position: fixed;
         top: 0;
-        left: 0;
         bottom: 0;
+        left: 0;
         transform: translateX(-100%);
         margin-left: 0 !important;
+        box-shadow: 4px 0 20px rgba(15, 23, 42, 0.18);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-close-btn { display: inline-flex; }
+
+      .top-header {
+        padding: 5px 8px;
+        gap: 4px;
+      }
+      .header-left { gap: 5px; }
+      .icon-btn { width: 30px; height: 30px; font-size: 15px; }
+      .brand-title { font-size: 12.5px; letter-spacing: -0.4px; }
+      .header-actions { gap: 4px; }
+      .header-btn {
+        height: 30px;
+        padding: 0 6px;
+        font-size: 10.5px;
+        gap: 2px;
+      }
+      .header-btn .btn-sub-hint { display: none; }
+
+      .main-area {
+        padding: 8px 8px 12px;
+        gap: 8px;
+      }
+      .recorder-panel {
+        padding: 8px 9px;
+        gap: 7px;
       }
 
-      .sidebar.open {
-        transform: translateX(0);
+      .panel-title-input {
+        height: 34px;
+        font-size: 12.5px;
+        padding: 0 8px;
+      }
+      .meeting-info-btn {
+        height: 34px;
+        padding: 0 8px;
+        font-size: 11px;
       }
 
-      .compare-grid-row {
-        grid-template-columns: 1fr;
+      /* 録音コントロール1行圧縮 */
+      .rec-one-line-bar { gap: 4px; }
+      .rec-btn {
+        height: 34px;
+        padding: 0 8px;
+        font-size: 11px;
+        gap: 3px;
+      }
+      .pause-btn {
+        height: 34px;
+        padding: 0 7px;
+        font-size: 11px;
+      }
+      .mic-mode-select {
+        height: 34px;
+        padding: 0 4px;
+        font-size: 10.5px;
+      }
+      .rt-toggle-compact {
+        height: 34px;
+        padding: 0 5px;
+        gap: 4px;
+      }
+      .rt-two-line-label { font-size: 9.5px; line-height: 1.12; }
+
+      .export-action-btn {
+        height: 32px;
+        font-size: 11px;
+        padding: 0 4px;
+      }
+
+      /* 4タブ全表示（2〜3行改行仕立て） */
+      .folder-tabs { gap: 3px; padding: 0; }
+      .folder-tab-btn {
+        min-height: 44px;
+        padding: 4px 2px;
+        font-size: 10px;
+        line-height: 1.15;
+        border-radius: 8px 8px 0 0;
+      }
+      .tab-sub-paren {
+        font-size: 8.5px;
+        line-height: 1.1;
       }
     }
   </style>
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Mobile Sidebar Overlay -->
-    <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
-    <!-- ================= LEFT SIDEBAR ================= -->
-    <aside class="sidebar" id="sidebar">
+  <!-- ================= TOP HEADER (1行目全ボタン統合配置) ================= -->
+  <header class="top-header">
+    <div class="header-left">
+      <button type="button" id="menuToggleBtn" class="icon-btn" title="メニュー開閉">☰</button>
+      <span class="brand-title">TT_VoiceNote AI</span>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="mainNewMemoBtn" class="header-btn new-rec" title="新規録音（次の会議へ）">
+        ＋ 新規録音<span class="btn-sub-hint">（次の会議へ）</span>
+      </button>
+      <button type="button" id="importAudioBtn" class="header-btn" title="端末内の音声ファイル（M4A/MP3/WAV等）を読み込む">
+        📂 音声ファイル読込
+      </button>
+      <button type="button" id="openSettingsBtn" class="header-btn" title="AI・辞書・Googleドライブ設定">
+        ⚙ 設定
+      </button>
+    </div>
+    <input type="file" id="audioFileInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.amr,.3gp,.mp4,video/mp4" style="position:fixed;left:-9999px;opacity:0;" />
+  </header>
+
+  <div class="app-body">
+    <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+    <!-- ================= SIDEBAR ================= -->
+    <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
-        <div class="sidebar-header-title">🎙 録音・会議履歴</div>
-        <button type="button" class="mini-btn" id="sidebarCloseBtn" title="サイドバーを閉じる">✕</button>
+        <span class="sidebar-header-title">ボイスメモ履歴・フォルダ</span>
+        <button type="button" id="sidebarCloseBtn" class="sidebar-close-btn" title="閉じる">✕</button>
       </div>
 
-      <div class="sidebar-new-wrap">
-        <button type="button" class="btn-primary" id="sidebarNewMemoBtn" style="width:100%;">＋ 新規録音（次の会議へ）</button>
+      <div class="sidebar-top-action">
+        <button type="button" id="sidebarNewMemoBtn" class="new-memo-btn">＋ 新規ボイスメモ作成</button>
       </div>
 
       <div class="sidebar-controls">
-        <div class="sidebar-row">
-          <input type="text" class="sidebar-input" id="searchQueryInput" style="flex:1;" placeholder="タイトル・出席者・本文検索" />
-          <button type="button" class="mini-btn" id="clearSearchBtn">解除</button>
+        <div class="search-row">
+          <input type="text" id="searchQueryInput" class="sidebar-input" placeholder="キーワード検索..." />
+          <button type="button" id="clearSearchBtn" class="mini-btn">解除</button>
         </div>
-        <div class="sidebar-row">
-          <select class="sidebar-select" id="periodFilterSelect" style="flex:1;">
+        <div class="filter-row">
+          <select id="periodFilterSelect" class="sidebar-select">
             <option value="all">期間（すべて）</option>
             <option value="today">今日</option>
-            <option value="7days">直近7日</option>
-            <option value="30days">直近30日</option>
+            <option value="7days">過去7日</option>
+            <option value="30days">過去30日</option>
             <option value="thisMonth">今月</option>
           </select>
-          <select class="sidebar-select" id="folderFilterSelect" style="flex:1;">
+          <select id="folderFilterSelect" class="sidebar-select">
             <option value="all">フォルダ（すべて）</option>
+            <option value="__unassigned__">未分類</option>
           </select>
         </div>
-        <div class="sidebar-row">
-          <button type="button" class="mini-btn" id="toggleSelectModeBtn">選択</button>
-          <div class="combo-dropdown-wrap">
-            <input type="text" class="sidebar-input" id="bulkFolderInput" style="width:100%;padding-right:22px;" placeholder="会議選択/入力" />
-            <button type="button" class="mini-btn" id="sidebarFolderComboBtn" style="position:absolute;right:2px;height:24px;padding:0 5px;" title="登録済み会議から選択">▼</button>
-            <div class="combo-dropdown-menu" id="sidebarFolderComboMenu"></div>
+
+        <div class="folder-manage-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--text-secondary);">
+            <span id="sidebarTargetLabel">対象: 編集中メモ</span>
+            <span id="selectedCountLabel">0件選択</span>
           </div>
-          <button type="button" class="mini-btn" id="applyFolderBtn">分類</button>
-          <button type="button" class="btn-danger" id="bulkDeleteBtn" style="height:26px;padding:0 7px;font-size:11px;">削除</button>
-        </div>
-        <div class="sidebar-row" style="justify-content:space-between;font-size:10.5px;color:var(--text-secondary);">
-          <span id="sidebarTargetLabel">対象: 編集中メモ</span>
-          <span id="selectedCountLabel">0件選択</span>
+          <div class="folder-manage-row">
+            <div class="combo-input-wrap">
+              <input type="text" id="bulkFolderInput" class="sidebar-input" placeholder="フォルダ名入力または▼選択" />
+              <button type="button" id="sidebarFolderComboBtn" class="combo-arrow-btn" title="登録済み会議一覧">▼</button>
+              <div id="sidebarFolderComboMenu" class="combo-dropdown-menu"></div>
+            </div>
+            <button type="button" id="applyFolderBtn" class="mini-btn">分類</button>
+          </div>
+          <div class="folder-manage-row" style="justify-content:space-between;">
+            <button type="button" id="toggleSelectModeBtn" class="mini-btn">☑ 複数選択</button>
+            <button type="button" id="bulkDeleteBtn" class="mini-btn" style="color:var(--danger);">🗑 削除</button>
+          </div>
         </div>
       </div>
 
-      <div class="memo-list" id="memoList"></div>
+      <div id="memoList" class="memo-list"></div>
 
       <div class="sidebar-footer">
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;">
+        <div class="drive-sync-header">
           <span>☁️ Googleドライブ連携</span>
-          <span class="status-badge" id="driveStatusLabel">未接続</span>
+          <span id="driveStatusLabel" class="drive-status-badge">未接続</span>
         </div>
-        <button type="button" class="btn-outline" id="openDriveFolderBtn" style="width:100%;font-size:11px;">📁 TT_VoiceNote AI フォルダを開く</button>
-        <div style="display:flex;gap:6px;">
-          <button type="button" class="btn-outline" id="saveHistoryDriveBtn" style="flex:1;font-size:10.5px;padding:0 6px;">ドライブへ保存<br>(差分同期)</button>
-          <button type="button" class="btn-outline" id="loadHistoryDriveBtn" style="flex:1;font-size:10.5px;padding:0 6px;">ドライブから<br>履歴を復元</button>
+        <div class="drive-btn-row">
+          <button type="button" id="saveHistoryDriveBtn" class="drive-btn">⬆ 差分保存</button>
+          <button type="button" id="loadHistoryDriveBtn" class="drive-btn">⬇ 履歴復元</button>
+          <button type="button" id="openDriveFolderBtn" class="drive-btn" style="flex:0 0 34px;" title="ドライブフォルダを開く">📁</button>
         </div>
       </div>
     </aside>
 
     <!-- ================= MAIN WORKSPACE ================= -->
     <main class="main-area">
-      <header class="top-header">
-        <div class="top-header-left">
-          <button type="button" class="btn-outline" id="menuToggleBtn" title="履歴一覧の表示切替">☰</button>
-          <span class="app-brand">TT_VoiceNote AI</span>
-          <input type="text" class="top-title-input" id="topMemoTitleInput" placeholder="ボイスメモのタイトル" />
-          <span class="status-badge" id="wakeLockBadge">スリープ防止: 待機中</span>
-          <span class="status-badge" id="storageStatusBadge">💾 ストレージ確認中</span>
+      <!-- Emergency Unsaved Audio Banner -->
+      <div id="unsavedAudioBanner" class="unsaved-audio-banner">
+        <strong id="unsavedAudioBannerTitle">⚠️ 未保存の録音音声があります</strong>
+        <div id="unsavedAudioList"></div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="retrySaveAudioBtn" class="mini-btn">端末DBへ再保存</button>
+          <button type="button" id="emergencyDownloadAudioBtn" class="mini-btn">端末へ緊急ダウンロード</button>
         </div>
-        <div class="top-header-right">
-          <button type="button" class="btn-outline" id="exportMdBtn">⬇ MD出力</button>
-          <button type="button" class="btn-outline" id="openSettingsBtn">⚙ 設定</button>
-        </div>
-      </header>
+      </div>
 
-      <div class="workspace-scroll">
-        <!-- Crash Recovery Banner -->
-        <div class="recovery-banner" id="recoveryBanner">
-          <div>
-            <strong>🔄 前回中断された録音データが見つかりました</strong>
-            <div id="recoveryBannerDetail" style="font-size:11px;margin-top:2px;"></div>
-          </div>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn-primary" id="recoverAudioBtn">音声を復元</button>
-            <button type="button" class="btn-outline" id="discardRecoveryBtn">破棄</button>
-          </div>
+      <!-- Crash Recovery Banner -->
+      <div id="recoveryBanner" class="recovery-banner">
+        <strong>🔄 前回中断された録音データが見つかりました</strong>
+        <span id="recoveryBannerDetail"></span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="recoverAudioBtn" class="mini-btn" style="background:var(--primary);color:#fff;border:none;">音声を復元する</button>
+          <button type="button" id="discardRecoveryBtn" class="mini-btn">破棄する</button>
         </div>
+      </div>
 
-        <!-- Emergency Unsaved Audio Banner -->
-        <div class="unsaved-banner" id="unsavedAudioBanner">
-          <div>
-            <strong id="unsavedAudioBannerTitle">⚠️ 未保存の緊急退避音声データがあります</strong>
-            <div id="unsavedAudioList" style="font-size:11px;margin-top:3px;"></div>
-          </div>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn-primary" id="retrySaveAudioBtn">DBへ再保存</button>
-            <button type="button" class="btn-outline" id="emergencyDownloadAudioBtn">端末へDL</button>
-          </div>
+      <!-- Recorder Control Panel -->
+      <section class="recorder-panel">
+        <!-- 2行目：ファイル名（タイトル）＋ 会議情報・出席者ボタン -->
+        <div class="title-and-meta-btn-row">
+          <input type="text" id="panelMemoTitleInput" class="panel-title-input" placeholder="会議タイトル・ファイル名..." />
+          <button type="button" id="openMeetingInfoModalBtn" class="meeting-info-btn">📋 会議情報・出席者</button>
         </div>
 
-        <!-- Recorder & Memo Header Card -->
-        <section class="recorder-panel">
-          <div class="recorder-title-row">
-            <button type="button" class="btn-outline" id="mainNewMemoBtn">＋ 新規録音（次の会議へ）</button>
-            <input type="text" class="panel-title-input" id="panelMemoTitleInput" placeholder="会議タイトルを入力" />
-            <button type="button" class="btn-outline" id="openMeetingInfoModalBtn">📋 会議情報・出席者</button>
-          </div>
-
-          <!-- Meeting Metadata Display Strip -->
-          <div class="meta-strip">
-            <div class="meta-strip-line">
-              <span id="metaFolderDisplay">📁 フォルダ: 未分類</span>
+        <!-- 3行目：フォルダ・出席者 ＋ スリープ防止 ＋ ストレージ保護状態 -->
+        <div class="meeting-meta-strip">
+          <div class="meta-strip-top-line">
+            <div class="meta-folder-att-group">
+              <span id="metaFolderDisplay" style="font-weight:700;color:var(--text-primary);">📁 フォルダ: 未分類</span>
               <span id="metaAttendeesDisplay">👥 出席者: 未登録</span>
             </div>
-            <div class="meta-strip-line" id="metaInfoLine" style="display:none;">
-              <span id="metaInfoDisplay"></span>
-            </div>
-            <div class="meta-strip-line" id="metaPolicyLine" style="display:none;">
-              <span id="metaPolicyDisplay"></span>
+            <div class="meta-system-badges">
+              <span id="wakeLockBadge" class="sys-status-chip">🔆 スリープ防止: 待機</span>
+              <span id="storageStatusBadge" class="sys-status-chip">💾 DB確認中</span>
             </div>
           </div>
-
-          <!-- Recording Controls -->
-          <div class="recorder-controls-row">
-            <div class="rec-left-group">
-              <button type="button" class="rec-btn" id="toggleRecBtn">● 録音開始</button>
-              <button type="button" class="btn-outline" id="pauseRecBtn" disabled>一時停止</button>
-              <select class="sidebar-select" id="micModeSelect" title="集音モード切替">
-                <option value="conference">🎙 会議室（全方向集音）</option>
-                <option value="web_meeting">💻 Web会議（エコー抑制）</option>
-              </select>
-            </div>
-
-            <div class="rec-right-group">
-              <div class="rec-timer-box">
-                <span style="font-size:11px;font-weight:700;color:var(--text-secondary);" id="recStateLabel">停止中</span>
-                <span class="rec-timer" id="recTimer">00:00:00</span>
-                <div class="wave-container">
-                  <span class="wave-bar"></span>
-                  <span class="wave-bar"></span>
-                  <span class="wave-bar"></span>
-                  <span class="wave-bar"></span>
-                  <span class="wave-bar"></span>
-                  <span class="wave-bar"></span>
-                  <span class="wave-bar"></span>
-                </div>
-              </div>
-              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;cursor:pointer;">
-                <input type="checkbox" id="enableRealtimeChk" checked style="accent-color:var(--primary);" />
-                リアルタイム文字起こし
-              </label>
-            </div>
+          <div id="metaInfoLine" style="display:none;align-items:center;gap:4px;">
+            <span id="metaInfoDisplay"></span>
           </div>
-
-          <!-- Audio Player & Export/Import Bar -->
-          <div class="audio-bar-row">
-            <audio id="audioPlayer" controls preload="metadata"></audio>
-            <button type="button" class="btn-outline" id="downloadAudioBtn" disabled>💾 音声DL</button>
-            <button type="button" class="btn-outline" id="uploadAudioDriveBtn" disabled>☁️ 音声Drive保存</button>
-            <button type="button" class="btn-outline" id="importAudioBtn">📂 音声ファイル読込</button>
-            <input type="file" id="audioFileInput" accept="audio/*,video/mp4,video/webm" style="display:none;" />
+          <div id="metaPolicyLine" style="display:none;align-items:center;gap:4px;">
+            <span id="metaPolicyDisplay"></span>
           </div>
+        </div>
 
-          <!-- Independent Multi-Part Audio Selector -->
-          <div id="audioPartsBar" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 8px;background:var(--primary-light);border:1px solid var(--primary-border);border-radius:6px;font-size:11.5px;">
-            <span id="audioPartsSummaryText" style="font-weight:700;color:var(--primary-hover);"></span>
-            <div id="audioPartsButtonList" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
+        <!-- 4行目：録音開始・一時停止・集音モード・リアルタイム文字起こし（スマホ1行完結） -->
+        <div class="rec-one-line-bar">
+          <button type="button" id="toggleRecBtn" class="rec-btn">● 録音開始</button>
+          <button type="button" id="pauseRecBtn" class="pause-btn" disabled>一時停止</button>
+          <select id="micModeSelect" class="mic-mode-select" title="集音モード切替">
+            <option value="room">🎙 会議室(全方向)</option>
+            <option value="web_meeting">💻 Web会議</option>
+          </select>
+          <label class="rt-toggle-compact" title="録音と同時にリアルタイム文字起こしを実行">
+            <input type="checkbox" id="enableRealtimeChk" checked />
+            <span class="rt-two-line-label">リアルタイム<br>文字起こし</span>
+          </label>
+        </div>
+
+        <!-- 5行目：録音ステータス＆タイマー -->
+        <div class="rec-status-strip">
+          <div class="timer-box">
+            <span id="recStateLabel" class="rec-state-text">停止中</span>
+            <span id="recTimer">00:00:00</span>
           </div>
-        </section>
-
-        <!-- 4 Folder Tabs Workspace -->
-        <section class="tabs-wrapper">
-          <div class="folder-tabs">
-            <button type="button" class="folder-tab-btn" data-tab="realtimeTab">リアルタイム文字起こし</button>
-            <button type="button" class="folder-tab-btn active" data-tab="postTab">文字起こし（後から文字起こし・話者分離・精度検証）</button>
-            <button type="button" class="folder-tab-btn" data-tab="mergedTab">
-              文字起こし（まとめ）
-              <span id="mergeStaleBadge" style="display:none;font-size:10px;background:#FEF3C7;color:#B45309;padding:1px 5px;border-radius:4px;">更新あり</span>
-            </button>
-            <button type="button" class="folder-tab-btn" data-tab="summaryTab">
-              AIまとめ
-              <span id="summaryStaleBadge" style="display:none;font-size:10px;background:#FEF3C7;color:#B45309;padding:1px 5px;border-radius:4px;">更新あり</span>
-            </button>
+          <div class="wave-bars" id="waveBars">
+            <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
+            <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
+            <span class="wave-bar"></span><span class="wave-bar"></span>
           </div>
+        </div>
 
-          <!-- TAB 1: Realtime Transcript -->
-          <div class="tab-panel" id="realtimeTab">
+        <!-- 6〜7行目：オーディオプレーヤー ＆ 音声Drive保存・音声DL・MD出力（同一行） -->
+        <div class="audio-playback-section">
+          <audio id="audioPlayer" class="audio-player-full" controls preload="metadata"></audio>
+          <div class="audio-export-row">
+            <button type="button" id="uploadAudioDriveBtn" class="export-action-btn" disabled>☁️ 音声Drive保存</button>
+            <button type="button" id="downloadAudioBtn" class="export-action-btn" disabled>💾 音声DL</button>
+            <button type="button" id="exportMdBtn" class="export-action-btn">⬇ MD出力</button>
+          </div>
+        </div>
+
+        <!-- Multi-Part Playback Strip -->
+        <div id="audioPartsBar" class="audio-parts-bar">
+          <span id="audioPartsSummaryText" style="font-weight:700;color:var(--primary-hover);"></span>
+          <div id="audioPartsButtonList" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+        </div>
+      </section>
+
+      <!-- ================= 4 TABS WORKSPACE (スマホ全表示・改行仕立て) ================= -->
+      <div class="tabs-wrapper">
+        <div class="folder-tabs">
+          <button type="button" class="folder-tab-btn active" data-tab="realtimeTab">
+            <span>リアルタイム<br>文字起こし</span>
+          </button>
+          <button type="button" class="folder-tab-btn" data-tab="postTab">
+            <span>後から<br>文字起こし<br><span class="tab-sub-paren">(話者分離・精度検証)</span></span>
+          </button>
+          <button type="button" class="folder-tab-btn" data-tab="mergedTab">
+            <span>文字起こし<br><span class="tab-sub-paren">(まとめ)</span></span>
+          </button>
+          <button type="button" class="folder-tab-btn" data-tab="summaryTab">
+            <span>AIまとめ</span>
+          </button>
+        </div>
+
+        <div class="tab-card">
+          <!-- TAB 1: REALTIME TRANSCRIPT -->
+          <div id="realtimeTab" class="tab-panel active">
             <div class="panel-toolbar">
-              <div class="panel-toolbar-left">
-                <span style="font-weight:700;font-size:12.5px;">🎙 録音中のリアルタイム文字起こし</span>
+              <div class="toolbar-group">
+                <button type="button" id="renameRealtimeSpeakerBtn" class="btn-outline">👤 話者一括置換</button>
+                <button type="button" id="copyRealtimeBtn" class="btn-outline">📋 コピー</button>
               </div>
-              <div class="panel-toolbar-right">
-                <button type="button" class="btn-outline" id="renameRealtimeSpeakerBtn">👤 話者一括置換</button>
-                <button type="button" class="btn-outline" id="copyRealtimeBtn">📋 コピー</button>
-                <button type="button" class="btn-orange" id="realtimeToSummaryBtn">✨ これでAIまとめ</button>
+              <button type="button" id="realtimeToSummaryBtn" class="btn-orange">✨ これでAIまとめ</button>
+            </div>
+            <div class="panel-content">
+              <div id="interimBanner" class="interim-banner"></div>
+              <div id="realtimeEmptyHint" style="text-align:center;color:var(--text-muted);font-size:12px;padding:24px 12px;">
+                「リアルタイム文字起こし」をONにして録音を開始すると、発話内容がリアルタイムに記録されます。
               </div>
+              <div id="realtimeList" style="display:flex;flex-direction:column;gap:7px;"></div>
             </div>
-            <div class="interim-banner" id="interimBanner"></div>
-            <div id="realtimeEmptyHint" style="padding:20px;text-align:center;color:var(--text-muted);font-size:12px;">
-              録音を開始するとリアルタイム文字起こしがここに表示されます（発言テキスト・話者名はクリックして直接編集できます）。
-            </div>
-            <div class="transcript-list" id="realtimeList"></div>
           </div>
 
-          <!-- TAB 2: Post-Recording High-Precision Transcript -->
-          <div class="tab-panel active" id="postTab">
+          <!-- TAB 2: POST-RECORDING HIGH-ACCURACY TRANSCRIPT -->
+          <div id="postTab" class="tab-panel">
             <div class="panel-toolbar">
-              <div class="panel-toolbar-left">
-                <select class="sidebar-select" id="postModelSelect" title="文字起こしエンジン選択">
-                  <option value="hybrid">精度優先: 全体＋要確認区間のハイブリッド解析</option>
-                  <option value="gemini-2.5-pro">最高精度: 上位モデル単体で全区間解析</option>
-                  <option value="gemini-3.5-flash">高速標準: 標準モデルで全区間解析</option>
+              <div class="toolbar-group">
+                <select id="postModelSelect" class="sidebar-select" style="height:31px;">
+                  <option value="hybrid">精度優先: 全体+要確認区間のハイブリッド解析</option>
+                  <option value="gemini-2.5-pro">最高精度: 全区間 Proモデル解析</option>
+                  <option value="gemini-3.5-flash">高速: 標準 Flashモデル解析</option>
                 </select>
-                <button type="button" class="btn-orange" id="transcribeAudioBtn" disabled>文字起こし</button>
-                <button type="button" class="btn-outline" id="resumeChunksBtn">未完了パート再開</button>
-                <button type="button" class="btn-outline" id="retranscribeAllBtn">全パート再実行</button>
+                <button type="button" id="transcribeAudioBtn" class="btn-orange" disabled>文字起こし</button>
+                <button type="button" id="resumeChunksBtn" class="btn-outline">未完了パート再開</button>
+                <button type="button" id="retranscribeAllBtn" class="btn-outline">全パート再実行</button>
               </div>
-              <div class="panel-toolbar-right">
-                <button type="button" class="btn-outline" id="renamePostSpeakerBtn">👤 話者一括置換</button>
-                <button type="button" class="btn-outline" id="copyPostBtn">📋 文字起こしコピー</button>
-                <button type="button" class="btn-orange" id="postToSummaryBtn">✨ これでAIまとめ</button>
-              </div>
-            </div>
-
-            <!-- Model & Version History Bar -->
-            <div id="postModelMetaBar" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:5px 8px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:6px;font-size:11px;">
-              <span id="actualUsedModelLabel" style="font-weight:700;color:var(--text-secondary);"></span>
-              <div id="transcriptVersionSwitcher"></div>
-            </div>
-
-            <!-- Long Audio Chunk Progress Panel -->
-            <div class="chunk-status-panel" id="chunkStatusPanel">
-              <div id="chunkProgressSummary" style="font-size:11.5px;font-weight:700;color:var(--text-primary);"></div>
-              <div class="chunk-chip-grid" id="chunkChipGrid"></div>
-            </div>
-
-            <!-- Precision Audit Panel -->
-            <div id="precisionAuditPanel" style="display:none;flex-direction:column;gap:6px;padding:8px 10px;background:var(--warning-bg);border:1px solid #FCD34D;border-radius:6px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;">
-                <strong style="font-size:11.5px;color:#B45309;">⚠️ AI精度検証：要確認・上位モデル修正提案あり</strong>
-                <button type="button" class="mini-btn" id="toggleAuditDetailBtn">一覧開閉</button>
-              </div>
-              <div id="precisionAuditList" style="display:flex;flex-direction:column;gap:5px;"></div>
-            </div>
-
-            <div id="postStatsLine" style="font-size:11px;color:var(--text-secondary);font-weight:600;"></div>
-            <div id="postEmptyHint" style="padding:20px;text-align:center;color:var(--text-muted);font-size:12px;">
-              録音停止後または音声ファイル読込後に「文字起こし」を押すと、話者分離・タイムスタンプ付きの高精度文字起こしが生成されます。
-            </div>
-            <div class="transcript-list" id="postList"></div>
-          </div>
-
-          <!-- TAB 3: AI Merged Transcript -->
-          <div class="tab-panel" id="mergedTab">
-            <div class="panel-toolbar">
-              <div class="panel-toolbar-left">
-                <button type="button" class="btn-orange" id="runMergeBtn">✨ AI統合を実行</button>
-                <span style="font-size:11px;color:var(--text-secondary);">リアルタイムと後から文字起こしを同一タイムスタンプで照合・統合します</span>
-              </div>
-              <div class="panel-toolbar-right">
-                <button type="button" class="btn-outline" id="copyMergedBtn">📋 統合版コピー</button>
-                <button type="button" class="btn-orange" id="mergedToSummaryBtn">✨ これでAIまとめ</button>
+              <div class="toolbar-group">
+                <button type="button" id="renamePostSpeakerBtn" class="btn-outline">👤 話者一括置換</button>
+                <button type="button" id="copyPostBtn" class="btn-outline">📋 コピー</button>
+                <button type="button" id="postToSummaryBtn" class="btn-orange">✨ これでAIまとめ</button>
               </div>
             </div>
 
-            <textarea class="transcript-editor" id="mergedEditor" placeholder="「✨ AI統合を実行」を押すと、リアルタイム記録と後から文字起こしを突き合わせた確定版テキストがここに生成されます（直接編集も可能）。"></textarea>
-
-            <div id="mergeDiffBox" style="display:none;padding:8px 10px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:6px;">
-              <div style="font-size:11.5px;font-weight:700;margin-bottom:5px;color:var(--text-primary);">🔍 AI統合時の主な補完・修正ポイント</div>
-              <div id="mergeDiffList" style="display:flex;flex-direction:column;gap:4px;"></div>
-            </div>
-
-            <div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;">
-              <div style="padding:6px 10px;background:var(--bg-subtle);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;">
-                <span>⏱ タイムスタンプ別 並列比較（左: リアルタイム / 右: 後から文字起こし）</span>
-                <span id="compareCountLabel" style="color:var(--text-secondary);font-weight:600;"></span>
+            <div class="panel-content">
+              <div id="postModelMetaBar" style="display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:7px;padding:5px 9px;font-size:11px;">
+                <span id="actualUsedModelLabel" style="font-weight:700;color:var(--text-secondary);"></span>
+                <div id="transcriptVersionSwitcher"></div>
               </div>
-              <div id="compareListContainer" style="max-height:240px;overflow-y:auto;"></div>
+
+              <div id="chunkStatusPanel" class="chunk-status-panel">
+                <div id="chunkProgressSummary" style="font-weight:700;color:var(--text-primary);"></div>
+                <div id="chunkChipGrid" class="chunk-chip-grid"></div>
+              </div>
+
+              <div id="precisionAuditPanel" style="display:none;flex-direction:column;gap:6px;background:#FFFBEB;border:1px solid #FCD34D;border-radius:8px;padding:8px 10px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <strong style="font-size:11.5px;color:#B45309;">🔍 精度検証・要確認箇所の抽出リスト</strong>
+                  <button type="button" id="toggleAuditDetailBtn" class="mini-btn">表示切替</button>
+                </div>
+                <div id="precisionAuditList" style="display:flex;flex-direction:column;gap:5px;"></div>
+              </div>
+
+              <div id="postStatsLine" style="font-size:11.5px;font-weight:700;color:var(--text-secondary);"></div>
+
+              <div id="postEmptyHint" style="text-align:center;color:var(--text-muted);font-size:12px;padding:24px 12px;">
+                録音停止後または「📂 音声ファイル読込」後に「文字起こし」を押すと、話者分離・タイムスタンプ付きの高精度文字起こしが生成されます。
+              </div>
+              <div id="postList" style="display:flex;flex-direction:column;gap:7px;"></div>
             </div>
           </div>
 
-          <!-- TAB 4: AI Summary -->
-          <div class="tab-panel" id="summaryTab">
+          <!-- TAB 3: MERGED & TIMESTAMP COMPARISON -->
+          <div id="mergedTab" class="tab-panel">
             <div class="panel-toolbar">
-              <div class="panel-toolbar-left">
-                <select class="sidebar-select" id="summaryTemplateSelect">
-                  <option value="standard">標準議事録（決定事項・論点・タスク）</option>
+              <div class="toolbar-group">
+                <button type="button" id="runMergeBtn" class="btn-orange">✨ AI統合を実行</button>
+                <span id="mergeStaleBadge" class="stale-badge">⚠️ 元データ更新あり（再統合推奨）</span>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" id="copyMergedBtn" class="btn-outline">📋 コピー</button>
+                <button type="button" id="mergedToSummaryBtn" class="btn-orange">✨ これでAIまとめ</button>
+              </div>
+            </div>
+
+            <div class="panel-content">
+              <div class="form-group" style="flex:1;">
+                <label class="form-label">統合済み確定テキスト（直接編集可能）</label>
+                <textarea id="mergedEditor" class="rich-textarea" placeholder="「✨ AI統合を実行」を押すと、リアルタイム文字起こしと後から文字起こしを照合・統合したテキストが作成されます。"></textarea>
+              </div>
+
+              <div id="mergeDiffBox" style="display:none;background:var(--primary-light);border:1px solid var(--primary-border);border-radius:8px;padding:8px 10px;">
+                <div style="font-size:11.5px;font-weight:700;color:var(--primary-hover);margin-bottom:5px;">✨ AI統合による主な補完・修正ポイント</div>
+                <div id="mergeDiffList" style="display:flex;flex-direction:column;gap:4px;"></div>
+              </div>
+
+              <div class="compare-grid-box">
+                <div class="compare-grid-header">
+                  <span>リアルタイム記録</span>
+                  <span id="compareCountLabel">後から文字起こし</span>
+                </div>
+                <div id="compareListContainer"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: AI SUMMARY -->
+          <div id="summaryTab" class="tab-panel">
+            <div class="panel-toolbar">
+              <div class="toolbar-group">
+                <select id="summaryTemplateSelect" class="sidebar-select" style="height:31px;">
+                  <option value="standard">標準議事録（決定事項・論点・TODO）</option>
                   <option value="executive">役員報告向けエグゼクティブサマリー</option>
                   <option value="interview">商談・ヒアリング記録</option>
                   <option value="lecture">講義・セミナー構造化ノート</option>
                 </select>
-                <button type="button" class="btn-orange" id="generateSummaryBtn">✨ AIまとめ生成</button>
+                <button type="button" id="generateSummaryBtn" class="btn-orange">✨ AIまとめ生成</button>
+                <span id="summaryStaleBadge" class="stale-badge">⚠️ 文字起こし更新あり</span>
               </div>
-              <div class="panel-toolbar-right">
-                <button type="button" class="btn-outline" id="copySummaryBtn">📋 まとめコピー</button>
+              <button type="button" id="copySummaryBtn" class="btn-outline">📋 コピー</button>
+            </div>
+
+            <div class="panel-content">
+              <div class="form-group">
+                <label class="form-label">AIまとめの方針・重点指示</label>
+                <input type="text" id="tabSummaryPolicyInput" class="form-input" placeholder="例：決定事項・保留課題・担当者別ネクストアクションを明確に整理すること" />
               </div>
-            </div>
 
-            <div class="form-group">
-              <label class="form-label">🎯 この会議のAIまとめ方針・重点指示（任意）</label>
-              <input type="text" class="sidebar-input" id="tabSummaryPolicyInput" style="width:100%;" placeholder="例：決定事項・保留課題・担当者別ネクストアクションを明確に整理すること" />
-            </div>
+              <div id="summaryTimestampJumpBar" style="display:none;flex-direction:column;gap:5px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:7px 9px;">
+                <span style="font-size:11px;font-weight:700;color:var(--text-secondary);">🎧 根拠発言タイムスタンプへジャンプ:</span>
+                <div id="summaryTimestampChips" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+              </div>
 
-            <div id="summaryTimestampJumpBar" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:6px;">
-              <span style="font-size:11px;font-weight:700;color:var(--text-secondary);">🎧 根拠発言タイムスタンプ再生:</span>
-              <div id="summaryTimestampChips" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+              <textarea id="summaryEditor" class="rich-textarea" style="min-height:220px;" placeholder="「✨ AIまとめ生成」を押すと、決定事項・議論要旨・ネクストアクション付きの構造化議事録が生成されます。"></textarea>
             </div>
-
-            <textarea class="transcript-editor" id="summaryEditor" style="min-height:300px;" placeholder="AIまとめ（構造化議事録）がここに生成されます。"></textarea>
           </div>
-        </section>
+        </div>
       </div>
     </main>
   </div>
 
-  <!-- ================= MODAL 1: RECORDING MODE (3 CHOICES) ================= -->
-  <div class="modal-backdrop" id="recordingModeModal">
-    <div class="modal-card" style="max-width:460px;">
+  <!-- ================= MODAL 1: RECORDING MODE (3択) ================= -->
+  <div id="recordingModeModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:430px;">
       <div class="modal-header">
-        <h3>🎙 既存録音データがあるメモへの録音方法</h3>
-        <button type="button" class="mini-btn" id="closeRecordingModeModalBtn">✕</button>
+        <span>既存の音声・文字起こしデータがあります</span>
+        <button type="button" id="closeRecordingModeModalBtn" class="mini-btn">✕</button>
       </div>
-      <div class="modal-body">
-        <p style="font-size:12.5px;color:var(--text-secondary);">
-          このボイスメモには既に録音データまたは文字起こしが保存されています。どのように録音しますか？
-        </p>
-        <button type="button" class="btn-orange" id="recModeAppendBtn" style="height:40px;justify-content:flex-start;padding:0 14px;">
-          ➕ 後ろに追記録音（既存パートを保持したまま別パートとして追加）
+      <div class="modal-body" style="font-size:12.5px;line-height:1.55;">
+        <p>このボイスメモには既に録音データまたは文字起こしが保存されています。どのように録音しますか？</p>
+        <button type="button" id="recModeAppendBtn" class="btn-orange" style="height:40px;justify-content:center;">
+          ➕ 既存パートの後ろに追記録音する（推奨）
         </button>
-        <button type="button" class="btn-danger" id="recModeReplaceBtn" style="height:40px;justify-content:flex-start;padding:0 14px;">
-          🔄 最初から上書き録音（既存の音声・文字起こしを置換）
+        <button type="button" id="recModeReplaceBtn" class="btn-outline" style="height:38px;justify-content:center;color:var(--danger);border-color:#FCA5A5;">
+          🔄 既存データを上書きして最初から録音し直す
         </button>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-outline" id="recModeCancelBtn">キャンセル</button>
+        <button type="button" id="recModeCancelBtn" class="btn-outline">キャンセル</button>
       </div>
     </div>
   </div>
 
   <!-- ================= MODAL 2: MEETING INFO & MASTER PRESETS ================= -->
-  <div class="modal-backdrop" id="meetingInfoModal">
+  <div id="meetingInfoModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>📋 会議情報・出席者・会議マスタ設定</h3>
-        <button type="button" class="mini-btn" id="closeMeetingInfoModalBtn">✕</button>
+        <span>📋 会議情報・出席者・会議マスタ設定</span>
+        <button type="button" id="closeMeetingInfoModalBtn" class="mini-btn">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label class="form-label">📁 フォルダ分類（会議名／登録済みマスタから選択または新規入力）</label>
-          <div class="combo-dropdown-wrap">
-            <input type="text" class="sidebar-input" id="modalFolderInput" style="width:100%;padding-right:28px;" placeholder="例：定例会議、商談・打合せ、プロジェクトA" />
-            <button type="button" class="mini-btn" id="modalFolderComboBtn" style="position:absolute;right:3px;height:24px;">▼</button>
-            <div class="combo-dropdown-menu" id="modalFolderComboMenu"></div>
+          <label class="form-label">フォルダ分類（登録済み会議マスタから▼選択または新規入力）</label>
+          <div class="combo-input-wrap">
+            <input type="text" id="modalFolderInput" class="form-input" placeholder="例：定例会議、A社商談..." />
+            <button type="button" id="modalFolderComboBtn" class="combo-arrow-btn" title="登録済み会議マスタ読込">▼</button>
+            <div id="modalFolderComboMenu" class="combo-dropdown-menu"></div>
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label">📝 ボイスメモタイトル</label>
-          <input type="text" class="sidebar-input" id="modalMeetingTitleInput" style="width:100%;" />
+          <label class="form-label">会議タイトル（ファイル名）</label>
+          <input type="text" id="modalMeetingTitleInput" class="form-input" />
         </div>
 
         <div class="form-group">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <label class="form-label">👥 出席者グループ（話者分離の精度向上に使用）</label>
-            <button type="button" class="mini-btn" id="addAttendeeGroupRowBtn">＋ グループ追加</button>
+            <label class="form-label">出席者グループ（話者分離の精度向上に直結します）</label>
+            <button type="button" id="addAttendeeGroupRowBtn" class="mini-btn">＋ グループ追加</button>
           </div>
           <div id="attendeeGroupsEditor" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
 
         <div class="form-group">
-          <label class="form-label">🗒 会議の前提情報・議題</label>
-          <textarea class="sidebar-input" id="modalMeetingInfoInput" style="height:64px;padding:6px 8px;resize:vertical;" placeholder="議題や背景情報、プロジェクト概要など"></textarea>
+          <label class="form-label">会議の前提情報・議題背景</label>
+          <textarea id="modalMeetingInfoInput" class="form-textarea" rows="2" placeholder="例：第3四半期の進捗確認および予算承認ミーティング"></textarea>
         </div>
 
         <div class="form-group">
-          <label class="form-label">🎯 AIまとめ方針（議事録生成時の指示）</label>
-          <textarea class="sidebar-input" id="modalSummaryPolicyInput" style="height:56px;padding:6px 8px;resize:vertical;" placeholder="例：決定事項と担当者別ネクストアクションを明確に分けて整理すること"></textarea>
-        </div>
-
-        <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px dashed var(--border);">
-          <button type="button" class="btn-outline" id="saveAsMeetingPresetBtn">💾 この内容を会議マスタに登録・更新</button>
-          <button type="button" class="btn-danger" id="deleteMeetingPresetBtn">🗑 同名マスタを削除</button>
+          <label class="form-label">AIまとめの方針（この会議特有のまとめ方）</label>
+          <textarea id="modalSummaryPolicyInput" class="form-textarea" rows="2" placeholder="例：決定事項・保留課題・担当者別アクションを明確に整理すること"></textarea>
         </div>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn-orange" id="applyMeetingInfoBtn">このメモに反映</button>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="saveAsMeetingPresetBtn" class="btn-outline">💾 会議マスタに登録/更新</button>
+          <button type="button" id="deleteMeetingPresetBtn" class="btn-outline" style="color:var(--danger);">マスタ削除</button>
+        </div>
+        <button type="button" id="applyMeetingInfoBtn" class="btn-orange">このメモに反映</button>
       </div>
     </div>
   </div>
 
   <!-- ================= MODAL 3: SPEAKER BATCH RENAME ================= -->
-  <div class="modal-backdrop" id="speakerRenameModal">
-    <div class="modal-card" style="max-width:480px;">
+  <div id="speakerRenameModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:460px;">
       <div class="modal-header">
-        <h3>👤 話者名の一括置換</h3>
-        <button type="button" class="mini-btn" id="closeSpeakerRenameModalBtn">✕</button>
+        <span>👤 話者名の一括置換</span>
+        <button type="button" id="closeSpeakerRenameModalBtn" class="mini-btn">✕</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label class="form-label">置換対象の話者ラベル</label>
-          <select class="sidebar-select" id="renameSourceSpeakerSelect" style="width:100%;"></select>
+          <label class="form-label">置換対象の話者</label>
+          <select id="renameSourceSpeakerSelect" class="form-input"></select>
         </div>
-
+        <div class="form-group">
+          <label class="form-label">変更後の話者名（出席者チップからワンタップ入力可能）</label>
+          <input type="text" id="renameNewSpeakerInput" class="form-input" placeholder="例：田中部長" />
+          <div id="renameAttendeeChips" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;"></div>
+        </div>
         <div class="form-group">
           <label class="form-label">適用範囲</label>
-          <select class="sidebar-select" id="renameScopeSelect" style="width:100%;">
+          <select id="renameScopeSelect" class="form-input">
             <option value="all">すべての発言</option>
             <option value="part">特定の録音パートのみ</option>
             <option value="range">発言番号の範囲指定</option>
           </select>
         </div>
-
-        <div class="form-group" id="renamePartSelectGroup" style="display:none;">
+        <div id="renamePartSelectGroup" class="form-group" style="display:none;">
           <label class="form-label">対象パート</label>
-          <select class="sidebar-select" id="renameTargetPartSelect" style="width:100%;"></select>
+          <select id="renameTargetPartSelect" class="form-input"></select>
         </div>
-
-        <div class="form-group" id="renameRangeGroup" style="display:none;">
-          <label class="form-label">発言番号の範囲（開始 〜 終了）</label>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <input type="number" class="sidebar-input" id="renameStartIdxInput" min="1" style="width:90px;" />
-            <span>〜</span>
-            <input type="number" class="sidebar-input" id="renameEndIdxInput" min="1" style="width:90px;" />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">変更後の話者名</label>
-          <input type="text" class="sidebar-input" id="renameNewSpeakerInput" style="width:100%;" placeholder="例：田中部長" />
-          <div id="renameAttendeeChips" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;"></div>
+        <div id="renameRangeGroup" style="display:none;gap:8px;align-items:center;">
+          <input type="number" id="renameStartIdxInput" class="form-input" min="1" value="1" />
+          <span>〜</span>
+          <input type="number" id="renameEndIdxInput" class="form-input" min="1" value="10" />
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-orange" id="executeSpeakerRenameBtn">一括置換を実行</button>
+        <button type="button" id="executeSpeakerRenameBtn" class="btn-orange">一括置換を実行</button>
       </div>
     </div>
   </div>
 
   <!-- ================= MODAL 4: SETTINGS, GLOSSARY & GOOGLE DRIVE ================= -->
-  <div class="modal-backdrop" id="settingsModal">
-    <div class="modal-card" style="max-width:780px;">
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:740px;">
       <div class="modal-header">
-        <h3>⚙ AI設定・専門用語辞書・Googleドライブ連携</h3>
-        <button type="button" class="mini-btn" id="closeSettingsBtn">✕</button>
+        <span>⚙ AI設定・専門用語辞書・Googleドライブ連携</span>
+        <button type="button" id="closeSettingsBtn" class="mini-btn">✕</button>
       </div>
       <div class="modal-body">
         <!-- Gemini API Key -->
         <div class="form-group">
-          <label class="form-label">🔑 Gemini API キー（この端末にのみ安全保存 / Driveへは送信しません）</label>
+          <label class="form-label">Gemini API キー（Google AI Studio）</label>
           <div style="display:flex;gap:6px;">
-            <input type="password" class="sidebar-input" id="geminiApiKeyInput" style="flex:1;" placeholder="AIzaSy..." />
-            <button type="button" class="btn-outline" id="verifyModelsBtn">モデル確認</button>
+            <input type="password" id="geminiApiKeyInput" class="form-input" placeholder="AIzaSy..." />
+            <button type="button" id="verifyModelsBtn" class="btn-outline">接続テスト</button>
           </div>
-          <div id="availableModelsInfoText" style="font-size:11px;color:var(--text-secondary);">
-            文字起こし・AI統合・議事録生成・資料からの用語抽出に使用します。
-          </div>
+          <span id="availableModelsInfoText" style="font-size:11px;color:var(--text-secondary);"></span>
         </div>
 
-        <!-- Structured Glossary & Multi-File Extraction -->
-        <div class="form-group" style="padding-top:8px;border-top:1px solid var(--border);">
+        <!-- Google Drive OAuth -->
+        <div style="border:1px solid var(--border-neutral);border-radius:8px;padding:10px;background:var(--bg-subtle);display:flex;flex-direction:column;gap:7px;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-            <label class="form-label">📖 高精度専門用語辞書（固有名詞・誤変換候補・適用フォルダ・置換モード）</label>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <input type="file" id="glossaryDocFileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.ods,.ppt,.pptx,.txt,.md,.csv,.tsv,.json" multiple style="display:none;" />
-              <button type="button" class="btn-outline" id="extractGlossaryFromDocBtn" title="PDF・Word・Excel・PowerPoint・テキスト資料から固有名詞や専門用語候補を一括抽出">📄 既存資料から一括抽出（PDF / Word / Excel / PPT / テキスト・複数可）</button>
-              <button type="button" class="mini-btn" id="addGlossaryEntryBtn">＋ 用語を追加</button>
+            <strong style="font-size:12px;">☁️ Googleドライブ自動同期（OAuth 2.0）</strong>
+            <div style="display:flex;gap:5px;">
+              <button type="button" id="googleSignInBtn" class="btn-orange">Googleでログイン</button>
+              <button type="button" id="googleSignOutBtn" class="btn-outline" style="display:none;">ログアウト</button>
+              <button type="button" id="pullSettingsDriveBtn" class="btn-outline">⬇ 設定読込</button>
+              <button type="button" id="syncSettingsDriveBtn" class="btn-outline">🔄 双方向同期</button>
             </div>
           </div>
+          <span id="googleAuthDetailText" style="font-size:11px;color:var(--text-secondary);">未ログイン（ログインすると端末間で履歴・設定・用語辞書を同期できます）</span>
+          <input type="text" id="oauthClientIdInput" class="form-input" style="font-size:11px;" placeholder="OAuth クライアントID" />
+        </div>
 
-          <div id="glossaryExtractStatusText" style="font-size:11px;color:var(--text-secondary);"></div>
+        <!-- Structured Glossary & Multi-Doc Extractor -->
+        <div style="border:1px solid var(--border-neutral);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:12.5px;">📖 専門用語・固有名詞辞書（資料からAI一括抽出対応）</strong>
+            <div style="display:flex;gap:5px;">
+              <button type="button" id="extractGlossaryFromDocBtn" class="btn-outline">📄 資料から用語を一括抽出</button>
+              <button type="button" id="addGlossaryEntryBtn" class="btn-orange">＋ 用語を追加</button>
+            </div>
+          </div>
+          <input type="file" id="glossaryDocFileInput" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.json,image/*" style="display:none;" />
+          <div id="glossaryExtractStatusText" style="font-size:11px;color:var(--primary-hover);"></div>
 
-          <!-- Extracted Candidates Review Box -->
-          <div id="extractedCandidatesBox" style="display:none;padding:8px 10px;background:var(--primary-light);border:1px solid var(--primary-border);border-radius:8px;flex-direction:column;gap:6px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-              <strong style="font-size:11.5px;color:var(--primary-hover);">✨ 抽出された用語候補（チェックした項目を辞書へ登録）</strong>
+          <!-- Extracted Candidates Box -->
+          <div id="extractedCandidatesBox" style="display:none;flex-direction:column;gap:6px;background:var(--primary-light);border:1px solid var(--primary-border);border-radius:8px;padding:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;">
+              <strong style="font-size:11.5px;color:var(--primary-hover);">抽出された用語候補（チェックして登録）</strong>
               <div style="display:flex;gap:4px;">
-                <button type="button" class="mini-btn" id="selectAllCandidatesBtn">全選択</button>
-                <button type="button" class="mini-btn" id="deselectAllCandidatesBtn">全解除</button>
+                <button type="button" id="selectAllCandidatesBtn" class="mini-btn">全選択</button>
+                <button type="button" id="deselectAllCandidatesBtn" class="mini-btn">全解除</button>
               </div>
             </div>
             <div id="extractedCandidatesList" style="display:flex;flex-direction:column;gap:4px;max-height:170px;overflow-y:auto;"></div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px dashed var(--primary-border);">
-              <input type="text" class="sidebar-input" id="candidateBatchScopeFolderInput" style="flex:1;min-width:160px;" placeholder="一括適用フォルダ（空欄なら全会議共通）" />
-              <button type="button" class="btn-orange" id="confirmCandidatesBtn">選択候補を辞書に追加</button>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input type="text" id="candidateBatchScopeFolderInput" class="sidebar-input" style="flex:1;" placeholder="適用フォルダ指定（空欄＝全会議共通）" />
+              <button type="button" id="confirmCandidatesBtn" class="btn-orange">選択した候補を辞書へ追加</button>
             </div>
           </div>
 
-          <div style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;">
+          <div class="glossary-table-wrap">
             <table class="glossary-table">
               <thead>
                 <tr>
-                  <th style="width:22%;">正式表記</th>
-                  <th style="width:16%;">よみ</th>
-                  <th style="width:24%;">誤変換例</th>
-                  <th style="width:18%;">適用フォルダ</th>
-                  <th style="width:14%;">適用方式</th>
-                  <th style="width:6%;">削除</th>
+                  <th>正式表記</th>
+                  <th>よみ</th>
+                  <th>誤変換例</th>
+                  <th>適用フォルダ</th>
+                  <th>補正方式</th>
+                  <th style="width:40px;">削除</th>
                 </tr>
               </thead>
               <tbody id="structuredGlossaryTbody"></tbody>
@@ -1659,57 +1912,37 @@
           </div>
         </div>
 
-        <!-- Registered Meeting Presets -->
-        <div class="form-group" style="padding-top:8px;border-top:1px solid var(--border);">
-          <label class="form-label">🗂 登録済み会議マスタ一覧（Drive同期対象）</label>
-          <div id="presetManageList" style="display:flex;flex-direction:column;gap:5px;max-height:140px;overflow-y:auto;"></div>
-        </div>
-
-        <!-- Google Drive OAuth & Sync -->
-        <div class="form-group" style="padding-top:8px;border-top:1px solid var(--border);">
-          <label class="form-label">☁️ Googleドライブ直接連携（OAuth クライアントID）</label>
-          <div style="display:flex;gap:6px;">
-            <input type="text" class="sidebar-input" id="oauthClientIdInput" style="flex:1;" />
-            <button type="button" class="btn-orange" id="googleSignInBtn">🔑 ログイン</button>
-            <button type="button" class="btn-outline" id="googleSignOutBtn" style="display:none;">ログアウト</button>
-          </div>
-          <div id="googleAuthDetailText" style="font-size:11px;color:var(--text-secondary);">
-            マイドライブ直下の「TT_VoiceNote AI」フォルダへ音声・議事録・設定マスタを保存します。
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
-            <button type="button" class="btn-outline" id="pullSettingsDriveBtn" style="flex:1;">⬇ Driveから最新設定を読込</button>
-            <button type="button" class="btn-outline" id="syncSettingsDriveBtn" style="flex:1;">🔄 Driveと設定を双方向同期</button>
-          </div>
+        <!-- Registered Presets List -->
+        <div class="form-group">
+          <label class="form-label">🗂 登録済み会議マスタ一覧</label>
+          <div id="presetManageList" style="display:flex;flex-direction:column;gap:5px;"></div>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-orange" id="saveSettingsBtn">変更を保存してDriveへ反映</button>
+        <button type="button" id="saveSettingsBtn" class="btn-orange">変更を保存してDriveへ反映</button>
       </div>
     </div>
   </div>
 
-  <!-- ================= MODAL 5: SYNC CONFLICT RESOLUTION ================= -->
-  <div class="modal-backdrop" id="conflictResolveModal">
-    <div class="modal-card" style="max-width:560px;">
+  <!-- ================= MODAL 5: CONFLICT RESOLUTION ================= -->
+  <div id="conflictResolveModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:540px;">
       <div class="modal-header">
-        <h3>⚠️ データ更新の競合解決</h3>
-        <button type="button" class="mini-btn" id="closeConflictModalBtn">✕</button>
+        <span>⚠️ データの更新競合が検出されました</span>
+        <button type="button" id="closeConflictModalBtn" class="mini-btn">✕</button>
       </div>
       <div class="modal-body">
-        <p style="font-size:12px;color:var(--text-secondary);">
-          端末内の編集データとクラウド（または別タブ）のデータで更新内容が競合しています。どちらを採用するか選択してください。
-        </p>
+        <p style="font-size:12px;color:var(--text-secondary);">端末内のデータと別タブ・Googleドライブのデータに差分があります。どちらを採用するか選択してください。</p>
         <div id="conflictItemsContainer" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-outline" id="resolveAllLocalBtn">すべて端末版を採用</button>
-        <button type="button" class="btn-orange" id="resolveAllRemoteBtn">すべて相手版を採用</button>
+        <button type="button" id="resolveAllLocalBtn" class="btn-outline">すべて端末版を採用</button>
+        <button type="button" id="resolveAllRemoteBtn" class="btn-orange">すべてドライブ/相手版を採用</button>
       </div>
     </div>
   </div>
 
-  <!-- Toast Container -->
-  <div class="toast-container" id="toastContainer"></div>
+  <div id="toastContainer" class="toast-container"></div>
   <script>
     // ================= CONSTANTS & CONFIG =================
     const STORAGE_KEY = 'tt_voicenote_memos_v3';
@@ -1727,8 +1960,8 @@
     const GEMINI_MODEL = 'gemini-3.5-flash';
     const GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
     const GEMINI_PRO_MODEL = 'gemini-2.5-pro';
-    const GEMINI_TIMEOUT_MS = 180000; // 180秒（文字起こし・AI解析用）
-    const DRIVE_TIMEOUT_MS = 900000;  // 15分（Google Drive大容量音声アップロード・同期用）
+    const GEMINI_TIMEOUT_MS = 180000;
+    const DRIVE_TIMEOUT_MS = 900000;
 
     // Google Drive Direct API Constants
     const DEFAULT_OAUTH_CLIENT_ID = '86335887518-g1b49d4o8j7084691032456789abcdef.apps.googleusercontent.com';
@@ -1808,12 +2041,12 @@
     const debouncedPersistTimers = new Map();
     const pendingConflictItems = [];
 
-    // Recording State (Isolated per recording session & independent parts)
+    // Recording State
     let isRecording = false;
     let isPaused = false;
     let recordingMemoId = null;
     let activeRecordingId = null;
-    let recordingMode = 'new'; // 'new' | 'append' | 'replace'
+    let recordingMode = 'new';
     let replaceRollbackSnapshot = null;
     let mediaRecorder = null;
     let rawMediaStream = null;
@@ -1828,7 +2061,7 @@
     let timerInterval = null;
     let wakeLock = null;
 
-    // Audio Visualizer (Read-only tap on raw stream)
+    // Audio Visualizer
     let audioCtx = null;
     let analyser = null;
     let animFrameId = null;
@@ -1852,7 +2085,7 @@
     const isSpeechApiSupported = ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
     const isAndroidDevice = /Android/i.test(navigator.userAgent || '');
 
-    // Background Jobs & Active Editing Locks
+    // Background Jobs
     const activeTranscriptionJobs = new Set();
     const activeMergeJobs = new Set();
     const activeSummaryJobs = new Set();
@@ -1878,7 +2111,6 @@
     const sidebarTargetLabel = document.getElementById('sidebarTargetLabel');
     const selectedCountLabel = document.getElementById('selectedCountLabel');
 
-    const topMemoTitleInput = document.getElementById('topMemoTitleInput');
     const panelMemoTitleInput = document.getElementById('panelMemoTitleInput');
     const toggleRecBtn = document.getElementById('toggleRecBtn');
     const pauseRecBtn = document.getElementById('pauseRecBtn');
@@ -1916,6 +2148,86 @@
     const modalFolderInput = document.getElementById('modalFolderInput');
     const modalFolderComboBtn = document.getElementById('modalFolderComboBtn');
     const modalFolderComboMenu = document.getElementById('modalFolderComboMenu');
+
+    // ================= AUDIO MIME TYPE NORMALIZATION (M4A / CALL RECORDING SAFE) =================
+    function inferAudioMimeTypeFromFilename(filename, rawType = '') {
+      const cleanType = String(rawType || '').split(';')[0].trim().toLowerCase();
+      const lowerName = String(filename || '').toLowerCase();
+
+      if (lowerName.endsWith('.m4a') || lowerName.endsWith('.mp4') || cleanType === 'audio/x-m4a' || cleanType === 'audio/m4a' || cleanType === 'video/mp4') {
+        return 'audio/mp4';
+      }
+      if (lowerName.endsWith('.mp3') || cleanType === 'audio/mp3') return 'audio/mpeg';
+      if (lowerName.endsWith('.wav') || cleanType === 'audio/x-wav') return 'audio/wav';
+      if (lowerName.endsWith('.ogg') || lowerName.endsWith('.oga')) return 'audio/ogg';
+      if (lowerName.endsWith('.aac')) return 'audio/aac';
+      if (lowerName.endsWith('.amr') || lowerName.endsWith('.3ga') || lowerName.endsWith('.3gp')) return 'audio/3gpp';
+      if (lowerName.endsWith('.flac')) return 'audio/flac';
+      if (lowerName.endsWith('.webm')) return 'audio/webm';
+      if (cleanType && cleanType.startsWith('audio/')) return cleanType;
+      return 'audio/mp4';
+    }
+
+    function normalizeAudioMimeForGemini(mimeType, filename = '') {
+      const inferred = inferAudioMimeTypeFromFilename(filename, mimeType);
+      const supportedByGemini = new Set([
+        'audio/wav',
+        'audio/mp3',
+        'audio/mpeg',
+        'audio/aiff',
+        'audio/aac',
+        'audio/ogg',
+        'audio/flac',
+        'audio/mp4',
+        'audio/webm',
+        'audio/3gpp'
+      ]);
+      return supportedByGemini.has(inferred) ? inferred : 'audio/mp4';
+    }
+
+    function getAudioDurationFastSafe(blob, fallbackSizeBytes = 0) {
+      return new Promise((resolve) => {
+        const fallbackSec = Math.max(10, Math.round((fallbackSizeBytes || blob?.size || 80000) / 8000));
+        let settled = false;
+        let tempUrl = null;
+        const tempAudio = document.createElement('audio');
+        tempAudio.preload = 'metadata';
+
+        const finish = (sec) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          tempAudio.onloadedmetadata = null;
+          tempAudio.onerror = null;
+          try {
+            tempAudio.removeAttribute('src');
+            tempAudio.load();
+          } catch (e) {}
+          if (tempUrl) {
+            try { URL.revokeObjectURL(tempUrl); } catch (e) {}
+          }
+          resolve(sec);
+        };
+
+        const timer = setTimeout(() => finish(fallbackSec), 3500);
+
+        try {
+          tempUrl = URL.createObjectURL(blob);
+          tempAudio.onloadedmetadata = () => {
+            const d = tempAudio.duration;
+            if (isFinite(d) && d > 0) {
+              finish(Math.max(1, Math.round(d)));
+            } else {
+              finish(fallbackSec);
+            }
+          };
+          tempAudio.onerror = () => finish(fallbackSec);
+          tempAudio.src = tempUrl;
+        } catch (e) {
+          finish(fallbackSec);
+        }
+      });
+    }
 
     // ================= MULTI-TAB LOCKS & HEARTBEAT =================
     function getActiveTabLocks() {
@@ -1970,7 +2282,7 @@
       }, 4000);
     }
 
-    // ================= TOMBSTONES PERSISTENCE (PREVENT DRIVE RESURRECTION) =================
+    // ================= TOMBSTONES PERSISTENCE =================
     function loadDeletedTombstones() {
       try {
         const raw = localStorage.getItem(TOMBSTONES_KEY);
@@ -2025,7 +2337,7 @@
     function initIndexedDB(forceUpgradeVersion = null) {
       return new Promise((resolve) => {
         if (!window.indexedDB) {
-          storageStatusBadge.textContent = '⚠️ IndexedDB非対応ブラウザ';
+          storageStatusBadge.textContent = '⚠️ DB非対応';
           storageStatusBadge.classList.add('error');
           resolve();
           return;
@@ -2033,7 +2345,7 @@
         let settled = false;
         const done = () => { if (!settled) { settled = true; resolve(); } };
         const timer = setTimeout(() => {
-          storageStatusBadge.textContent = '⚠️ IndexedDB応答遅延（メモリ動作）';
+          storageStatusBadge.textContent = '⚠️ DB応答遅延';
           done();
         }, 3000);
 
@@ -2071,7 +2383,7 @@
           };
           req.onerror = () => {
             clearTimeout(timer);
-            storageStatusBadge.textContent = '⚠️ IndexedDB利用不可（localStorage動作）';
+            storageStatusBadge.textContent = '⚠️ DB利用不可';
             storageStatusBadge.classList.add('error');
             done();
           };
@@ -2081,7 +2393,7 @@
           };
         } catch (e) {
           clearTimeout(timer);
-          storageStatusBadge.textContent = '⚠️ IndexedDB制限環境';
+          storageStatusBadge.textContent = '⚠️ DB制限環境';
           storageStatusBadge.classList.add('error');
           done();
         }
@@ -2204,14 +2516,14 @@
           }
         }
         storageStatusBadge.textContent = isPersisted
-          ? '💾 端末永続ストレージ保護済'
-          : '💾 端末IndexedDB保存中';
+          ? '💾 端末保護済'
+          : '💾 DB保存中';
       } catch (e) {
-        storageStatusBadge.textContent = '💾 端末IndexedDB保存中';
+        storageStatusBadge.textContent = '💾 DB保存中';
       }
     }
 
-    // ================= INDEXEDDB HELPERS (FAST PINPOINT GET) =================
+    // ================= INDEXEDDB HELPERS =================
     function idbUpsertMemoRecord(memo) {
       return new Promise((resolve, reject) => {
         if (!db) return resolve();
@@ -2350,21 +2662,6 @@
       });
     }
 
-    function idbGetLiveChunksByRecording(recordingId) {
-      return new Promise((resolve) => {
-        if (!db) return resolve([]);
-        const tx = db.transaction('liveChunks', 'readonly');
-        const idx = tx.objectStore('liveChunks').index('recordingId');
-        const req = idx.getAll(recordingId);
-        req.onsuccess = () => {
-          const list = req.result || [];
-          list.sort((a, b) => a.seq - b.seq);
-          resolve(list);
-        };
-        req.onerror = () => resolve([]);
-      });
-    }
-
     function idbGetAllOrphanLiveChunks() {
       return new Promise((resolve) => {
         if (!db) return resolve([]);
@@ -2390,7 +2687,7 @@
       });
     }
 
-    // ================= SCHEMA NORMALIZATION & PERSISTENCE (WITH DEBOUNCE & REVISIONS) =================
+    // ================= SCHEMA NORMALIZATION & PERSISTENCE =================
     function normalizeUtteranceItem(u, idx = 0) {
       const text = String(u?.text || '').trim();
       const speaker = String(u?.speaker || '話者 1').trim();
@@ -2653,7 +2950,6 @@
       } catch (e) {}
     }
 
-    // 800msデバウンス保存＋世代管理
     function scheduleDebouncedPersist(memoId, delayMs = 800) {
       if (!memoId) return;
       if (debouncedPersistTimers.has(memoId)) {
@@ -2826,7 +3122,7 @@
       return out;
     }
 
-    // ================= CRASH RECOVERY (ACTIVE-TAB LOCK AWARE) =================
+    // ================= CRASH RECOVERY =================
     async function checkAndOfferCrashRecovery() {
       const allChunks = await idbGetAllOrphanLiveChunks();
       if (allChunks.length === 0) return;
@@ -2932,7 +3228,7 @@
 
       pendingRecoveryRecording = null;
       document.getElementById('recoveryBanner').style.display = 'none';
-      showToast('中断された録音音声を独立パートとして復元・保存しました');
+      showToast('中断された録音音声を復元・保存しました');
     };
 
     document.getElementById('discardRecoveryBtn').onclick = async () => {
@@ -3008,8 +3304,7 @@
     }
 
     function syncTitleInputs(title) {
-      topMemoTitleInput.value = title;
-      panelMemoTitleInput.value = title;
+      if (panelMemoTitleInput) panelMemoTitleInput.value = title;
     }
 
     function syncMeetingMetaStrip(memo) {
@@ -3020,7 +3315,7 @@
       const policyLine = document.getElementById('metaPolicyLine');
       const policyEl = document.getElementById('metaPolicyDisplay');
 
-      folderEl.textContent = `📁 フォルダ: ${memo.folder || '未分類'}`;
+      folderEl.textContent = `📁 ${memo.folder || '未分類'}`;
 
       const groups = (memo.attendeeGroups || []).filter(g => g.groupName || g.members);
       if (groups.length === 0) {
@@ -3085,7 +3380,7 @@
               if (driveBlob && driveBlob.size > 0) {
                 const recId = pSpec.recordingId || ('rec_drive_' + Date.now() + '_' + idx);
                 const fname = pSpec.driveFileName || pSpec.filename || `${sanitizeFilename(memo.title)}_part${idx + 1}.webm`;
-                const mime = driveBlob.type || pSpec.mimeType || 'audio/webm';
+                const mime = inferAudioMimeTypeFromFilename(fname, driveBlob.type || pSpec.mimeType);
                 await idbSaveAudioFile(recId, memo.id, driveBlob, fname, mime, {
                   partIndex: idx,
                   offsetSec: pSpec.offsetSec || 0,
@@ -3109,7 +3404,7 @@
             if (driveBlob && driveBlob.size > 0) {
               const recId = memo.currentRecordingId || ('rec_drive_' + Date.now());
               const fname = memo.driveAudioFileName || `${sanitizeFilename(memo.title)}.webm`;
-              const mime = driveBlob.type || memo.audioMimeType || 'audio/webm';
+              const mime = inferAudioMimeTypeFromFilename(fname, driveBlob.type || memo.audioMimeType);
               await idbSaveAudioFile(recId, memo.id, driveBlob, fname, mime, {
                 partIndex: 0,
                 offsetSec: 0,
@@ -3142,17 +3437,22 @@
 
       if (records.length > 0 && currentMemoId === memo.id) {
         activeDisplayAudioMemoId = memo.id;
-        activeDisplayAudioParts = records.map((rec, idx) => ({
-          partId: rec.recordingId,
-          recordingId: rec.recordingId,
-          partIndex: idx,
-          offsetSec: Number(rec.offsetSec) || 0,
-          durationSec: Number(rec.durationSec) || 0,
-          filename: rec.filename || `${sanitizeFilename(memo.title)}_part${idx + 1}.webm`,
-          mimeType: rec.mimeType || rec.blob.type || 'audio/webm',
-          blob: rec.blob,
-          url: URL.createObjectURL(rec.blob)
-        }));
+        activeDisplayAudioParts = records.map((rec, idx) => {
+          const fname = rec.filename || `${sanitizeFilename(memo.title)}_part${idx + 1}.m4a`;
+          const mime = inferAudioMimeTypeFromFilename(fname, rec.mimeType || rec.blob.type);
+          const typedBlob = rec.blob.type ? rec.blob : new Blob([rec.blob], { type: mime });
+          return {
+            partId: rec.recordingId,
+            recordingId: rec.recordingId,
+            partIndex: idx,
+            offsetSec: Number(rec.offsetSec) || 0,
+            durationSec: Number(rec.durationSec) || 0,
+            filename: fname,
+            mimeType: mime,
+            blob: typedBlob,
+            url: URL.createObjectURL(typedBlob)
+          };
+        });
         playAudioPartIndex(0, false);
         renderAudioPartsBar();
       }
@@ -3183,7 +3483,7 @@
       }
       bar.style.display = 'flex';
       const totalBytes = activeDisplayAudioParts.reduce((a, p) => a + (p.blob?.size || 0), 0);
-      sumText.textContent = `独立パート管理: 全 ${activeDisplayAudioParts.length} パート（合計 ${formatBytes(totalBytes)} / 連続再生対応）`;
+      sumText.textContent = `パート管理: 全 ${activeDisplayAudioParts.length} パート（${formatBytes(totalBytes)}）`;
       btnList.innerHTML = '';
       activeDisplayAudioParts.forEach((p, idx) => {
         const b = document.createElement('button');
@@ -3213,20 +3513,21 @@
         ? '<span class="spinner"></span> 解析中...'
         : '文字起こし';
     }
+
     // ================= SCREEN WAKE LOCK =================
     async function acquireWakeLock() {
       try {
         if ('wakeLock' in navigator) {
           wakeLock = await navigator.wakeLock.request('screen');
-          wakeLockBadge.textContent = 'スリープ防止: 有効';
+          wakeLockBadge.textContent = '🔆 スリープ防止: 有効';
           wakeLockBadge.classList.add('active');
           wakeLock.addEventListener('release', () => {
-            wakeLockBadge.textContent = 'スリープ防止: 待機中';
+            wakeLockBadge.textContent = '🔆 スリープ防止: 待機';
             wakeLockBadge.classList.remove('active');
           });
         }
       } catch (e) {
-        wakeLockBadge.textContent = 'スリープ防止: 制限中';
+        wakeLockBadge.textContent = '🔆 スリープ防止: 制限';
       }
     }
 
@@ -3235,7 +3536,7 @@
         try { wakeLock.release(); } catch (e) {}
         wakeLock = null;
       }
-      wakeLockBadge.textContent = 'スリープ防止: 待機中';
+      wakeLockBadge.textContent = '🔆 スリープ防止: 待機';
       wakeLockBadge.classList.remove('active');
     }
 
@@ -3378,7 +3679,7 @@
         }
       };
 
-      mediaRecorder.start(1000); // 1秒ごとにIndexedDBへ逐次退避（クラッシュ耐性）
+      mediaRecorder.start(1000);
       startVisualizer(rawMediaStream);
       await acquireWakeLock();
 
@@ -3579,13 +3880,13 @@
           if (!isRecording) return;
           animFrameId = requestAnimationFrame(draw);
           if (isPaused) {
-            waveBars.forEach(b => { b.style.height = '2px'; b.classList.remove('active'); });
+            waveBars.forEach(b => { b.style.height = '3px'; b.classList.remove('active'); });
             return;
           }
           analyser.getByteFrequencyData(dataArray);
           waveBars.forEach((bar, i) => {
             const val = dataArray[i % dataArray.length] || 0;
-            const h = Math.max(2, Math.min(18, Math.round((val / 255) * 18)));
+            const h = Math.max(3, Math.min(16, Math.round((val / 255) * 16)));
             bar.style.height = h + 'px';
             if (h > 4) bar.classList.add('active');
             else bar.classList.remove('active');
@@ -3604,7 +3905,7 @@
         try { audioCtx.close(); } catch (e) {}
         audioCtx = null;
       }
-      waveBars.forEach(b => { b.style.height = '2px'; b.classList.remove('active'); });
+      waveBars.forEach(b => { b.style.height = '3px'; b.classList.remove('active'); });
     }
 
     // ================= REALTIME SPEECH RECOGNITION =================
@@ -3727,10 +4028,11 @@
       if (!settings.geminiApiKey || !blob || blob.size < 1000) return '';
       const base64 = await blobToBase64(blob);
       const memo = getMemoById(recordingMemoId || currentMemoId);
+      const mime = normalizeAudioMimeForGemini(blob.type, memo?.audioFilename || '');
       const prompt = `音声の内容を日本語で正確に文字起こししてください。挨拶や説明は不要で、発話テキストのみを返してください。${getGlossaryInstruction(memo)}`;
       const res = await callGeminiGenerateContent(activeGeminiModel || GEMINI_FALLBACK_MODEL, [{
         parts: [
-          { inlineData: { mimeType: blob.type || 'audio/webm', data: base64 } },
+          { inlineData: { mimeType: mime, data: base64 } },
           { text: prompt }
         ]
       }]);
@@ -3742,7 +4044,6 @@
       const memo = getCurrentMemo();
       if (!memo) return;
 
-      // 1. Realtime List
       const rtList = memo.realtimeTranscripts || [];
       realtimeEmptyHint.style.display = rtList.length === 0 ? 'block' : 'none';
       realtimeListEl.innerHTML = '';
@@ -3750,7 +4051,6 @@
         realtimeListEl.appendChild(buildUtteranceCardElement(memo, 'realtime', u, idx));
       });
 
-      // 2. Post-recording List
       const postList = memo.postTranscripts || [];
       postEmptyHint.style.display = postList.length === 0 ? 'block' : 'none';
       postListEl.innerHTML = '';
@@ -3981,8 +4281,8 @@
           memo.transcriptVersions = memo.transcriptVersions.slice(0, 5);
         }
 
-        const selectedMode = postModelSelect.value; // 'hybrid' | 'gemini-2.5-pro' | 'gemini-3.5-flash'
-        const proTargetModel = (typeof discoveredProModel !== 'undefined' && discoveredProModel) ? discoveredProModel : GEMINI_PRO_MODEL;
+        const selectedMode = postModelSelect.value;
+        const proTargetModel = discoveredProModel || GEMINI_PRO_MODEL;
         const baseModel = selectedMode === 'gemini-2.5-pro' ? proTargetModel : (activeGeminiModel || GEMINI_MODEL);
 
         const chunkPlan = [];
@@ -3991,7 +4291,9 @@
 
         for (let pIdx = 0; pIdx < activeDisplayAudioParts.length; pIdx++) {
           const part = activeDisplayAudioParts[pIdx];
-          const decoded = await decodeAudioBlobSafely(part.blob);
+          // 12MB超のM4A等はモバイルでのWAVデコードOOMを防ぐため、Files APIへそのまま1パートとして送信
+          const canDecodeSafely = part.blob.size <= 14 * 1024 * 1024;
+          const decoded = canDecodeSafely ? await decodeAudioBlobSafely(part.blob) : null;
           const actualDur = decoded ? decoded.duration : Math.max(1, part.durationSec || 60);
 
           if (!decoded || actualDur <= CHUNK_SEC + 15) {
@@ -4003,6 +4305,7 @@
               localStartSec: 0,
               localEndSec: actualDur,
               blob: part.blob,
+              filename: part.filename,
               decodedBuffer: decoded,
               status: 'pending'
             });
@@ -4020,6 +4323,7 @@
                 localStartSec: rawStart,
                 localEndSec: rawEnd,
                 blob: null,
+                filename: part.filename,
                 decodedBuffer: decoded,
                 status: 'pending'
               });
@@ -4083,18 +4387,19 @@
               baseModel,
               item.globalStartSec,
               item.partIndex,
-              previousSpeakersContext
+              previousSpeakersContext,
+              item.filename
             );
 
             let finalUtterances = rawUtterances;
             let proReanalyzed = false;
-            if (selectedMode === 'hybrid' && rawUtterances.length > 0) {
+            if (selectedMode === 'hybrid' && rawUtterances.length > 0 && chunkBlob.size <= 14 * 1024 * 1024) {
               const needsPro = rawUtterances.some(u =>
                 u.uncertain || /[0-9０-９]+(億|万|円|%|％|件|名|月|日|時)/.test(u.text)
               );
               if (needsPro) {
                 try {
-                  finalUtterances = await refineUtterancesWithProModel(chunkBlob, memo, rawUtterances, item.globalStartSec, item.partIndex);
+                  finalUtterances = await refineUtterancesWithProModel(chunkBlob, memo, rawUtterances, item.filename);
                   proReanalyzed = true;
                 } catch (e) {}
               }
@@ -4112,6 +4417,7 @@
           } catch (chunkErr) {
             console.error('チャンク解析エラー:', chunkErr);
             stateEntry.status = 'failed';
+            showToast('⚠️ 文字起こしエラー: ' + chunkErr.message);
           }
           renderChunkStatusPanel(memo);
         }
@@ -4140,40 +4446,44 @@
           renderTranscriptVersionBar(memo);
           updateDerivedStaleBadges(memo);
         }
-        showToast(`文字起こしが完了しました（全 ${combined.length} 発言）`);
+        if (combined.length > 0) {
+          showToast(`文字起こしが完了しました（全 ${combined.length} 発言）`);
+        }
       } finally {
         activeTranscriptionJobs.delete(memo.id);
         syncAudioBarState();
       }
     }
 
-    async function transcribeAudioChunkWithGemini(blob, memo, modelName, globalStartSec, partIndex, prevSpeakers) {
+    async function transcribeAudioChunkWithGemini(blob, memo, modelName, globalStartSec, partIndex, prevSpeakers, filename = '') {
       const attendeesText = formatAttendeeGroupsAsText(memo);
       const glossaryText = getGlossaryInstruction(memo);
-      const prompt = `あなたは高精度な日本語会議文字起こしエキスパートです。添付された音声を聞き取り、話者分離されたJSON配列のみを出力してください。
+      const normalizedMime = normalizeAudioMimeForGemini(blob.type, filename || memo?.audioFilename || '');
 
-【会議コンテキスト】
-・会議名: ${memo.title}
+      const prompt = `あなたは高精度な日本語会議・通話文字起こしエキスパートです。添付された音声を聞き取り、話者分離されたJSON配列のみを出力してください。
+
+【コンテキスト】
+・タイトル: ${memo.title}
 ・フォルダ: ${memo.folder || '未分類'}
 ・出席者情報: ${attendeesText}
-・会議情報: ${memo.meetingInfo || '特になし'}
+・前提情報: ${memo.meetingInfo || '特になし'}
 ${prevSpeakers ? `・直前パートまでの話者ラベル: ${prevSpeakers}（同一人物は同じ話者名を維持）` : ''}
 ${glossaryText}
 
 【出力ルール】
 1. 出力は純粋なJSON配列のみ（Markdownコードブロック不要）。
 2. 各要素は {"speaker": "話者名または話者 1", "startSec": 開始秒数(数値), "endSec": 終了秒数(数値), "text": "発話内容", "uncertain": true/false} の形式。
-3. 出席者名と声質・文脈が一致する場合は実名（例：田中部長）、特定できない場合は「話者 1」「話者 2」を使用。
-4. 相槌（えー、あのー等）は文脈を損なわない範囲で自然に整え、金額・日付・固有名詞・技術用語は一字一句正確に記述する。
+3. 出席者名と声質・文脈が一致する場合は実名（例：田中部長）、通話相手や特定できない話者は「話者 1」「話者 2」を使用。
+4. 相槌は文脈を損なわない範囲で自然に整え、金額・日付・固有名詞・技術用語は一字一句正確に記述する。
 5. 音声が不明瞭で自信が低い箇所は "uncertain": true に設定する。`;
 
       let contentPart;
-      if (blob.size > 15 * 1024 * 1024) {
-        const fileUri = await uploadBlobToGeminiFilesApi(blob);
-        contentPart = { fileData: { mimeType: blob.type || 'audio/wav', fileUri } };
+      if (blob.size > 12 * 1024 * 1024) {
+        const fileUri = await uploadBlobToGeminiFilesApi(blob, normalizedMime);
+        contentPart = { fileData: { mimeType: normalizedMime, fileUri } };
       } else {
         const b64 = await blobToBase64(blob);
-        contentPart = { inlineData: { mimeType: blob.type || 'audio/wav', data: b64 } };
+        contentPart = { inlineData: { mimeType: normalizedMime, data: b64 } };
       }
 
       const rawText = await callGeminiGenerateContent(modelName, [{
@@ -4196,9 +4506,10 @@ ${glossaryText}
       }).filter(u => u.text);
     }
 
-    async function refineUtterancesWithProModel(blob, memo, baseUtterances, globalStartSec, partIndex) {
+    async function refineUtterancesWithProModel(blob, memo, baseUtterances, filename = '') {
       const b64 = await blobToBase64(blob);
-      const proTargetModel = (typeof discoveredProModel !== 'undefined' && discoveredProModel) ? discoveredProModel : GEMINI_PRO_MODEL;
+      const normalizedMime = normalizeAudioMimeForGemini(blob.type, filename || memo?.audioFilename || '');
+      const proTargetModel = discoveredProModel || GEMINI_PRO_MODEL;
       const prompt = `以下の一次文字起こし結果を、添付音声と照合して重要数値・固有名詞・不明瞭箇所のみ高精度に校正してください。
 一次結果JSON:
 ${JSON.stringify(baseUtterances.map((u, i) => ({ idx: i, speaker: u.speaker, text: u.text, uncertain: u.uncertain })))}
@@ -4207,7 +4518,7 @@ ${getGlossaryInstruction(memo)}
 
       const raw = await callGeminiGenerateContent(proTargetModel, [{
         parts: [
-          { inlineData: { mimeType: blob.type || 'audio/wav', data: b64 } },
+          { inlineData: { mimeType: normalizedMime, data: b64 } },
           { text: prompt }
         ]
       }], { responseMimeType: 'application/json' });
@@ -4401,6 +4712,7 @@ ${getGlossaryInstruction(memo)}
       new Uint8Array(wavBuffer, 44).set(new Uint8Array(pcm.buffer));
       return new Blob([wavBuffer], { type: 'audio/wav' });
     }
+
     // ================= TAB 3: AI MERGE & TIMESTAMP COMPARISON =================
     function renderTimestampCompareList(memo) {
       if (!compareListContainer || !compareCountLabel) return;
@@ -4835,7 +5147,20 @@ ${sourceText}`;
       });
       if (!upResp.ok) throw new Error(`Gemini Files API アップロード失敗 (${upResp.status})`);
       const meta = await upResp.json();
-      return meta.file.uri;
+      const fileObj = meta.file;
+
+      if (fileObj?.name && fileObj?.state === 'PROCESSING') {
+        for (let attempt = 0; attempt < 15; attempt++) {
+          await new Promise(r => setTimeout(r, 1500));
+          const checkResp = await fetch(`${GEMINI_BASE_URL}/${fileObj.name}?key=${encodeURIComponent(apiKey)}`);
+          if (checkResp.ok) {
+            const stateJson = await checkResp.json();
+            if (stateJson.state === 'ACTIVE') break;
+            if (stateJson.state === 'FAILED') throw new Error('Gemini側での音声ファイル処理に失敗しました');
+          }
+        }
+      }
+      return fileObj.uri;
     }
 
     async function verifyAvailableGeminiModels() {
@@ -4888,7 +5213,6 @@ ${sourceText}`;
         return { mode: 'text', text: extractedText.slice(0, 65000) };
       }
 
-      // スキャンPDF等で文字情報がない場合はページを画像化してOCR解析へ回す（最大12ページ）
       const maxImgPages = Math.min(totalPages, 12);
       const imageParts = [];
       for (let p = 1; p <= maxImgPages; p++) {
@@ -4917,7 +5241,7 @@ ${sourceText}`;
 
     async function extractTextFromDocxFile(file) {
       if (!window.JSZip) {
-        throw new Error('JSZipライブラリが読み込まれていません（ネットワーク接続を確認してください）');
+        throw new Error('JSZipライブラリが読み込まれていません');
       }
       const zip = await JSZip.loadAsync(await file.arrayBuffer());
       const targetXmlFiles = Object.keys(zip.files)
@@ -4951,7 +5275,7 @@ ${sourceText}`;
 
     async function extractTextFromExcelFile(file) {
       if (!window.XLSX) {
-        throw new Error('SheetJS(Excel)ライブラリが読み込まれていません（ネットワーク接続を確認してください）');
+        throw new Error('SheetJS(Excel)ライブラリが読み込まれていません');
       }
       const arrayBuffer = await file.arrayBuffer();
       const workbook = XLSX.read(arrayBuffer, { type: 'array' });
@@ -4975,7 +5299,7 @@ ${sourceText}`;
 
     async function extractTextFromPptxFile(file) {
       if (!window.JSZip) {
-        throw new Error('JSZipライブラリが読み込まれていません（ネットワーク接続を確認してください）');
+        throw new Error('JSZipライブラリが読み込まれていません');
       }
       const zip = await JSZip.loadAsync(await file.arrayBuffer());
       const slideFiles = Object.keys(zip.files)
@@ -5006,7 +5330,6 @@ ${sourceText}`;
           if (line) lines.push(line);
         });
 
-        // 発表者ノートがあれば併せて抽出
         const notePath = `ppt/notesSlides/notesSlide${slideNum}.xml`;
         if (zip.files[notePath]) {
           const noteXml = await zip.files[notePath].async('string');
@@ -5052,7 +5375,6 @@ ${sourceText}`;
       return out.slice(0, 50000);
     }
 
-    // ★ 複数資料からの専門用語・固有名詞候補一括抽出＆重複統合（PDF / Word / Excel / PPT / テキスト完全対応）
     let extractedGlossaryCandidates = [];
 
     async function extractGlossaryFromMultipleDocuments(fileList) {
@@ -5372,8 +5694,8 @@ ${sourceText}`;
         card.className = 'att-group-card';
         card.innerHTML = `
           <div class="att-group-header">
-            <input type="text" class="sidebar-input" style="width:120px;font-weight:700;" value="${escapeHtml(grp.groupName)}" placeholder="グループ名(例:当社)" />
-            <input type="text" class="sidebar-input" style="flex:1;" value="${escapeHtml(grp.members)}" placeholder="メンバー名（カンマ区切り：田中, 佐藤）" />
+            <input type="text" class="sidebar-input" style="width:110px;font-weight:700;" value="${escapeHtml(grp.groupName)}" placeholder="グループ名" />
+            <input type="text" class="sidebar-input" style="flex:1;" value="${escapeHtml(grp.members)}" placeholder="メンバー名（田中, 佐藤）" />
             <button type="button" class="mini-btn" style="color:var(--danger);">削除</button>
           </div>
         `;
@@ -5566,7 +5888,7 @@ ${sourceText}`;
 
       const clientId = (document.getElementById('oauthClientIdInput')?.value || settings.gasUrl || DEFAULT_OAUTH_CLIENT_ID).trim();
       if (!window.google || !google.accounts || !google.accounts.oauth2) {
-        return Promise.reject(new Error('Google認証ライブラリが読み込まれていません（ネットワーク接続を確認してください）'));
+        return Promise.reject(new Error('Google認証ライブラリが読み込まれていません'));
       }
 
       authInFlightPromise = new Promise((resolve, reject) => {
@@ -5691,7 +6013,7 @@ ${sourceText}`;
     }
 
     async function uploadBinaryBlobToDrive(folderId, existingFileId, fileName, blob) {
-      const mimeType = blob.type || 'audio/webm';
+      const mimeType = inferAudioMimeTypeFromFilename(fileName, blob.type);
       const metadata = { name: fileName, mimeType };
       if (!existingFileId) metadata.parents = [folderId];
 
@@ -5742,7 +6064,8 @@ ${sourceText}`;
           const hash = await computeBlobHash(part.blob);
           if (spec.driveFileId && spec.uploadedHash === hash) continue;
 
-          const ext = (part.mimeType || '').includes('mp4') ? 'm4a' : 'webm';
+          const origExtMatch = (part.filename || '').match(/\.([a-z0-9]+)$/i);
+          const ext = origExtMatch ? origExtMatch[1].toLowerCase() : ((part.mimeType || '').includes('mp4') ? 'm4a' : 'webm');
           const suffix = activeDisplayAudioParts.length > 1 ? `_part${i + 1}` : '';
           const fname = `${sanitizeFilename(memo.title)}${suffix}.${ext}`;
 
@@ -6012,7 +6335,7 @@ ${sourceText}`;
       renderSidebar();
     }
 
-    // ================= SIDEBAR, FILTER, EXPORT & IMPORT =================
+    // ================= SIDEBAR, FILTER, EXPORT & M4A AUDIO IMPORT =================
     function refreshFilterOptions() {
       const prev = folderFilterSelect.value;
       const names = getAllKnownFolderNames();
@@ -6175,54 +6498,73 @@ ${rtLines || '（記録なし）'}
       activeDisplayAudioParts.forEach((p, idx) => {
         const a = document.createElement('a');
         a.href = p.url;
-        a.download = p.filename || `audio_part${idx + 1}.webm`;
+        a.download = p.filename || `audio_part${idx + 1}.m4a`;
         a.click();
       });
       showToast('音声ファイルを端末にダウンロードしました');
     }
 
+    // ★ 通話録音M4A等の外部音声ファイル高速・確実インポート処理
     async function importExternalAudioFile(file) {
       if (!file) return;
       if (isRecording) {
         showToast('録音中は音声ファイルを取り込めません');
         return;
       }
-      const memo = await createNewMemo(true);
-      const recId = 'rec_import_' + Date.now();
-      const mimeType = file.type || 'audio/webm';
-      const decoded = await decodeAudioBlobSafely(file);
-      const durSec = decoded ? Math.max(1, Math.round(decoded.duration)) : 60;
 
-      await idbSaveAudioFile(recId, memo.id, file, file.name, mimeType, {
-        partIndex: 0,
-        offsetSec: 0,
-        durationSec: durSec
-      });
+      const importBtn = document.getElementById('importAudioBtn');
+      if (importBtn) importBtn.disabled = true;
+      showToast(`📂 音声ファイル「${file.name}」を読み込み中...`);
 
-      memo.title = file.name.replace(/\.[^.]+$/, '') || memo.title;
-      memo.currentRecordingId = recId;
-      memo.audioParts = [{
-        recordingId: recId,
-        partIndex: 0,
-        offsetSec: 0,
-        durationSec: durSec,
-        filename: file.name,
-        mimeType,
-        size: file.size,
-        driveFileId: null,
-        driveFileName: null,
-        uploadedHash: ''
-      }];
-      memo.hasLocalAudio = true;
-      memo.audioFilename = file.name;
-      memo.audioMimeType = mimeType;
-      memo.audioSizeBytes = file.size;
-      memo.durationSec = durSec;
+      try {
+        if (!file.size || file.size === 0) {
+          throw new Error('選択された音声ファイルが空（0バイト）です');
+        }
 
-      await persistMemoById(memo.id);
-      await selectMemo(memo.id);
-      switchTab('postTab');
-      showToast(`音声ファイル「${file.name}」を読み込みました。「文字起こし」ボタンで解析できます`);
+        const memo = await createNewMemo(true);
+        const recId = 'rec_import_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+        const mimeType = inferAudioMimeTypeFromFilename(file.name, file.type);
+        const typedBlob = file.type ? file : new Blob([file], { type: mimeType });
+
+        // decodeAudioDataによるモバイルハング・OOMを回避し、高速に再生時間を取得
+        const durSec = await getAudioDurationFastSafe(typedBlob, file.size);
+
+        await idbSaveAudioFile(recId, memo.id, typedBlob, file.name, mimeType, {
+          partIndex: 0,
+          offsetSec: 0,
+          durationSec: durSec
+        });
+
+        memo.title = file.name.replace(/\.[^.]+$/, '') || memo.title;
+        memo.currentRecordingId = recId;
+        memo.audioParts = [{
+          recordingId: recId,
+          partIndex: 0,
+          offsetSec: 0,
+          durationSec: durSec,
+          filename: file.name,
+          mimeType,
+          size: file.size,
+          driveFileId: null,
+          driveFileName: null,
+          uploadedHash: ''
+        }];
+        memo.hasLocalAudio = true;
+        memo.audioFilename = file.name;
+        memo.audioMimeType = mimeType;
+        memo.audioSizeBytes = file.size;
+        memo.durationSec = durSec;
+
+        await persistMemoById(memo.id);
+        await selectMemo(memo.id);
+        switchTab('postTab');
+        showToast(`✅ 「${file.name}」（${formatBytes(file.size)}）を読み込みました。「文字起こし」ボタンで開始できます`);
+      } catch (err) {
+        console.error('音声ファイル読込エラー:', err);
+        showToast('⚠️ 音声ファイルの読み込みに失敗しました: ' + err.message);
+      } finally {
+        if (importBtn) importBtn.disabled = false;
+      }
     }
 
     // ================= TAB SWITCHING & UTILITIES =================
@@ -6429,17 +6771,14 @@ ${rtLines || '（記録なし）'}
         showToast('削除しました');
       };
 
-      // Title Sync (Top <-> Panel)
-      const onTitleChange = (val) => {
+      // Title input
+      panelMemoTitleInput.oninput = () => {
         const memo = getCurrentMemo();
         if (!memo) return;
-        memo.title = val.trim() || formatDefaultMeetingTitle(new Date(memo.createdAt), memo.folder);
-        syncTitleInputs(memo.title);
+        memo.title = panelMemoTitleInput.value.trim() || formatDefaultMeetingTitle(new Date(memo.createdAt), memo.folder);
         scheduleDebouncedPersist(memo.id, 600);
         renderSidebar();
       };
-      topMemoTitleInput.oninput = () => onTitleChange(topMemoTitleInput.value);
-      panelMemoTitleInput.oninput = () => onTitleChange(panelMemoTitleInput.value);
 
       // Recording Controls & 3-Choice Modal
       toggleRecBtn.onclick = handleToggleRecordingClick;
@@ -6458,10 +6797,17 @@ ${rtLines || '（記録なし）'}
       // Audio Export / Import / Drive
       downloadAudioBtn.onclick = downloadCurrentAudioFiles;
       uploadAudioDriveBtn.onclick = uploadCurrentAudioToDrive;
-      document.getElementById('importAudioBtn').onclick = () => document.getElementById('audioFileInput').click();
-      document.getElementById('audioFileInput').onchange = (e) => {
-        if (e.target.files?.[0]) importExternalAudioFile(e.target.files[0]);
-        e.target.value = '';
+      const audioFileInputEl = document.getElementById('audioFileInput');
+      document.getElementById('importAudioBtn').onclick = () => {
+        audioFileInputEl.value = '';
+        audioFileInputEl.click();
+      };
+      audioFileInputEl.onchange = async (e) => {
+        const picked = e.target.files && e.target.files[0];
+        if (picked) {
+          await importExternalAudioFile(picked);
+        }
+        audioFileInputEl.value = '';
       };
       document.getElementById('exportMdBtn').onclick = exportCurrentMemoMarkdown;
 
