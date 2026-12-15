@@ -2184,6 +2184,9 @@
     let activeRecordingId = null;
     let recordingMode = 'new';
     let replaceRollbackSnapshot = null;
+    // 録音処理の状態: idle → starting → recording ⇄ paused → stopping → saving → idle
+    let recState = 'idle';
+    let replaceWorkingRealtime = [];
     let mediaRecorder = null;
     let rawMediaStream = null;
     let recordingMimeType = 'audio/webm';
@@ -2500,6 +2503,19 @@
       return db;
     }
 
+    function ttCreateMissingStores(idb) {
+      if (!idb.objectStoreNames.contains('memos')) {
+        idb.createObjectStore('memos', { keyPath: 'id' });
+      }
+      if (!idb.objectStoreNames.contains('audioFiles')) {
+        idb.createObjectStore('audioFiles', { keyPath: 'recordingId' });
+      }
+      if (!idb.objectStoreNames.contains('liveChunks')) {
+        const store = idb.createObjectStore('liveChunks', { keyPath: 'id' });
+        store.createIndex('recordingId', 'recordingId', { unique: false });
+      }
+    }
+
     function initIndexedDB(forceUpgradeVersion = null) {
       return new Promise((resolve) => {
         if (!window.indexedDB) {
@@ -2512,23 +2528,16 @@
         const timer = setTimeout(() => {
           storageStatusBadge.textContent = '💾 メモリ併用';
           done();
-        }, 4000);
+        }, 6000);
 
         try {
-          const targetVersion = forceUpgradeVersion || IDB_VERSION;
-          const req = indexedDB.open(IDB_NAME, targetVersion);
+          // バージョンを指定せずに開く＝既存DBが何バージョンでも VersionError にならない。
+          // 不足ストアがある場合のみ「現行バージョン+1」で開き直して追加する（下位バージョンは指定しない）。
+          const req = forceUpgradeVersion
+            ? indexedDB.open(IDB_NAME, forceUpgradeVersion)
+            : indexedDB.open(IDB_NAME);
           req.onupgradeneeded = (e) => {
-            const idb = e.target.result;
-            if (!idb.objectStoreNames.contains('memos')) {
-              idb.createObjectStore('memos', { keyPath: 'id' });
-            }
-            if (!idb.objectStoreNames.contains('audioFiles')) {
-              idb.createObjectStore('audioFiles', { keyPath: 'recordingId' });
-            }
-            if (!idb.objectStoreNames.contains('liveChunks')) {
-              const store = idb.createObjectStore('liveChunks', { keyPath: 'id' });
-              store.createIndex('recordingId', 'recordingId', { unique: false });
-            }
+            ttCreateMissingStores(e.target.result);
           };
           req.onsuccess = async (e) => {
             clearTimeout(timer);
@@ -2542,7 +2551,7 @@
             const missing = requiredStores.some(name => !openedDb.objectStoreNames.contains(name));
 
             if (missing && !forceUpgradeVersion) {
-              const nextVersion = openedDb.version + 1;
+              const nextVersion = Math.max(openedDb.version + 1, IDB_VERSION);
               openedDb.close();
               await initIndexedDB(nextVersion);
               done();
@@ -2568,8 +2577,105 @@
       });
     }
 
+    // 同一DB内に残っている旧ストア（memo_records / audio_files / audio_chunks）からの移行。
+    // 旧データは削除せず、移行済みか（同じ主キーが既にあるか）を確認するため、何度実行しても重複しない。
+    async function migrateLegacyStoresInCurrentDb() {
+      if (!db) return;
+      const names = Array.from(db.objectStoreNames);
+      const readAll = (storeName) => new Promise((res) => {
+        try {
+          const tx = db.transaction(storeName, 'readonly');
+          const st = tx.objectStore(storeName);
+          const kr = st.getAllKeys();
+          const vr = st.getAll();
+          tx.oncomplete = () => res({ keys: kr.result || [], vals: vr.result || [] });
+          tx.onerror = () => res({ keys: [], vals: [] });
+          tx.onabort = () => res({ keys: [], vals: [] });
+        } catch (e) {
+          res({ keys: [], vals: [] });
+        }
+      });
+
+      try {
+        const memoByRec = new Map();
+        const noteMemo = (m) => {
+          if (!m || !m.id) return;
+          if (m.currentRecordingId) memoByRec.set(m.currentRecordingId, m.id);
+          (Array.isArray(m.audioParts) ? m.audioParts : []).forEach(p => { if (p && p.recordingId) memoByRec.set(p.recordingId, m.id); });
+        };
+        (await idbGetAllMemoRecords()).forEach(noteMemo);
+
+        if (names.includes('memo_records')) {
+          const { vals } = await readAll('memo_records');
+          for (const m of vals) {
+            if (!m || !m.id || deletedMemoTombstones[m.id]) continue;
+            noteMemo(m);
+            const existing = await idbGetSingleRecord('memos', m.id);
+            if (!existing) await idbUpsertMemoRecord(normalizeMemoSchema(m));
+          }
+        }
+
+        if (names.includes('audio_files')) {
+          const { keys, vals } = await readAll('audio_files');
+          for (let i = 0; i < vals.length; i++) {
+            const a = vals[i] || {};
+            const blobObj = a.blob || a.audioBlob || a.data;
+            if (!(blobObj instanceof Blob) || blobObj.size === 0) continue;
+            const explicitRec = a.recordingId || a.recording_id || null;
+            const memoId = a.memoId || a.memo_id || (explicitRec && memoByRec.get(explicitRec)) || (typeof keys[i] === 'string' && memoByRec.get(keys[i])) || (typeof keys[i] === 'string' ? keys[i] : null);
+            // 録音IDが無い旧データは、旧ストアの主キーから決定的なIDを作る（再実行しても同じID＝重複しない）
+            const recId = explicitRec || `legacy_${String(memoId || 'unknown')}_${String(keys[i])}`;
+            const existingAudio = await idbGetSingleRecord('audioFiles', recId);
+            if (existingAudio && existingAudio.blob && existingAudio.blob.size > 0) continue;
+            await idbSaveAudioFile(
+              recId,
+              memoId,
+              blobObj,
+              a.filename || a.fileName || 'migrated_audio.webm',
+              a.mimeType || a.mime_type || blobObj.type || 'audio/webm',
+              {
+                partIndex: a.partIndex ?? a.part_index ?? 0,
+                offsetSec: a.offsetSec ?? a.offset_sec ?? 0,
+                durationSec: a.durationSec ?? a.duration_sec ?? 0
+              }
+            );
+          }
+        }
+
+        if (names.includes('audio_chunks') && db.objectStoreNames.contains('liveChunks')) {
+          const { keys, vals } = await readAll('audio_chunks');
+          for (let i = 0; i < vals.length; i++) {
+            const c = vals[i] || {};
+            const blobObj = c.blob || c.data;
+            const recId = c.recordingId || c.recording_id;
+            if (!recId || !(blobObj instanceof Blob) || blobObj.size === 0) continue;
+            const seq = Number(c.seq ?? c.index ?? i) || 0;
+            const id = `${recId}_${String(seq).padStart(6, '0')}`;
+            const existing = await idbGetSingleRecord('liveChunks', id);
+            if (existing) continue;
+            await new Promise((res) => {
+              try {
+                const tx = db.transaction('liveChunks', 'readwrite');
+                tx.objectStore('liveChunks').put({
+                  id, recordingId: recId, memoId: c.memoId || c.memo_id || memoByRec.get(recId) || null,
+                  seq, blob: blobObj, mimeType: c.mimeType || c.mime_type || blobObj.type || 'audio/webm',
+                  mode: c.mode || 'new', baseOffsetSec: Number(c.baseOffsetSec) || 0, createdAt: Number(c.createdAt) || Date.now()
+                });
+                tx.oncomplete = () => res();
+                tx.onerror = () => res();
+                tx.onabort = () => res();
+              } catch (e) { res(); }
+            });
+          }
+        }
+      } catch (e) {
+        console.warn('旧ストア移行で例外（旧データは削除されていません）:', e);
+      }
+    }
+
     async function migrateLegacyIndexedDBIfNeeded() {
       if (!db || !window.indexedDB) return;
+      await migrateLegacyStoresInCurrentDb();
       let existingDbNames = null;
       if (typeof indexedDB.databases === 'function') {
         try {
@@ -2695,21 +2801,21 @@
     // ================= INDEXEDDB HELPERS (TIMEOUT & MEMORY-CACHE SAFE) =================
     async function idbUpsertMemoRecord(memo) {
       await ensureDbReady();
-      if (!db || !db.objectStoreNames.contains('memos')) return;
+      if (!db || !db.objectStoreNames.contains('memos')) return false;
       return new Promise((resolve) => {
         let done = false;
-        const finish = () => { if (!done) { done = true; resolve(); } };
-        const timer = setTimeout(finish, 5000);
+        const finish = (ok) => { if (!done) { done = true; resolve(ok === true); } };
+        const timer = setTimeout(() => finish(false), 8000);
         try {
           const tx = db.transaction('memos', 'readwrite');
           tx.objectStore('memos').put(memo);
-          tx.oncomplete = () => { clearTimeout(timer); finish(); };
-          tx.onerror = () => { clearTimeout(timer); finish(); };
-          tx.onabort = () => { clearTimeout(timer); finish(); };
+          tx.oncomplete = () => { clearTimeout(timer); finish(true); };
+          tx.onerror = () => { clearTimeout(timer); finish(false); };
+          tx.onabort = () => { clearTimeout(timer); finish(false); };
         } catch (e) {
           clearTimeout(timer);
           db = null;
-          finish();
+          finish(false);
         }
       });
     }
@@ -2742,6 +2848,9 @@
       });
     }
 
+    // 戻り値: { ...record, persisted: true|false, storage: 'idb'|'memory' }
+    //   persisted=true  : IndexedDBへ書き込み、読み戻して同一サイズを確認済み（永続保存）
+    //   persisted=false : メモリ上にのみ保持（ブラウザを閉じると消える）。呼出元は緊急退避バナー等で扱うこと。
     async function idbSaveAudioFile(recordingId, memoId, blob, filename, mimeType, extraMeta = {}) {
       if (!blob || blob.size === 0) throw new Error('音声データが0バイトです');
       const recordObj = {
@@ -2760,49 +2869,37 @@
         updatedAt: new Date().toISOString()
       };
       memoryAudioStore.set(recordingId, recordObj);
+      const memOnly = () => {
+        storageStatusBadge.textContent = '💾 メモリ併用';
+        return { ...recordObj, persisted: false, storage: 'memory' };
+      };
 
       await ensureDbReady();
-      if (!db || !db.objectStoreNames.contains('audioFiles')) {
-        return recordObj;
-      }
+      if (!db || !db.objectStoreNames.contains('audioFiles')) return memOnly();
 
-      return new Promise((resolve) => {
+      const wrote = await new Promise((resolve) => {
         let settled = false;
-        const finish = () => { if (!settled) { settled = true; resolve(recordObj); } };
-        const timer = setTimeout(() => {
-          storageStatusBadge.textContent = '💾 メモリ併用';
-          finish();
-        }, 8000);
-
+        const finish = (ok) => { if (!settled) { settled = true; clearTimeout(timer); resolve(ok); } };
+        const timer = setTimeout(() => finish(false), 60000);
         try {
           const tx = db.transaction('audioFiles', 'readwrite');
-          const putReq = tx.objectStore('audioFiles').put(recordObj);
-          putReq.onerror = () => {
-            clearTimeout(timer);
-            storageStatusBadge.textContent = '💾 メモリ併用';
-            finish();
-          };
-          tx.oncomplete = () => {
-            clearTimeout(timer);
-            finish();
-          };
-          tx.onerror = () => {
-            clearTimeout(timer);
-            storageStatusBadge.textContent = '💾 メモリ併用';
-            finish();
-          };
-          tx.onabort = () => {
-            clearTimeout(timer);
-            storageStatusBadge.textContent = '💾 メモリ併用';
-            finish();
-          };
+          tx.objectStore('audioFiles').put(recordObj);
+          tx.oncomplete = () => finish(true);
+          tx.onerror = () => finish(false);
+          tx.onabort = () => finish(false);
         } catch (e) {
-          clearTimeout(timer);
           db = null;
-          storageStatusBadge.textContent = '💾 メモリ併用';
-          finish();
+          finish(false);
         }
       });
+      if (!wrote) return memOnly();
+
+      // 読み戻して確認（書込完了通知だけでは永続化の確認として不十分なため）
+      const check = await idbGetSingleRecord('audioFiles', recordingId);
+      if (!(check && check.blob && check.blob.size === blob.size)) return memOnly();
+
+      memoryAudioStore.delete(recordingId); // 永続化できたのでメモリ上の重複保持を解放
+      return { ...recordObj, persisted: true, storage: 'idb' };
     }
 
     async function idbLoadAudioPartsForMemo(memo) {
@@ -2838,6 +2935,8 @@
         }
       }
 
+      // 録音パート情報が明示されている場合、別の録音で代用しない（欠けているパートは欠けているまま扱う）
+      if (Array.isArray(memo.audioParts) && memo.audioParts.length > 0) return [];
       const memFallback = Array.from(memoryAudioStore.values())
         .filter(x => x.memoId === memo.id && x.blob && x.blob.size > 0);
       if (memFallback.length > 0) {
@@ -3286,21 +3385,27 @@
       }
       const memo = getMemoById(memoId);
       if (!memo || deletedMemoTombstones[memoId]) return;
-      memo.updatedAt = new Date().toISOString();
-      memo.saveRevision = (Number(memo.saveRevision) || 0) + 1;
+      // touch:false は「利用者の編集ではない更新（音声取得・管理情報の補完など）」。更新日時・リビジョンを進めない
+      if (options.touch !== false) {
+        memo.updatedAt = new Date().toISOString();
+        memo.saveRevision = (Number(memo.saveRevision) || 0) + 1;
+      }
       if (Array.isArray(memo.transcriptVersions) && memo.transcriptVersions.length > 5) {
         memo.transcriptVersions = memo.transcriptVersions.slice(0, 5);
       }
       saveMemoListMirrorToLocalStorage();
-      await idbUpsertMemoRecord(memo).catch(() => {});
-      notifyOtherTabs({
-        type: 'memo_updated',
-        memoId,
-        senderTabId: TAB_INSTANCE_ID,
-        saveRevision: memo.saveRevision,
-        updatedAt: memo.updatedAt
-      });
+      const persistedOk = await idbUpsertMemoRecord(memo).catch(() => false);
+      if (options.touch !== false) {
+        notifyOtherTabs({
+          type: 'memo_updated',
+          memoId,
+          senderTabId: TAB_INSTANCE_ID,
+          saveRevision: memo.saveRevision,
+          updatedAt: memo.updatedAt
+        });
+      }
       if (!options.skipSidebar) renderSidebar();
+      return persistedOk === true;
     }
 
     function setupCrossTabSync() {
@@ -3577,6 +3682,98 @@
       });
     }
 
+    function mergeAudioPartsMeta(memo, localParts) {
+      const existing = Array.isArray(memo.audioParts) ? memo.audioParts : [];
+      const out = existing.map(p => ({ ...p }));
+      let changed = false;
+      localParts.forEach((lp) => {
+        const sz = lp.blob?.size || 0;
+        const cur = out.find(p => p.recordingId === lp.recordingId);
+        if (cur) {
+          if (sz && cur.size !== sz) { cur.size = sz; changed = true; }
+          if (!cur.durationSec && lp.durationSec) { cur.durationSec = lp.durationSec; changed = true; }
+          if (!cur.filename && lp.filename) { cur.filename = lp.filename; changed = true; }
+          if (!cur.driveFileId && lp.driveFileId) { cur.driveFileId = lp.driveFileId; cur.driveFileName = lp.driveFileName || null; changed = true; }
+          if (!cur.uploadedHash && lp.uploadedHash) { cur.uploadedHash = lp.uploadedHash; changed = true; }
+        } else if (existing.length === 0) {
+          // 録音パート情報が全く無い旧データのみ、端末内の音声から復元する
+          out.push({
+            recordingId: lp.recordingId,
+            partIndex: lp.partIndex ?? out.length,
+            offsetSec: lp.offsetSec || 0,
+            durationSec: lp.durationSec || 0,
+            filename: lp.filename || `${memo.title}_part${out.length + 1}.webm`,
+            mimeType: lp.mimeType || 'audio/webm',
+            size: sz,
+            driveFileId: lp.driveFileId || null,
+            driveFileName: lp.driveFileName || null,
+            uploadedHash: lp.uploadedHash || ''
+          });
+          changed = true;
+        }
+      });
+      out.sort((a, b) => (a.partIndex ?? 0) - (b.partIndex ?? 0));
+      return { parts: out, changed };
+    }
+
+    const ttHydrating = new Set();
+    async function ttHydrateMissingAudio(memo) {
+      try {
+        if (!memo || ttHydrating.has(memo.id) || !isGoogleSignedIn()) return;
+        const parts = Array.isArray(memo.audioParts) ? memo.audioParts : [];
+        const missing = [];
+        for (const p of parts) {
+          if (!p.recordingId || !p.driveFileId) continue;
+          const rec = await idbGetSingleRecord('audioFiles', p.recordingId);
+          const inMem = memoryAudioStore.get(p.recordingId);
+          if (!(rec && rec.blob && rec.blob.size > 0) && !(inMem && inMem.blob && inMem.blob.size > 0)) missing.push(p);
+        }
+        if (missing.length === 0) return;
+        ttHydrating.add(memo.id);
+        showToast(`Driveから音声（${missing.length}パート）を取得しています...`);
+        let got = 0;
+        for (const p of missing) {
+          const ok = await ttDownloadDriveAudioPart(memo, p);
+          if (ok) got++;
+        }
+        ttHydrating.delete(memo.id);
+        if (got > 0 && currentMemoId === memo.id) {
+          await loadAndDisplayAudioForMemo(memo);
+          syncMeetingMetaStrip(memo);
+          showToast('Driveから音声を取得しました');
+        }
+      } catch (e) {
+        ttHydrating.delete(memo?.id);
+      }
+    }
+
+    // 指定パート(録音ID・DriveファイルID)の音声だけを取得して端末へ保存。別のパートの音声では代用しない。
+    async function ttDownloadDriveAudioPart(memo, part) {
+      try {
+        if (!part || !part.driveFileId) return null;
+        const token = await ensureGoogleAccessToken(true);
+        const res = await fetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(part.driveFileId)}?alt=media`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        if (!blob || blob.size === 0) return null;
+        const filename = part.filename || part.driveFileName || 'drive_audio.m4a';
+        const mimeType = inferAudioMimeTypeFromFilename(part.driveFileName || filename, blob.type || part.mimeType || 'audio/mp4');
+        const saved = await idbSaveAudioFile(part.recordingId, memo.id, blob, filename, mimeType, {
+          partIndex: part.partIndex || 0,
+          offsetSec: part.offsetSec || 0,
+          durationSec: part.durationSec || 0,
+          driveFileId: part.driveFileId,
+          driveFileName: part.driveFileName || null,
+          uploadedHash: part.uploadedHash || ''
+        });
+        return { blob, mimeType, filename, persisted: saved.persisted };
+      } catch (e) {
+        return null;
+      }
+    }
+
     async function loadAndDisplayAudioForMemo(memo) {
       if (!memo) return;
       if (isRecording && recordingMemoId === memo.id) return;
@@ -3597,27 +3794,22 @@
           renderAudioPartsBar();
         }
 
+        // 管理情報(audioParts)は端末内の音声の有無で作り直さない。
+        // 端末にある音声は既存パートの情報を補完するだけ。端末に無いパート（Drive上のみ等）の録音ID・DriveファイルIDを残す。
+        const merged = mergeAudioPartsMeta(memo, parts);
         const totalSize = parts.reduce((acc, p) => acc + (p.blob?.size || 0), 0);
-        if (!memo.hasLocalAudio || memo.audioSizeBytes !== totalSize || memo.audioParts.length !== parts.length) {
-          memo.hasLocalAudio = true;
-          memo.audioSizeBytes = totalSize;
-          memo.audioParts = parts.map((p, idx) => ({
-            recordingId: p.recordingId,
-            partIndex: idx,
-            offsetSec: p.offsetSec || 0,
-            durationSec: p.durationSec || 0,
-            filename: p.filename || `${memo.title}_part${idx + 1}.webm`,
-            mimeType: p.mimeType || 'audio/webm',
-            size: p.blob.size,
-            driveFileId: p.driveFileId || null,
-            driveFileName: p.driveFileName || null,
-            uploadedHash: p.uploadedHash || ''
-          }));
+        let metaChanged = merged.changed;
+        if (!memo.hasLocalAudio) { memo.hasLocalAudio = true; metaChanged = true; }
+        if (metaChanged) {
+          memo.audioParts = merged.parts;
+          memo.audioSizeBytes = merged.parts.reduce((s, p) => s + (Number(p.size) || 0), 0) || totalSize;
           if (!memo.currentRecordingId) memo.currentRecordingId = parts[0].recordingId;
           if (!memo.audioFilename) memo.audioFilename = parts[0].filename;
           if (!memo.audioMimeType) memo.audioMimeType = parts[0].mimeType;
-          await persistMemoById(memo.id, { skipSidebar: true });
+          await persistMemoById(memo.id, { skipSidebar: true, touch: false });
         }
+        // 端末に無いパートがあり、Drive接続済みなら不足分だけ取得（別の音声で代用しない）
+        ttHydrateMissingAudio(memo);
         transcribeAudioBtn.disabled = false;
         downloadAudioBtn.disabled = false;
         uploadAudioDriveBtn.disabled = false;
@@ -3629,6 +3821,7 @@
         }
         document.getElementById('audioPartsBar').style.display = 'none';
         const hasDriveAudio = Boolean(memo.driveAudioFileId || (memo.audioParts || []).some(p => p.driveFileId));
+        if (hasDriveAudio) ttHydrateMissingAudio(memo);
         transcribeAudioBtn.disabled = !hasDriveAudio;
         downloadAudioBtn.disabled = !hasDriveAudio;
         uploadAudioDriveBtn.disabled = true;
@@ -3650,8 +3843,11 @@
       let chosenIdx = 0;
       let localSec = targetSec;
 
-      if (typeof partIndex === 'number' && partIndex >= 0 && partIndex < activeDisplayAudioParts.length) {
-        chosenIdx = partIndex;
+      const byPartNo = (typeof partIndex === 'number' && partIndex >= 0)
+        ? activeDisplayAudioParts.findIndex(p => (p.partIndex ?? -1) === partIndex)
+        : -1;
+      if (byPartNo >= 0) {
+        chosenIdx = byPartNo;
         const partOffset = Number(activeDisplayAudioParts[chosenIdx].offsetSec) || 0;
         localSec = Math.max(0, targetSec - partOffset);
       } else {
@@ -3691,7 +3887,20 @@
     }
 
     // ================= RECORDING, PAUSE/RESUME, APPEND & CRASH RECOVERY =================
+    function setRecState(next) {
+      recState = next;
+      const busy = (next === 'starting' || next === 'stopping' || next === 'saving');
+      try {
+        toggleRecBtn.disabled = busy;
+        pauseRecBtn.disabled = !(next === 'recording' || next === 'paused');
+      } catch (e) {}
+    }
+
     async function handleToggleRecordingClick() {
+      if (recState === 'starting' || recState === 'stopping' || recState === 'saving') {
+        showToast('録音の開始・保存処理中です。完了までお待ちください');
+        return;
+      }
       if (isRecording) {
         await stopRecording();
         return;
@@ -3705,7 +3914,7 @@
       }
 
       const existingParts = await idbLoadAudioPartsForMemo(memo);
-      const hasExistingData = existingParts.length > 0 || memo.hasLocalAudio || (memo.postTranscripts && memo.postTranscripts.length > 0);
+      const hasExistingData = existingParts.length > 0 || memo.hasLocalAudio || (Array.isArray(memo.audioParts) && memo.audioParts.length > 0) || (memo.postTranscripts && memo.postTranscripts.length > 0);
 
       if (hasExistingData) {
         openRecordingModeModal();
@@ -3722,122 +3931,158 @@
       document.getElementById('recordingModeModal').classList.remove('open');
     }
 
+    function ttReleaseRecordingResources() {
+      try { if (rawMediaStream) rawMediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      rawMediaStream = null;
+      mediaRecorder = null;
+      stopTimer();
+      try { stopVisualizer(); } catch (e) {}
+      try { stopRealtimeTranscription(); } catch (e) {}
+    }
+
     async function startRecording(mode = 'new', existingParts = []) {
-      const memo = getCurrentMemo();
-      if (!memo) return;
-      await flushPendingDebouncedSaves();
-
-      recordingMode = mode;
-      recordingMemoId = memo.id;
-      activeRecordingId = 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-      setActiveTabLock(activeRecordingId, memo.id);
-      currentSessionChunkSeq = 0;
-      chunkPersistPromises = [];
-      liveChunksMemory = [];
-      pausedAccumulatedMs = 0;
-      pauseStartTimeMs = 0;
-      isPaused = false;
-      pauseRecBtn.disabled = false;
-      pauseRecBtn.textContent = '一時停止';
-
-      const audioConstraints = micModeSelect.value === 'web_meeting'
-        ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }
-        : { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } };
-
-      try {
-        rawMediaStream = await navigator.mediaDevices.getUserMedia(audioConstraints);
-      } catch (err) {
-        releaseActiveTabLock(activeRecordingId);
-        activeRecordingId = null;
-        recordingMemoId = null;
-        pauseRecBtn.disabled = true;
-        showToast('マイクへのアクセスが許可されませんでした: ' + err.message);
+      if (recState !== 'idle' || isRecording) {
+        showToast('録音の開始・保存処理中です。完了までお待ちください');
         return;
       }
-
-      // マイク取得に成功してから、既存データの消去・オフセット計算を行う
-      if (mode === 'replace') {
-        replaceRollbackSnapshot = JSON.parse(JSON.stringify(memo));
-        recordingBaseOffsetSec = 0;
-        memo.realtimeTranscripts = [];
-        memo.postTranscripts = [];
-        memo.transcriptionChunks = [];
-        memo.mergedTranscript = '';
-        memo.mergeDiffs = [];
-        memo.summary = '';
-        memo.durationSec = 0;
-        memo.audioParts = [];
-        memo.hasLocalAudio = false;
-        memo.driveAudioFileId = null;
-        memo.driveAudioFileName = null;
-        memo.uploadedAudioHash = '';
-        clearAudioPlayerObjectUrl();
-        audioPlayer.removeAttribute('src');
-        audioPlayer.load();
-        renderAllTranscripts();
-        mergedEditor.value = '';
-        summaryEditor.value = '';
-      } else if (mode === 'append') {
-        replaceRollbackSnapshot = null;
-        const parts = existingParts.length > 0 ? existingParts : await idbLoadAudioPartsForMemo(memo);
-        const calcOffset = parts.reduce((sum, p, idx) => {
-          const dur = Number(p.durationSec) || 0;
-          return Math.max(sum, (Number(p.offsetSec) || 0) + dur);
-        }, Number(memo.durationSec) || 0);
-        recordingBaseOffsetSec = calcOffset;
-      } else {
-        replaceRollbackSnapshot = null;
-        recordingBaseOffsetSec = 0;
+      const memo = getCurrentMemo();
+      if (!memo) return;
+      if (activeTranscriptionJobs.has(memo.id)) {
+        showToast('このメモは現在文字起こし処理中です。完了後に録音してください');
+        return;
       }
+      setRecState('starting');
 
-      const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
-      recordingMimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
-
+      let micStream = null;
+      let sessionRecId = null;
       try {
-        mediaRecorder = recordingMimeType
-          ? new MediaRecorder(rawMediaStream, { mimeType: recordingMimeType })
-          : new MediaRecorder(rawMediaStream);
-      } catch (err) {
-        mediaRecorder = new MediaRecorder(rawMediaStream);
-      }
-      recordingMimeType = mediaRecorder.mimeType || recordingMimeType || 'audio/webm';
+        await flushPendingDebouncedSaves();
 
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          const seq = ++currentSessionChunkSeq;
-          const chunkBlob = event.data;
-          liveChunksMemory.push(chunkBlob);
-          const p = idbPutLiveChunk(
-            activeRecordingId,
-            recordingMemoId,
-            seq,
-            chunkBlob,
-            recordingMimeType,
-            recordingMode,
-            recordingBaseOffsetSec
-          ).catch(() => {});
-          chunkPersistPromises.push(p);
+        const audioConstraints = micModeSelect.value === 'web_meeting'
+          ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }
+          : { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } };
+
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia(audioConstraints);
+        } catch (err) {
+          showToast('マイクへのアクセスが許可されませんでした: ' + err.message);
+          setRecState('idle');
+          return;
         }
-      };
 
-      mediaRecorder.start(1000);
-      isRecording = true;
-      recordingStartTimeMs = Date.now();
-      memo.isRecording = true;
+        // 追記の開始オフセット（旧データは一切変更しない。置換録音でも、保存完了までは旧データを保持する）
+        let baseOffset = 0;
+        if (mode === 'append') {
+          const parts = existingParts.length > 0 ? existingParts : await idbLoadAudioPartsForMemo(memo);
+          const metaParts = Array.isArray(memo.audioParts) ? memo.audioParts : [];
+          const calcOffset = [...parts, ...metaParts].reduce((sum, p) => {
+            const dur = Number(p.durationSec) || 0;
+            return Math.max(sum, (Number(p.offsetSec) || 0) + dur);
+          }, Number(memo.durationSec) || 0);
+          baseOffset = calcOffset;
+        }
 
-      toggleRecBtn.classList.add('recording');
-      toggleRecBtn.innerHTML = '■ 録音停止';
-      recStateLabel.textContent = mode === 'append' ? '追記録音中' : '録音中';
-      startVisualizer(rawMediaStream);
-      await requestWakeLock();
-      startTimer();
-      startRealtimeTranscription();
-      renderSidebar();
-      showToast(mode === 'append' ? '追記録音を開始しました' : '録音を開始しました');
+        const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+        let chosenMime = mimeCandidates.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || '';
+        let recorder = null;
+        try {
+          recorder = chosenMime ? new MediaRecorder(micStream, { mimeType: chosenMime }) : new MediaRecorder(micStream);
+        } catch (e1) {
+          try {
+            recorder = new MediaRecorder(micStream);
+          } catch (e2) {
+            micStream.getTracks().forEach(t => t.stop());
+            micStream = null;
+            showToast('録音機能を開始できませんでした: ' + (e2.message || e2));
+            setRecState('idle');
+            return;
+          }
+        }
+
+        sessionRecId = 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const sessionChunks = [];
+        const sessionMemoId = memo.id;
+        const sessionMode = mode;
+        const sessionBase = baseOffset;
+        const sessionMime = recorder.mimeType || chosenMime || 'audio/webm';
+
+        recorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) {
+            // このセッション専用の変数に積む（グローバルの付け替えの影響を受けない）
+            const seq = sessionChunks.length + 1;
+            sessionChunks.push(event.data);
+            if (activeRecordingId === sessionRecId) currentSessionChunkSeq = seq;
+            const p = idbPutLiveChunk(sessionRecId, sessionMemoId, seq, event.data, sessionMime, sessionMode, sessionBase).catch(() => {});
+            chunkPersistPromises.push(p);
+          }
+        };
+
+        try {
+          recorder.start(1000);
+        } catch (e) {
+          micStream.getTracks().forEach(t => t.stop());
+          micStream = null;
+          showToast('録音を開始できませんでした: ' + (e.message || e));
+          setRecState('idle');
+          return;
+        }
+
+        // ここから録音セッションとして確定
+        recordingMode = mode;
+        recordingMemoId = memo.id;
+        activeRecordingId = sessionRecId;
+        setActiveTabLock(activeRecordingId, memo.id);
+        currentSessionChunkSeq = 0;
+        chunkPersistPromises = [];
+        liveChunksMemory = sessionChunks;
+        pausedAccumulatedMs = 0;
+        pauseStartTimeMs = 0;
+        isPaused = false;
+        recordingBaseOffsetSec = baseOffset;
+        recordingMimeType = sessionMime;
+        rawMediaStream = micStream;
+        mediaRecorder = recorder;
+        replaceRollbackSnapshot = (mode === 'replace') ? JSON.parse(JSON.stringify(memo)) : null;
+        replaceWorkingRealtime = [];
+
+        isRecording = true;
+        recordingStartTimeMs = Date.now();
+        memo.isRecording = true;
+        pauseRecBtn.textContent = '一時停止';
+        setRecState('recording');
+
+        toggleRecBtn.classList.add('recording');
+        toggleRecBtn.innerHTML = '■ 録音停止';
+        recStateLabel.textContent = mode === 'append' ? '追記録音中' : '録音中';
+
+        if (mode === 'replace') {
+          // 旧データは保持したまま、新しい録音のリアルタイム結果は作業用リストへ
+          rtRenderedMemoId = null;
+          rtRenderedCount = 0;
+          renderRealtimeTranscript();
+        }
+        try { startVisualizer(rawMediaStream); } catch (e) {}
+        try { await requestWakeLock(); } catch (e) {}
+        startTimer();
+        try { startRealtimeTranscription(false); } catch (e) {}
+        renderSidebar();
+        showToast(mode === 'append' ? '追記録音を開始しました' : '録音を開始しました');
+      } catch (err) {
+        // 想定外の例外：マイク・タイマー・ロックを解放し、旧データには触れない
+        if (micStream) { try { micStream.getTracks().forEach(t => t.stop()); } catch (e) {} }
+        if (!isRecording) {
+          if (sessionRecId) releaseActiveTabLock(sessionRecId);
+          ttReleaseRecordingResources();
+          activeRecordingId = null;
+          recordingMemoId = null;
+          setRecState('idle');
+        }
+        showToast('録音の開始に失敗しました: ' + (err.message || err));
+      }
     }
 
     async function togglePauseRecording() {
-      if (!isRecording || !mediaRecorder) return;
+      if (!isRecording || !mediaRecorder || recState === 'stopping' || recState === 'saving') return;
       if (!isPaused) {
         try {
           if (mediaRecorder.state === 'recording') mediaRecorder.requestData();
@@ -3847,6 +4092,7 @@
         pauseStartTimeMs = Date.now();
         pauseRecBtn.textContent = '再開';
         recStateLabel.textContent = '一時停止中';
+        setRecState('paused');
         stopRealtimeTranscription();
         showToast('録音を一時停止しました');
       } else {
@@ -3860,23 +4106,34 @@
         isPaused = false;
         pauseRecBtn.textContent = '一時停止';
         recStateLabel.textContent = recordingMode === 'append' ? '追記録音中' : '録音中';
-        startRealtimeTranscription();
+        setRecState('recording');
+        startRealtimeTranscription(true); // 一時停止前の未認識区間も引き続き処理する
         showToast('録音を再開しました');
       }
     }
 
     async function stopRecording() {
-      if (!isRecording) return;
+      if (!isRecording || recState === 'stopping' || recState === 'saving') return;
+      setRecState('stopping');
+
       const targetMemoId = recordingMemoId || currentMemoId;
       const targetRecId = activeRecordingId;
       const targetMode = recordingMode;
       const targetOffsetSec = recordingBaseOffsetSec;
+      const targetMime = recordingMimeType;
+      const sessionChunks = liveChunksMemory;
+      const workingRealtime = replaceWorkingRealtime;
       const memo = getMemoById(targetMemoId);
+
+      // 録音時間は、フラグを解除する前に確定する（一時停止中に停止した場合の一時停止時間を除外）
+      const nowMs = Date.now();
+      const pausedNowMs = (isPaused && pauseStartTimeMs > 0) ? (nowMs - pauseStartTimeMs) : 0;
+      const elapsedMs = Math.max(1000, nowMs - recordingStartTimeMs - pausedAccumulatedMs - pausedNowMs);
+      const sessionDurationSec = Math.max(1, Math.round(elapsedMs / 1000));
 
       isRecording = false;
       isPaused = false;
       pauseStartTimeMs = 0;
-      pauseRecBtn.disabled = true;
       pauseRecBtn.textContent = '一時停止';
       toggleRecBtn.classList.remove('recording');
       toggleRecBtn.innerHTML = '● 録音開始';
@@ -3884,28 +4141,24 @@
 
       stopTimer();
       stopVisualizer();
-      stopRealtimeTranscription();
       await releaseWakeLock();
 
-      const elapsedMs = Math.max(1000, Date.now() - recordingStartTimeMs - pausedAccumulatedMs);
-      const sessionDurationSec = Math.max(1, Math.round(elapsedMs / 1000));
-
       let finalBlob = null;
-      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      const recorderRef = mediaRecorder;
+      if (recorderRef && recorderRef.state !== 'inactive') {
         finalBlob = await new Promise((resolve) => {
-          mediaRecorder.onstop = () => {
-            const combined = new Blob(liveChunksMemory, { type: recordingMimeType || 'audio/webm' });
-            resolve(combined);
+          recorderRef.onstop = () => {
+            resolve(new Blob(sessionChunks, { type: targetMime || 'audio/webm' }));
           };
           try {
-            if (mediaRecorder.state === 'recording') mediaRecorder.requestData();
-            mediaRecorder.stop();
+            if (recorderRef.state === 'recording') recorderRef.requestData();
+            recorderRef.stop();
           } catch (e) {
-            resolve(new Blob(liveChunksMemory, { type: recordingMimeType || 'audio/webm' }));
+            resolve(new Blob(sessionChunks, { type: targetMime || 'audio/webm' }));
           }
         });
       } else {
-        finalBlob = new Blob(liveChunksMemory, { type: recordingMimeType || 'audio/webm' });
+        finalBlob = new Blob(sessionChunks, { type: targetMime || 'audio/webm' });
       }
 
       if (rawMediaStream) {
@@ -3913,6 +4166,12 @@
         rawMediaStream = null;
       }
       mediaRecorder = null;
+
+      // 録音停止時点の、まだ認識していない最後の音声も可能な範囲で認識する（録音の保存を妨げない）
+      try { await flushRealtimeFinal(); } catch (e) {}
+      stopRealtimeTranscription();
+
+      setRecState('saving');
 
       if (chunkPersistPromises.length > 0) {
         await Promise.allSettled(chunkPersistPromises);
@@ -3924,82 +4183,157 @@
           .filter(c => c.recordingId === targetRecId)
           .sort((a, b) => a.seq - b.seq);
         if (orphanChunks.length > 0) {
-          finalBlob = new Blob(orphanChunks.map(c => c.blob), { type: orphanChunks[0].mimeType || recordingMimeType || 'audio/webm' });
+          finalBlob = new Blob(orphanChunks.map(c => c.blob), { type: orphanChunks[0].mimeType || targetMime || 'audio/webm' });
         }
       }
 
-      if (memo) {
-        memo.isRecording = false;
-        if (finalBlob && finalBlob.size > 0) {
-          const measuredDur = await getAudioDurationFastSafe(finalBlob, finalBlob.size);
-          const actualPartDur = Math.max(1, measuredDur > 0 && Math.abs(measuredDur - sessionDurationSec) < 30 ? measuredDur : sessionDurationSec);
-          const ext = (recordingMimeType || '').includes('mp4') ? 'm4a' : ((recordingMimeType || '').includes('ogg') ? 'ogg' : 'webm');
-          const partIndex = targetMode === 'append' ? (memo.audioParts?.length || 0) : 0;
-          const safeTitle = (memo.title || 'recording').replace(/[\\/:*?"<>|]/g, '_');
-          const partFilename = partIndex > 0 ? `${safeTitle}_part${partIndex + 1}.${ext}` : `${safeTitle}.${ext}`;
+      try {
+        if (memo) {
+          memo.isRecording = false;
+          if (finalBlob && finalBlob.size > 0) {
+            const measuredDur = await getAudioDurationFastSafe(finalBlob, finalBlob.size);
+            const tol = Math.max(30, sessionDurationSec * 0.05);
+            const actualPartDur = Math.max(1, measuredDur > 0 && Math.abs(measuredDur - sessionDurationSec) < tol ? measuredDur : sessionDurationSec);
 
-          await idbSaveAudioFile(targetRecId, memo.id, finalBlob, partFilename, recordingMimeType, {
-            partIndex,
-            offsetSec: targetOffsetSec,
-            durationSec: actualPartDur
-          });
+            const result = await commitRecordedAudio(memo, {
+              recId: targetRecId,
+              blob: finalBlob,
+              mimeType: targetMime,
+              mode: targetMode,
+              offsetSec: targetOffsetSec,
+              durSec: actualPartDur,
+              realtimeList: targetMode === 'replace' ? workingRealtime : null
+            });
 
-          const newPartMeta = {
-            recordingId: targetRecId,
-            partIndex,
-            offsetSec: targetOffsetSec,
-            durationSec: actualPartDur,
-            filename: partFilename,
-            mimeType: recordingMimeType,
-            size: finalBlob.size,
-            driveFileId: null,
-            driveFileName: null,
-            uploadedHash: ''
-          };
-
-          if (targetMode === 'append') {
-            memo.audioParts = Array.isArray(memo.audioParts) ? [...memo.audioParts, newPartMeta] : [newPartMeta];
-            memo.durationSec = Math.max(Number(memo.durationSec) || 0, targetOffsetSec + actualPartDur);
+            if (result.ok) {
+              releaseActiveTabLock(targetRecId);
+              replaceRollbackSnapshot = null;
+              if (currentMemoId === memo.id) {
+                updateTimerDisplay(memo.durationSec);
+                recStateLabel.textContent = '録音保存完了';
+                renderAllTranscripts();
+                await loadAndDisplayAudioForMemo(memo);
+                syncMeetingMetaStrip(memo);
+                if (targetMode === 'replace') { mergedEditor.value = ''; summaryEditor.value = ''; renderMergeDiffs(memo); renderPrecisionAuditPanel(memo); }
+              }
+              showToast(`録音を保存しました（${formatSeconds(memo.durationSec)}）`);
+            } else {
+              // 永続保存に失敗：録音チャンクは削除せず保持し、緊急退避バナーで通知
+              registerEmergencyUnsavedAudio(memo, finalBlob, targetRecId, targetMode, targetOffsetSec, actualPartDur, {
+                mimeType: targetMime,
+                realtimeList: targetMode === 'replace' ? workingRealtime : null
+              });
+              recStateLabel.textContent = '保存要確認';
+              showToast('⚠️ 端末DBへの保存を確認できませんでした。画面上部の案内から再保存またはダウンロードしてください');
+              if (currentMemoId === memo.id) { renderAllTranscripts(); syncMeetingMetaStrip(memo); }
+            }
           } else {
-            memo.audioParts = [newPartMeta];
-            memo.durationSec = actualPartDur;
+            registerEmergencyUnsavedAudio(memo, finalBlob, targetRecId, targetMode, targetOffsetSec, sessionDurationSec, { mimeType: targetMime, realtimeList: targetMode === 'replace' ? workingRealtime : null });
+            recStateLabel.textContent = '保存要確認';
           }
-
-          memo.currentRecordingId = targetRecId;
-          memo.hasLocalAudio = true;
-          memo.audioFilename = partFilename;
-          memo.audioMimeType = recordingMimeType;
-          memo.audioSizeBytes = memo.audioParts.reduce((s, p) => s + (Number(p.size) || 0), 0);
-          markDerivedOutputsStale(memo, { merge: true, summary: true });
-          await persistMemoById(memo.id);
-
-          if (targetRecId) await idbDeleteLiveChunksByRecording(targetRecId);
-          releaseActiveTabLock(targetRecId);
-          replaceRollbackSnapshot = null;
-
-          if (currentMemoId === memo.id) {
-            updateTimerDisplay(memo.durationSec);
-            recStateLabel.textContent = '録音保存完了';
-            await loadAndDisplayAudioForMemo(memo);
-            syncMeetingMetaStrip(memo);
-          }
-          showToast(`録音を保存しました（${formatSeconds(memo.durationSec)}）`);
-        } else {
-          registerEmergencyUnsavedAudio(memo, finalBlob, targetRecId, targetMode, targetOffsetSec, sessionDurationSec);
-          recStateLabel.textContent = '保存要確認';
         }
+      } catch (err) {
+        console.error('録音保存エラー:', err);
+        if (memo && finalBlob && finalBlob.size > 0) {
+          registerEmergencyUnsavedAudio(memo, finalBlob, targetRecId, targetMode, targetOffsetSec, sessionDurationSec, { mimeType: targetMime, realtimeList: targetMode === 'replace' ? workingRealtime : null });
+        }
+        recStateLabel.textContent = '保存要確認';
+        showToast('録音保存で例外が発生しました: ' + (err.message || err));
+      } finally {
+        recordingMemoId = null;
+        activeRecordingId = null;
+        recordingMode = 'new';
+        liveChunksMemory = [];
+        replaceWorkingRealtime = [];
+        pausedAccumulatedMs = 0;
+        recordingBaseOffsetSec = 0;
+        setRecState('idle');
+        rtRenderedMemoId = null;
+        rtRenderedCount = 0;
+        try { renderRealtimeTranscript(); } catch (e) {}
+        renderSidebar();
       }
-
-      recordingMemoId = null;
-      activeRecordingId = null;
-      recordingMode = 'new';
-      liveChunksMemory = [];
-      pausedAccumulatedMs = 0;
-      recordingBaseOffsetSec = 0;
-      renderSidebar();
     }
 
-    function registerEmergencyUnsavedAudio(memo, blob, recId, mode, offsetSec, durSec) {
+    // 録音（新規・追記・置換・復旧・再保存）の確定処理。音声とメモ情報の両方が永続保存されたことを確認する。
+    // 戻り値: { ok, audioPersisted, memoPersisted, applied }
+    async function commitRecordedAudio(memo, p) {
+      const ext = (p.mimeType || '').includes('mp4') ? 'm4a' : ((p.mimeType || '').includes('ogg') ? 'ogg' : 'webm');
+      const partIndex = (typeof p.partIndex === 'number')
+        ? p.partIndex
+        : (p.mode === 'append' ? (memo.audioParts?.length || 0) : 0);
+      const safeTitle = (memo.title || 'recording').replace(/[\\/:*?"<>|]/g, '_');
+      const partFilename = p.filename || (partIndex > 0 ? `${safeTitle}_part${partIndex + 1}.${ext}` : `${safeTitle}.${ext}`);
+
+      const saved = await idbSaveAudioFile(p.recId, memo.id, p.blob, partFilename, p.mimeType, {
+        partIndex,
+        offsetSec: p.offsetSec,
+        durationSec: p.durSec
+      });
+      const audioPersisted = saved.persisted === true;
+
+      // 置換録音：新しい音声を永続保存できていない間は、旧データへ一切触れない
+      if (p.mode === 'replace' && !audioPersisted) {
+        return { ok: false, audioPersisted: false, memoPersisted: false, applied: false };
+      }
+
+      const newPartMeta = {
+        recordingId: p.recId,
+        partIndex,
+        offsetSec: p.offsetSec,
+        durationSec: p.durSec,
+        filename: partFilename,
+        mimeType: p.mimeType,
+        size: p.blob.size,
+        driveFileId: null,
+        driveFileName: null,
+        uploadedHash: ''
+      };
+
+      if (p.mode === 'append') {
+        const prev = (Array.isArray(memo.audioParts) ? memo.audioParts : []).filter(x => x.recordingId !== p.recId);
+        memo.audioParts = [...prev, newPartMeta];
+        memo.durationSec = Math.max(Number(memo.durationSec) || 0, p.offsetSec + p.durSec);
+      } else {
+        if (p.mode === 'replace') {
+          // 新しい録音が確定したので、ここで初めて旧データを切り替える
+          memo.realtimeTranscripts = Array.isArray(p.realtimeList) ? p.realtimeList : [];
+          memo.postTranscripts = [];
+          memo.transcriptionChunks = [];
+          memo.transcriptionStateKey = '';
+          memo.mergedTranscript = '';
+          memo.mergeDiffs = [];
+          memo.summary = '';
+          memo.driveAudioFileId = null;
+          memo.driveAudioFileName = null;
+          memo.uploadedAudioHash = '';
+        }
+        memo.audioParts = [newPartMeta];
+        memo.durationSec = p.durSec;
+      }
+
+      memo.currentRecordingId = p.recId;
+      memo.hasLocalAudio = true;
+      memo.audioFilename = partFilename;
+      memo.audioMimeType = p.mimeType;
+      memo.audioSizeBytes = memo.audioParts.reduce((s, x) => s + (Number(x.size) || 0), 0);
+      markDerivedOutputsStale(memo, { merge: true, summary: true });
+      const memoPersisted = await persistMemoById(memo.id);
+
+      const ok = audioPersisted && memoPersisted;
+      if (ok) {
+        // 永続保存が完了してから初めて、復旧用チャンクを削除する
+        if (p.recId) await idbDeleteLiveChunksByRecording(p.recId);
+        if (p.mode === 'replace' && !p.keepOldAudio) {
+          await idbDeleteAudioForMemo(memo.id, new Set([p.recId]));
+        }
+      }
+      return { ok, audioPersisted, memoPersisted, applied: true };
+    }
+
+    function registerEmergencyUnsavedAudio(memo, blob, recId, mode, offsetSec, durSec, extra = {}) {
+      // 同じ録音IDの退避が既にあれば重複登録しない
+      if (recId && emergencyUnsavedAudioList.some(x => x.recId === recId)) { renderEmergencyUnsavedBanner(); return; }
       emergencyUnsavedAudioList.push({
         memoId: memo.id,
         memoTitle: memo.title,
@@ -4007,7 +4341,9 @@
         recId,
         mode,
         offsetSec,
-        durSec
+        durSec,
+        mimeType: extra.mimeType || recordingMimeType || 'audio/webm',
+        realtimeList: extra.realtimeList || null
       });
       renderEmergencyUnsavedBanner();
     }
@@ -4032,7 +4368,8 @@
       const activeLocks = getActiveTabLocks();
       const grouped = new Map();
       for (const c of orphanChunks) {
-        if (activeLocks[c.recordingId]) continue;
+        if (activeLocks[c.recordingId]) continue;            // 別タブで正常に録音中のデータは対象外
+        if (c.recordingId === activeRecordingId) continue;   // このタブで録音中のデータも対象外
         if (!grouped.has(c.recordingId)) grouped.set(c.recordingId, []);
         grouped.get(c.recordingId).push(c);
       }
@@ -4041,6 +4378,18 @@
         chunks.sort((a, b) => a.seq - b.seq);
         const totalBytes = chunks.reduce((s, x) => s + (x.blob?.size || 0), 0);
         if (totalBytes > 0) {
+          // 連続性の確認（欠落しているチャンク数）
+          const maxSeq = chunks[chunks.length - 1].seq;
+          const missingCount = Math.max(0, maxSeq - new Set(chunks.map(c => c.seq)).size);
+          // 既にこの録音が永続保存・メモ登録済みなら、残りチャンクは不要（保存完了後の削除漏れ）
+          const savedAudio = await idbGetSingleRecord('audioFiles', recId);
+          const owner = getMemoById(chunks[0].memoId);
+          const alreadyRegistered = !!(savedAudio && savedAudio.blob && savedAudio.blob.size > 0
+            && owner && (owner.audioParts || []).some(p => p.recordingId === recId));
+          if (alreadyRegistered) {
+            await idbDeleteLiveChunksByRecording(recId);
+            continue;
+          }
           pendingRecoveryRecording = {
             recId,
             memoId: chunks[0].memoId,
@@ -4051,7 +4400,7 @@
           };
           const banner = document.getElementById('recoveryBanner');
           document.getElementById('recoveryBannerDetail').textContent =
-            `チャンク数: ${chunks.length}件 / データサイズ: ${(totalBytes / 1024).toFixed(1)} KB`;
+            `チャンク数: ${chunks.length}件 / データサイズ: ${(totalBytes / 1024).toFixed(1)} KB${missingCount > 0 ? ` / 欠落の可能性: ${missingCount}件` : ''}`;
           banner.style.display = 'flex';
           return;
         } else {
@@ -4063,53 +4412,58 @@
     async function recoverPendingRecording() {
       if (!pendingRecoveryRecording) return;
       const { recId, memoId, mode, baseOffsetSec, mimeType, blob } = pendingRecoveryRecording;
-      let memo = getMemoById(memoId) || getCurrentMemo();
+
+      // 復旧元メモが存在しない場合は、別の既存メモへは登録せず、復元専用の新しいメモを作る
+      let memo = getMemoById(memoId);
+      let effectiveMode = mode;
+      let effectiveOffset = baseOffsetSec;
       if (!memo) {
         await createNewMemo(true);
         memo = getCurrentMemo();
+        if (!memo) { showToast('復元先メモを作成できませんでした'); return; }
+        memo.title = `復元された録音（${new Date().toLocaleString('ja-JP')}）`;
+        syncTitleInputs(memo.title);
+        effectiveMode = 'new';
+        effectiveOffset = 0;
       }
+
+      // 既にこの録音がメモに登録済みなら二重登録しない
+      if ((memo.audioParts || []).some(p => p.recordingId === recId)) {
+        await idbDeleteLiveChunksByRecording(recId);
+        pendingRecoveryRecording = null;
+        document.getElementById('recoveryBanner').style.display = 'none';
+        showToast('この録音は既に保存済みです');
+        return;
+      }
+
       const durSec = await getAudioDurationFastSafe(blob, blob.size);
       const ext = mimeType.includes('mp4') ? 'm4a' : 'webm';
-      const partIndex = mode === 'append' ? (memo.audioParts?.length || 0) : 0;
+      const partIndex = effectiveMode === 'append' ? (memo.audioParts?.length || 0) : 0;
       const filename = `${memo.title}_recovered_part${partIndex + 1}.${ext}`;
 
-      await idbSaveAudioFile(recId, memo.id, blob, filename, mimeType, {
+      const result = await commitRecordedAudio(memo, {
+        recId,
+        blob,
+        mimeType,
+        mode: effectiveMode,
+        offsetSec: effectiveOffset,
+        durSec,
         partIndex,
-        offsetSec: baseOffsetSec,
-        durationSec: durSec
+        filename,
+        keepOldAudio: true,            // 復旧では旧音声ファイルを削除しない
+        realtimeList: effectiveMode === 'replace' ? [] : null
       });
 
-      const partMeta = {
-        recordingId: recId,
-        partIndex,
-        offsetSec: baseOffsetSec,
-        durationSec: durSec,
-        filename,
-        mimeType,
-        size: blob.size,
-        driveFileId: null,
-        driveFileName: null,
-        uploadedHash: ''
-      };
-
-      if (mode === 'append') {
-        memo.audioParts = [...(memo.audioParts || []), partMeta];
-        memo.durationSec = Math.max(Number(memo.durationSec) || 0, baseOffsetSec + durSec);
-      } else {
-        memo.audioParts = [partMeta];
-        memo.durationSec = Math.max(Number(memo.durationSec) || 0, durSec);
+      if (!result.ok) {
+        showToast('⚠️ 復元データの永続保存を確認できませんでした。復旧用データは保持します');
+        registerEmergencyUnsavedAudio(memo, blob, recId, effectiveMode, effectiveOffset, durSec, { mimeType });
+        return;
       }
-      memo.currentRecordingId = recId;
-      memo.hasLocalAudio = true;
-      memo.audioFilename = filename;
-      memo.audioMimeType = mimeType;
-      memo.audioSizeBytes = memo.audioParts.reduce((s, p) => s + (Number(p.size) || 0), 0);
-      await persistMemoById(memo.id);
-      await idbDeleteLiveChunksByRecording(recId);
       pendingRecoveryRecording = null;
       document.getElementById('recoveryBanner').style.display = 'none';
       await selectMemo(memo.id);
       showToast('中断された録音データを復元しました');
+      checkAndOfferCrashRecovery().catch(() => {});
     }
 
     async function discardPendingRecovery() {
@@ -4134,11 +4488,15 @@
       const durSec = await getAudioDurationFastSafe(blob, file.size);
       const recId = 'import_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
 
-      await idbSaveAudioFile(recId, memo.id, blob, file.name, normalizedMime, {
+      const importSaved = await idbSaveAudioFile(recId, memo.id, blob, file.name, normalizedMime, {
         partIndex: 0,
         offsetSec: 0,
         durationSec: durSec
       });
+      if (!importSaved.persisted) {
+        registerEmergencyUnsavedAudio(memo, blob, recId, 'new', 0, durSec, { mimeType: normalizedMime });
+        showToast('⚠️ 取り込んだ音声を端末DBへ永続保存できていません。案内に従って再保存してください');
+      }
 
       memo.currentRecordingId = recId;
       memo.audioParts = [{
@@ -4181,38 +4539,167 @@
     async function downloadCurrentAudio() {
       const memo = getCurrentMemo();
       if (!memo) return;
-      const parts = await idbLoadAudioPartsForMemo(memo);
+      let parts = await idbLoadAudioPartsForMemo(memo);
+      // 端末に無いパートはDriveから取得（別の音声では代用しない）
+      const metaParts = Array.isArray(memo.audioParts) ? memo.audioParts : [];
+      const missing = metaParts.filter(mp => mp.driveFileId && !parts.some(lp => lp.recordingId === mp.recordingId));
+      if (missing.length > 0 && isGoogleSignedIn()) {
+        showToast('Driveから不足している音声を取得しています...');
+        for (const mp of missing) await ttDownloadDriveAudioPart(memo, mp);
+        parts = await idbLoadAudioPartsForMemo(memo);
+      }
       if (parts.length === 0) {
         showToast('ダウンロード可能な音声データがありません');
         return;
       }
-      const first = parts[0];
-      const ext = (first.mimeType || '').includes('mp4') ? 'm4a' : ((first.mimeType || '').includes('mpeg') ? 'mp3' : 'webm');
       const safeTitle = (memo.title || 'audio').replace(/[\\/:*?"<>|]/g, '_');
-      const url = URL.createObjectURL(first.blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = first.filename || `${safeTitle}.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-      showToast('音声ファイルをダウンロードしました');
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        const ext = (p.mimeType || '').includes('mp4') ? 'm4a' : ((p.mimeType || '').includes('mpeg') ? 'mp3' : 'webm');
+        const url = URL.createObjectURL(p.blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = parts.length > 1 ? `${safeTitle}_part${i + 1}.${ext}` : (p.filename || `${safeTitle}.${ext}`);
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        await new Promise(r => setTimeout(r, 400));
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+      if (metaParts.length > parts.length) {
+        showToast(`音声ファイルをダウンロードしました（端末にある ${parts.length}/${metaParts.length} パート）`);
+      } else {
+        showToast('音声ファイルをダウンロードしました');
+      }
     }
 
     // ================= REALTIME TRANSCRIPTION (WEB SPEECH + GEMINI CHUNK FALLBACK) =================
-    function startRealtimeTranscription() {
+    let rtPhraseStartMs = 0;
+    let lastRealtimePhraseAtMs = 0;
+
+    // 置換録音中は、旧データを保持したまま、新しい録音のリアルタイム結果を作業用リストへ入れる
+    function getRealtimeTargetList(memo) {
+      if (recordingMode === 'replace' && recordingMemoId === memo.id) return replaceWorkingRealtime;
+      return memo.realtimeTranscripts;
+    }
+
+    function pushRealtimeUtterance(memo, speaker, text, startSec, endSec) {
+      getRealtimeTargetList(memo).push(normalizeUtteranceItem({
+        speaker,
+        text,
+        timestampSec: startSec,
+        startSec,
+        endSec
+      }));
+      markDerivedOutputsStale(memo, { merge: true, summary: true });
+      if (!(recordingMode === 'replace' && recordingMemoId === memo.id)) {
+        scheduleDebouncedPersist(memo.id, 600);
+      }
+      if (currentMemoId === memo.id) renderRealtimeTranscript();
+    }
+
+    // Gemini による音声チャンク認識（Web Speech API が使えない／無反応のときの代替、および停止時の最終処理）
+    async function realtimeGeminiTick(force = false) {
+      if (rtQueueInFlight) return;
+      const sessRecId = activeRecordingId;
+      const sessMemoId = recordingMemoId;
+      if (!sessRecId || !sessMemoId) return;
+      if (!force) {
+        if (!isRecording || isPaused || !enableRealtimeChk.checked) return;
+        if (rtSkipTicks > 0) { rtSkipTicks--; return; }
+        const speechApiSilentTooLong = !isSpeechApiSupported || isAndroidDevice || ((Date.now() - lastSpeechApiFinalAtMs) > 9000);
+        if (!speechApiSilentTooLong) return;
+      } else {
+        const speechApiQuiet = !isSpeechApiSupported || isAndroidDevice || ((Date.now() - lastSpeechApiFinalAtMs) > 3000);
+        if (!speechApiQuiet) return;
+      }
+      if (currentSessionChunkSeq <= lastRtProcessedChunkSeq) return;
+
+      rtQueueInFlight = true;
+      try {
+        const targetMemo = getMemoById(sessMemoId);
+        if (!targetMemo || !settings.geminiApiKey) return;
+
+        const endSeq = currentSessionChunkSeq;
+        let startSeq = lastRtProcessedChunkSeq + 1;
+        if (endSeq - startSeq + 1 > 120) startSeq = endSeq - 119; // 失敗が続いた場合の送信量の肥大防止（約2分）
+        const chunksRef = liveChunksMemory;
+        const sliceBlobs = chunksRef.slice(startSeq - 1, endSeq);
+        if (!sliceBlobs.length) return;
+
+        // 2個目以降のチャンクはヘッダを持たず単独では再生できないため、先頭チャンクを連結して有効な音声形式にする
+        const sliceParts = (startSeq > 1 && chunksRef[0]) ? [chunksRef[0], ...sliceBlobs] : sliceBlobs;
+        const sliceBlob = new Blob(sliceParts, { type: recordingMimeType || 'audio/webm' });
+        if (sliceBlob.size < 4000) return;
+
+        const base64Audio = await blobToBase64(sliceBlob);
+        const mimeForApi = normalizeAudioMimeForGemini(recordingMimeType, '');
+        // 録音タイムライン上の位置（MediaRecorderは一時停止中は出力しないため、チャンク番号＝録音済み秒数）
+        const sliceStartSec = recordingBaseOffsetSec + (startSeq - 1);
+        const sliceEndSec = recordingBaseOffsetSec + endSeq;
+
+        const prompt = `次の短い音声（録音の約${formatSeconds(sliceStartSec)}時点）を日本語で文字起こししてください。無音や雑音のみの場合は「[無音]」とだけ返してください。${getGlossaryInstruction(targetMemo)}`;
+        const rawText = await callGeminiGenerateContent(
+          [{ text: prompt }, { inlineData: { mimeType: mimeForApi, data: base64Audio } }],
+          { temperature: 0.1, preferFast: true, maxOutputTokens: 8192 }
+        );
+
+        // 別の録音セッションに切り替わっていたら、この応答は破棄（前の録音の応答を次の録音へ混入させない）
+        if (activeRecordingId !== sessRecId) return;
+
+        // 認識に成功してから処理済み位置を進める（失敗時は同じ区間を再試行）
+        lastRtProcessedChunkSeq = Math.max(lastRtProcessedChunkSeq, endSeq);
+        rtFailStreak = 0;
+        rtSkipTicks = 0;
+
+        const clean = (rawText || '').trim();
+        if (clean && !clean.includes('[無音]')) {
+          const now = Date.now();
+          const isRepeat = clean === lastRealtimePhrase && (now - lastRealtimePhraseAtMs) < 2500;
+          if (!isRepeat) {
+            lastRealtimePhrase = clean;
+            lastRealtimePhraseAtMs = now;
+            const corrected = applyExactGlossaryReplacements(clean, targetMemo);
+            pushRealtimeUtterance(targetMemo, '話者 1', corrected, sliceStartSec, sliceEndSec);
+          }
+        }
+      } catch (e) {
+        rtFailStreak++;
+        rtSkipTicks = Math.min(7, rtFailStreak);
+      } finally {
+        rtQueueInFlight = false;
+      }
+    }
+
+    // 録音停止時：まだ認識していない最後の音声を、可能な範囲で認識する（録音の保存を妨げないよう時間を区切る）
+    async function flushRealtimeFinal() {
+      if (!enableRealtimeChk.checked || !settings.geminiApiKey) return;
+      const t0 = Date.now();
+      while (rtQueueInFlight && Date.now() - t0 < 15000) {
+        await new Promise(r => setTimeout(r, 200));
+      }
+      await Promise.race([
+        realtimeGeminiTick(true).catch(() => {}),
+        new Promise(r => setTimeout(r, 25000))
+      ]);
+    }
+
+    function startRealtimeTranscription(resume = false) {
       if (!enableRealtimeChk.checked) return;
       stopRealtimeTranscription();
       const memo = getMemoById(recordingMemoId || currentMemoId);
       if (!memo) return;
 
-      lastRtProcessedChunkSeq = currentSessionChunkSeq;
+      // 新規開始時のみ処理済み位置を初期化。一時停止からの再開では、停止前の未認識区間も引き続き処理する
+      if (!resume) lastRtProcessedChunkSeq = currentSessionChunkSeq;
       lastSpeechApiFinalAtMs = Date.now();
       lastRealtimePhrase = '';
+      lastRealtimePhraseAtMs = 0;
+      rtPhraseStartMs = 0;
       rtFailStreak = 0;
       rtSkipTicks = 0;
       const myGen = ++recognitionSessionGen;
+      const mySessionRecId = activeRecordingId;
 
       const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognitionCtor && !isAndroidDevice) {
@@ -4223,7 +4710,7 @@
           recognition.interimResults = true;
 
           recognition.onresult = async (event) => {
-            if (!isRecording || isPaused || myGen !== recognitionSessionGen) return;
+            if (!isRecording || isPaused || myGen !== recognitionSessionGen || activeRecordingId !== mySessionRecId) return;
             const targetMemo = getMemoById(recordingMemoId || currentMemoId);
             if (!targetMemo) return;
 
@@ -4232,23 +4719,22 @@
               const res = event.results[i];
               const transcript = (res[0]?.transcript || '').trim();
               if (!transcript) continue;
+              if (!rtPhraseStartMs) rtPhraseStartMs = Date.now();
               if (res.isFinal) {
                 lastSpeechApiFinalAtMs = Date.now();
                 const corrected = applyExactGlossaryReplacements(transcript, targetMemo);
-                if (corrected && corrected !== lastRealtimePhrase) {
+                // 発言の開始時刻＝この発言の認識が始まった時刻（応答の受信時刻ではない）
+                const toRecSec = (ms) => recordingBaseOffsetSec + Math.max(0, Math.round((ms - recordingStartTimeMs - pausedAccumulatedMs) / 1000));
+                const startSec = toRecSec(rtPhraseStartMs);
+                const endSec = Math.max(startSec, toRecSec(Date.now()));
+                rtPhraseStartMs = 0;
+                const now = Date.now();
+                // 直前と同じ文章でも、時間が空いていれば正常な繰り返し発言として残す
+                const isRepeat = corrected === lastRealtimePhrase && (now - lastRealtimePhraseAtMs) < 2500;
+                if (corrected && !isRepeat) {
                   lastRealtimePhrase = corrected;
-                  const elapsedSec = recordingBaseOffsetSec + Math.max(0, Math.round((Date.now() - recordingStartTimeMs - pausedAccumulatedMs) / 1000));
-                  const utt = normalizeUtteranceItem({
-                    speaker: '話者 1',
-                    text: corrected,
-                    timestampSec: elapsedSec,
-                    startSec: elapsedSec,
-                    endSec: elapsedSec
-                  });
-                  targetMemo.realtimeTranscripts.push(utt);
-                  markDerivedOutputsStale(targetMemo, { merge: true, summary: true });
-                  scheduleDebouncedPersist(targetMemo.id, 600);
-                  if (currentMemoId === targetMemo.id) renderRealtimeTranscript();
+                  lastRealtimePhraseAtMs = now;
+                  pushRealtimeUtterance(targetMemo, '話者 1', corrected, startSec, endSec);
                 }
               } else {
                 interimText += transcript;
@@ -4279,61 +4765,9 @@
         } catch (e) {}
       }
 
-      geminiRealtimeInterval = setInterval(async () => {
-        if (!isRecording || isPaused || !enableRealtimeChk.checked || rtQueueInFlight) return;
-        if (rtSkipTicks > 0) { rtSkipTicks--; return; }
-        const speechApiSilentTooLong = !isSpeechApiSupported || isAndroidDevice || ((Date.now() - lastSpeechApiFinalAtMs) > 9000);
-        if (!speechApiSilentTooLong) return;
-        if (currentSessionChunkSeq <= lastRtProcessedChunkSeq) return;
-
-        rtQueueInFlight = true;
-        try {
-          const targetMemo = getMemoById(recordingMemoId || currentMemoId);
-          if (!targetMemo || !settings.geminiApiKey) return;
-
-          const startSeq = lastRtProcessedChunkSeq + 1;
-          const endSeq = currentSessionChunkSeq;
-          const sliceBlobs = liveChunksMemory.slice(startSeq - 1, endSeq);
-          if (!sliceBlobs.length) return;
-
-          // 2個目以降のチャンクはヘッダを持たず単独で再生できないため、先頭チャンクを連結してヘッダを補う
-          const sliceParts = (startSeq > 1 && liveChunksMemory[0]) ? [liveChunksMemory[0], ...sliceBlobs] : sliceBlobs;
-          const sliceBlob = new Blob(sliceParts, { type: recordingMimeType || 'audio/webm' });
-          if (sliceBlob.size < 4000) return;
-
-          lastRtProcessedChunkSeq = endSeq;
-          const base64Audio = await blobToBase64(sliceBlob);
-          const mimeForApi = normalizeAudioMimeForGemini(recordingMimeType, '');
-          const elapsedSec = recordingBaseOffsetSec + Math.max(0, Math.round((Date.now() - recordingStartTimeMs - pausedAccumulatedMs) / 1000));
-
-          const prompt = `次の短い音声（約${formatSeconds(elapsedSec)}時点）を日本語で文字起こししてください。無音や雑音のみの場合は「[無音]」とだけ返してください。${getGlossaryInstruction(targetMemo)}`;
-          const rawText = await callGeminiGenerateContent(
-            [{ text: prompt }, { inlineData: { mimeType: mimeForApi, data: base64Audio } }],
-            { temperature: 0.1, preferFast: true, maxOutputTokens: 8192 }
-          );
-          rtFailStreak = 0;
-          rtSkipTicks = 0;
-          const clean = (rawText || '').trim();
-          if (clean && !clean.includes('[無音]') && clean !== lastRealtimePhrase) {
-            lastRealtimePhrase = clean;
-            const corrected = applyExactGlossaryReplacements(clean, targetMemo);
-            targetMemo.realtimeTranscripts.push(normalizeUtteranceItem({
-              speaker: '話者 1',
-              text: corrected,
-              timestampSec: elapsedSec,
-              startSec: elapsedSec,
-              endSec: elapsedSec
-            }));
-            markDerivedOutputsStale(targetMemo, { merge: true, summary: true });
-            scheduleDebouncedPersist(targetMemo.id, 600);
-            if (currentMemoId === targetMemo.id) renderRealtimeTranscript();
-          }
-        } catch (e) {
-          rtFailStreak++;
-          rtSkipTicks = Math.min(7, rtFailStreak);
-        } finally {
-          rtQueueInFlight = false;
-        }
+      geminiRealtimeInterval = setInterval(() => {
+        if (myGen !== recognitionSessionGen) return;
+        realtimeGeminiTick(false);
       }, 8000);
     }
 
@@ -4358,55 +4792,50 @@
     const LONG_WINDOW_SEC = 900;
     const LONG_WINDOW_OVERLAP_SEC = 15;
 
+    // iPhone/iPad/メモリの小さい端末では、デコードを避ける閾値を下げ、窓も短くする
+    function isLowMemoryDevice() {
+      const ua = navigator.userAgent || '';
+      return /iPhone|iPad|iPod/i.test(ua) || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    }
+    function getLongThresholdSec() { return isLowMemoryDevice() ? 900 : LONG_AUDIO_THRESHOLD_SEC; }
+    function getLongWindowSec() { return isLowMemoryDevice() ? 600 : LONG_WINDOW_SEC; }
+
     function buildTranscriptionStateKey(memo, mode) {
       const partSig = (memo.audioParts || []).map(p => `${p.recordingId}:${p.size}:${p.offsetSec}:${p.durationSec}`).join('|');
       return `${memo.id}::v2::${mode}::${partSig}::${getGlossaryVersionHash()}`;
     }
 
+    // 指定された録音ID(part.recordingId)と完全一致する音声だけを返す。
+    // 端末に無ければ、そのパート自身のDriveファイルから取得する。取得できなければ null（別の録音で代用しない）。
     async function getAudioBlobForTranscription(part, memo) {
-      if (part && part.recordingId) {
-        let rec = await idbGetSingleRecord('audioFiles', part.recordingId);
-        if ((!rec || !rec.blob || rec.blob.size === 0) && memoryAudioStore.has(part.recordingId)) {
-          rec = memoryAudioStore.get(part.recordingId);
-        }
-        if (rec && rec.blob && rec.blob.size > 0) {
-          return {
-            blob: rec.blob,
-            mimeType: rec.mimeType || part.mimeType || 'audio/webm',
-            filename: rec.filename || part.filename || 'audio.webm'
-          };
-        }
-      }
+      if (!part || !part.recordingId) return null;
 
-      const fileId = part?.driveFileId || memo.driveAudioFileId;
-      if (fileId && isGoogleSignedIn()) {
-        const token = await ensureGoogleAccessToken(true);
-        const res = await fetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}?alt=media`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (res.ok) {
-          const blob = await res.blob();
-          const mimeType = inferAudioMimeTypeFromFilename(part?.driveFileName || memo.driveAudioFileName || '', blob.type || part?.mimeType || 'audio/mp4');
-          const filename = part?.driveFileName || memo.driveAudioFileName || 'drive_audio.m4a';
-          await idbSaveAudioFile(part?.recordingId || ('drive_' + fileId), memo.id, blob, filename, mimeType, {
-            partIndex: part?.partIndex || 0,
-            offsetSec: part?.offsetSec || 0,
-            durationSec: part?.durationSec || memo.durationSec || 0,
-            driveFileId: fileId,
-            driveFileName: filename
-          });
-          return { blob, mimeType, filename };
-        }
+      let rec = await idbGetSingleRecord('audioFiles', part.recordingId);
+      if ((!rec || !rec.blob || rec.blob.size === 0) && memoryAudioStore.has(part.recordingId)) {
+        rec = memoryAudioStore.get(part.recordingId);
       }
-
-      const allParts = await idbLoadAudioPartsForMemo(memo);
-      if (allParts.length > 0) {
-        const p0 = allParts[0];
+      if (rec && rec.blob && rec.blob.size > 0) {
         return {
-          blob: p0.blob,
-          mimeType: p0.mimeType || 'audio/webm',
-          filename: p0.filename || 'audio.webm'
+          blob: rec.blob,
+          mimeType: rec.mimeType || part.mimeType || 'audio/webm',
+          filename: rec.filename || part.filename || 'audio.webm'
         };
+      }
+
+      // このパート自身のDriveファイル。メモ全体の driveAudioFileId は「最初のパート」のものなので、
+      // 単一録音のメモ（パート情報が1件以下）の場合に限って使う。
+      const isSoleRecording = !(Array.isArray(memo.audioParts) && memo.audioParts.length > 1);
+      const fileId = part.driveFileId || (isSoleRecording ? memo.driveAudioFileId : null);
+      if (fileId && isGoogleSignedIn()) {
+        const fetched = await ttDownloadDriveAudioPart(memo, {
+          ...part,
+          driveFileId: fileId,
+          filename: part.filename || part.driveFileName || memo.driveAudioFileName || 'drive_audio.m4a',
+          driveFileName: part.driveFileName || memo.driveAudioFileName || null
+        });
+        if (fetched && fetched.blob) {
+          return { blob: fetched.blob, mimeType: fetched.mimeType, filename: fetched.filename };
+        }
       }
       return null;
     }
@@ -4456,15 +4885,16 @@
           utterances: []
         });
 
-        if (partDur > LONG_AUDIO_THRESHOLD_SEC) {
-          // 長尺：ファイル全体を1回だけアップロードし、15分窓で区間指定して文字起こし
+        if (partDur > getLongThresholdSec()) {
+          // 長尺：ファイル全体を1回だけアップロードし、窓（既定15分／低メモリ端末は10分）で区間指定して文字起こし
+          const winLen = getLongWindowSec();
           let cursor = 0;
           while (cursor < partDur) {
             const winStart = Math.max(0, cursor - (cursor > 0 ? LONG_WINDOW_OVERLAP_SEC : 0));
-            const isLast = cursor + LONG_WINDOW_SEC >= partDur;
-            const winEnd = isLast ? partDur : cursor + LONG_WINDOW_SEC;
+            const isLast = cursor + winLen >= partDur;
+            const winEnd = isLast ? partDur : cursor + winLen;
             plan.push(makeChunk(winStart, winEnd, 'file', isLast));
-            cursor += LONG_WINDOW_SEC;
+            cursor += winLen;
           }
         } else if (partDur <= CHUNK_DURATION_SEC + 15) {
           plan.push(makeChunk(0, partDur, 'wav', true));
@@ -4649,6 +5079,349 @@
       } catch (e) {}
     }
 
+    // ---------- 時刻・類似度などの補助 ----------
+    function ttParseTimeStrict(v) {
+      if (typeof v === 'number') return (isFinite(v) && v >= 0) ? v : null;
+      if (typeof v === 'string' && v.trim()) {
+        const t = v.trim();
+        if (/^\d+(:\d+){1,2}(\.\d+)?$/.test(t)) return parseTimestampToSec(t);
+        const n = Number(t);
+        return (isFinite(n) && n >= 0) ? n : null;
+      }
+      return null;
+    }
+
+    function ttNormText(s) {
+      return String(s || '').replace(/[\s、。，．,.!！?？「」『』（）()\-ー・…]/g, '');
+    }
+
+    function ttBigramDice(a, b) {
+      const x = ttNormText(a), y = ttNormText(b);
+      if (!x || !y) return 0;
+      if (x === y) return 1;
+      if (x.length < 2 || y.length < 2) return x === y ? 1 : 0;
+      const grams = (s) => { const m = new Map(); for (let i = 0; i < s.length - 1; i++) { const g = s.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1); } return m; };
+      const ga = grams(x), gb = grams(y);
+      let inter = 0;
+      ga.forEach((c, g) => { if (gb.has(g)) inter += Math.min(c, gb.get(g)); });
+      return (2 * inter) / ((x.length - 1) + (y.length - 1));
+    }
+
+    function ttCriticalTokens(s) {
+      return (String(s || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).match(/[0-9]+(?:[.,][0-9]+)?|[一二三四五六七八九十百千万億兆]+/g) || []).join('|');
+    }
+
+    const TT_CRITICAL_RE = /([0-9０-９][0-9０-９,.，．]*\s*(億|万|千|百|円|%|％|パーセント|割|年度|年|月|日|㎡|平米|戸|件|人|倍|台|階|m|ｍ|メートル)|[一二三四五六七八九十百千万億]+(億|万|千|百|円|年度|年|割|パーセント)|(合意|同意|承認|了承|決定|確定|賛成|反対|異議|了解)[^。]{0,10}(ない|ません|できない|いない|せず|ず))/;
+
+    function ttActiveSeconds(pcm, ls, le) {
+      if (!pcm || pcm.failed || !pcm.data) return null;
+      const sr = pcm.sr, step = Math.max(1, Math.floor(sr * 0.5));
+      const s = Math.max(0, Math.floor(ls * sr)), e = Math.min(pcm.data.length, Math.floor(le * sr));
+      const rms = [];
+      for (let i = s; i + step <= e; i += step) {
+        let sum = 0, cnt = 0;
+        for (let k = i; k < i + step; k += 8) { const v = pcm.data[k]; sum += v * v; cnt++; }
+        rms.push(Math.sqrt(sum / Math.max(1, cnt)));
+      }
+      if (!rms.length) return 0;
+      const sorted = [...rms].sort((a, b) => a - b);
+      const p90 = sorted[Math.floor(sorted.length * 0.9)] || 0;
+      const thr = Math.max(0.006, p90 * 0.2);
+      return rms.filter(r => r > thr).length * 0.5;
+    }
+
+    // ---------- 1区間（音声のパート内の ls〜le 秒）を文字起こし ----------
+    // 戻り値の items の start/end は「パート先頭からの絶対秒数」。
+    async function ttTranscribeRange(ctx, recId, mode, ls, le, isLastWindow, tier, depth = 0) {
+      const { sourceInfo, pcmCache, uploadCache, rule, usedModels } = ctx;
+      let effMode = mode;
+      let audioPartObj = null;
+      let tmpUploaded = null;
+      try {
+        if (effMode === 'wav') {
+          let sliceBlob = null;
+          const wholePart = depth === 0 && ls <= 0.5 && (!ctx.partDur || le >= ctx.partDur - 0.5);
+          if (wholePart) {
+            sliceBlob = sourceInfo.blob; // 短い単一区間は元データをそのまま送る
+          } else {
+            try {
+              sliceBlob = await extractAudioSliceBlob(recId, sourceInfo.blob, ls, le, pcmCache);
+            } catch (e) {
+              effMode = 'file'; // デコード不能（メモリ不足等）→ 全体ファイルモード
+            }
+          }
+          if (effMode === 'wav') {
+            if (sliceBlob.size > INLINE_AUDIO_LIMIT_BYTES) {
+              const uploaded = await uploadAudioViaGeminiFilesApi(sliceBlob, sliceBlob.type || sourceInfo.mimeType, sourceInfo.filename);
+              audioPartObj = { fileData: { fileUri: uploaded.uri, mimeType: uploaded.mimeType } };
+              tmpUploaded = uploaded.name;
+            } else {
+              const b64 = await blobToBase64(sliceBlob);
+              const mimeForApi = normalizeAudioMimeForGemini(sliceBlob.type || sourceInfo.mimeType, sourceInfo.filename);
+              audioPartObj = { inlineData: { mimeType: mimeForApi, data: b64 } };
+            }
+          }
+        }
+        if (effMode === 'file') {
+          let up = uploadCache.get(recId);
+          if (!up) {
+            up = await uploadAudioViaGeminiFilesApi(sourceInfo.blob, sourceInfo.mimeType, sourceInfo.filename);
+            uploadCache.set(recId, up);
+          }
+          audioPartObj = { fileData: { fileUri: up.uri, mimeType: up.mimeType } };
+        }
+
+        const prevCtxText = ctx.prevContext ? `\n【直前区間の発言（話者ラベルを継続するための参考。出力には含めない）】\n${ctx.prevContext}\n` : '';
+        let prompt;
+        if (effMode === 'file') {
+          const lsR = Math.round(ls);
+          prompt = `添付の音声ファイルのうち、ファイル先頭から ${formatSeconds(ls)} 〜 ${isLastWindow ? '最後まで' : formatSeconds(le)} の区間のみを日本語で高精度に文字起こししてください。指定区間の外は出力しないでください。
+話者が変わるごとに発話を分け、タイムスタンプ（startSec / endSec）は「ファイル先頭からの絶対秒数（数値）」で付与してください。
+${rule}${prevCtxText}
+必ず次のJSON形式のみで出力してください:
+{
+  "utterances": [
+    { "speaker": "話者 1", "startSec": ${lsR}, "endSec": ${lsR + 8}, "text": "発言内容", "uncertain": false }
+  ]
+}`;
+        } else {
+          prompt = `この音声区間（パート内の ${formatSeconds(ls)} 〜 ${formatSeconds(le)}）を日本語で高精度に文字起こししてください。
+話者が変わるごとに発話を分け、タイムスタンプ（この音声区間内の相対秒数 startSec / endSec）を付与してください。
+${rule}${prevCtxText}
+必ず次のJSON形式のみで出力してください:
+{
+  "utterances": [
+    { "speaker": "話者 1", "startSec": 0, "endSec": 8, "text": "発言内容", "uncertain": false }
+  ]
+}`;
+        }
+
+        let rawText;
+        try {
+          rawText = await callGeminiGenerateContent([{ text: prompt }, audioPartObj], {
+            temperature: 0.1,
+            tier,
+            jsonMode: true,
+            maxOutputTokens: 32768,
+            strict: true,
+            timeoutMs: effMode === 'file' ? 300000 : GEMINI_TIMEOUT_MS,
+            onModelUsed: (m) => usedModels.add(m)
+          });
+        } catch (err) {
+          // 出力が途中で切れた場合は、解析対象区間を半分に短縮して再実行する
+          if (err && err.code === 'MAX_TOKENS' && (le - ls) > 90 && depth < 4) {
+            const mid = ls + (le - ls) / 2;
+            const a = await ttTranscribeRange(ctx, recId, mode, ls, mid, false, tier, depth + 1);
+            const b = await ttTranscribeRange(ctx, recId, mode, Math.max(ls, mid - 3), le, isLastWindow, tier, depth + 1);
+            return {
+              items: [...a.items.filter(x => x.start < mid), ...b.items.filter(x => x.start >= mid)],
+              invalidCount: a.invalidCount + b.invalidCount
+            };
+          }
+          throw err;
+        }
+
+        const parsed = parseJsonLoose(rawText);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.error) {
+          throw new Error('AI応答がエラーを示しています');
+        }
+        const list = Array.isArray(parsed) ? parsed : parsed?.utterances;
+        if (!Array.isArray(list)) {
+          throw new Error('JSON解析失敗（必須項目 utterances がない／出力が途中で切れた可能性）');
+        }
+
+        const base = effMode === 'file' ? 0 : ls;
+        const spanEnd = ctx.partDur || Infinity;
+        const items = [];
+        let invalidCount = 0;
+        let validCount = 0;
+        let lastEnd = ls;
+        list.forEach((u) => {
+          if (!u || typeof u !== 'object') { invalidCount++; return; }
+          const text = String(u.text ?? '').trim();
+          if (!text || text.includes('[無音]')) return;
+          validCount++;
+          const sRaw = ttParseTimeStrict(u.startSec ?? u.timestampSec ?? u.startTime);
+          const eRaw = ttParseTimeStrict(u.endSec ?? u.endTime);
+          const flags = [];
+          let s = sRaw === null ? null : base + sRaw;
+          // 範囲外（窓の外・音声の長さを超える）の時刻は不正とみなす
+          if (s !== null && (s > le + 5 || s > spanEnd + 5)) { s = null; }
+          if (s !== null && effMode === 'file') {
+            if (s < ls - 2) return;                              // 前の窓との重複区間
+            if (!isLastWindow && s > le + 2) return;              // 次の窓の発言
+          }
+          if (s !== null && effMode !== 'file' && s < ls - 1) s = null;
+          if (s === null) {
+            invalidCount++;
+            s = Math.min(Math.max(lastEnd, ls), Math.max(ls, le));
+            flags.push('時刻補正');
+          }
+          let e = eRaw === null ? null : base + eRaw;
+          if (e === null || e < s) { e = s + 3; if (eRaw !== null) flags.push('時刻補正'); }
+          e = Math.min(e, Math.max(s, spanEnd));
+          lastEnd = Math.max(lastEnd, e);
+          items.push({
+            speaker: String(u.speaker || '話者 1').trim(),
+            text,
+            start: s,
+            end: e,
+            uncertain: Boolean(u.uncertain) || flags.length > 0,
+            flags
+          });
+        });
+        if (validCount >= 3 && invalidCount / validCount > 0.5) {
+          throw new Error('タイムスタンプが不正な発言が多いため、この区間を失敗として扱いました');
+        }
+        return { items, invalidCount };
+      } finally {
+        if (tmpUploaded) await deleteGeminiFileSafe(tmpUploaded);
+      }
+    }
+
+    function ttItemsToUtterances(memo, chunk, items, partOff) {
+      return items.map((it, idx) => {
+        const speakerIsGeneric = /^話者\s*\d+$/.test(it.speaker);
+        const flags = [...(it.flags || [])];
+        if (!speakerIsGeneric) flags.push('話者名はAI推定');
+        const a = Math.round(partOff + it.start);
+        const b = Math.round(partOff + it.end);
+        return normalizeUtteranceItem({
+          speaker: it.speaker,
+          text: applyExactGlossaryReplacements(it.text, memo),
+          timestampSec: a,
+          startSec: a,
+          endSec: b,
+          uncertain: it.uncertain,
+          partIndex: chunk.partIndex,
+          auditFlags: Array.from(new Set(flags))
+        }, idx);
+      });
+    }
+
+    // ---------- 上位モデルによる実音声の再解析結果の反映 ----------
+    function ttApplyRecheck(memo, chunks, partOff, range, items, editedIds, gapFill) {
+      const covering = chunks.filter(c => c.recordingId === range.recordingId);
+      const findChunk = (t) => covering.find(c => t >= c.localStartSec - 0.5 && t < c.localEndSec + 0.5) || covering[covering.length - 1];
+      let revised = 0, added = 0;
+      const used = new Set();
+      const inRange = [];
+      covering.forEach(c => (c.utterances || []).forEach(u => {
+        const loc = (Number(u.startSec) || 0) - partOff;
+        if (loc >= range.ls - 1 && loc <= range.le + 1) inRange.push({ c, u, loc });
+      }));
+      inRange.forEach(({ u }) => {
+        if (editedIds.has(u.id)) return;
+        let best = null, bestSim = -1, bestIdx = -1;
+        items.forEach((it, idx) => {
+          if (used.has(idx)) return;
+          if (Math.abs(it.start - ((Number(u.startSec) || 0) - partOff)) > 8) return;
+          const sim = ttBigramDice(u.text, it.text);
+          if (sim > bestSim) { bestSim = sim; best = it; bestIdx = idx; }
+        });
+        if (!best) return;
+        used.add(bestIdx);
+        const numDiff = ttCriticalTokens(u.text) !== ttCriticalTokens(best.text);
+        if (bestSim < 0.8 || numDiff) {
+          u.proRevisedText = best.text;
+          u.proRevisedReason = numDiff ? '上位モデル再解析：数値・年度・金額の相違' : '上位モデル再解析：文言の相違';
+          u.uncertain = true;
+          u.auditFlags = Array.from(new Set([...(u.auditFlags || []), '上位モデル再解析で相違']));
+          revised++;
+        }
+      });
+      // 標準モデルの結果に対応する発言が無い新規発言（欠落していた発言）を追加
+      items.forEach((it, idx) => {
+        if (used.has(idx)) return;
+        if (ttNormText(it.text).length < 4) return;
+        const nearSimilar = inRange.some(({ u }) => {
+          const loc = (Number(u.startSec) || 0) - partOff;
+          return Math.abs(loc - it.start) <= 6 && ttBigramDice(u.text, it.text) >= 0.5;
+        });
+        if (nearSimilar) return;
+        if (!gapFill) {
+          const overlapped = inRange.some(({ u }) => {
+            const a = (Number(u.startSec) || 0) - partOff, b = (Number(u.endSec) || 0) - partOff;
+            return it.start >= a - 1 && it.start <= Math.max(b, a + 3) + 1;
+          });
+          if (overlapped) return;
+        }
+        const targetChunk = findChunk(it.start);
+        if (!targetChunk) return;
+        const a = Math.round(partOff + it.start), b = Math.round(partOff + it.end);
+        targetChunk.utterances = targetChunk.utterances || [];
+        targetChunk.utterances.push(normalizeUtteranceItem({
+          speaker: it.speaker, text: applyExactGlossaryReplacements(it.text, memo),
+          timestampSec: a, startSec: a, endSec: b, uncertain: true,
+          partIndex: targetChunk.partIndex, auditFlags: ['上位モデル再解析で追加']
+        }, 0));
+        added++;
+      });
+      return { revised, added };
+    }
+
+    function ttPickRecheckRanges(memo, chunks, parts, selectedMode) {
+      const list = memo.postTranscripts || [];
+      const partOf = (g) => {
+        const sorted = [...parts].sort((a, b) => (a.offsetSec || 0) - (b.offsetSec || 0));
+        let chosen = sorted[0];
+        sorted.forEach(p => { if ((p.offsetSec || 0) <= g + 0.5) chosen = p; });
+        return chosen;
+      };
+      const raw = [];
+      list.forEach((u) => {
+        let score = 0;
+        if (u.uncertain) score += 3;
+        if (TT_CRITICAL_RE.test(u.text || '')) score += 2;
+        if ((u.auditFlags || []).includes('時刻補正')) score += 2;
+        if (score <= 0 || u.isManuallyEdited) return;
+        const part = partOf(Number(u.startSec) || 0);
+        if (!part) return;
+        const off = Number(part.offsetSec) || 0;
+        const dur = Number(part.durationSec) || Infinity;
+        const s = Math.max(0, (Number(u.startSec) || 0) - off - 6);
+        const e = Math.min(dur, Math.max(Number(u.endSec) || 0, (Number(u.startSec) || 0) + 3) - off + 6);
+        raw.push({ recordingId: part.recordingId, off, ls: s, le: e, score, gap: false });
+      });
+      // 発言欠落が疑われる長い空白（先頭・途中・終盤）
+      parts.forEach((part) => {
+        const off = Number(part.offsetSec) || 0;
+        const dur = Number(part.durationSec) || 0;
+        if (!dur) return;
+        const ulist = list.filter(u => (u.partIndex ?? 0) === (part.partIndex ?? 0))
+          .map(u => ({ s: (Number(u.startSec) || 0) - off, e: (Number(u.endSec) || 0) - off }))
+          .sort((a, b) => a.s - b.s);
+        const pcmChunks = chunks.filter(c => c.recordingId === part.recordingId);
+        const pushGap = (a, b) => {
+          for (let x = a; x < b; x += 120) raw.push({ recordingId: part.recordingId, off, ls: x, le: Math.min(b, x + 120), score: 1, gap: true });
+        };
+        let cursor = 0;
+        const GAP = 90;
+        ulist.forEach(u => {
+          if (u.s - cursor > GAP) pushGap(cursor + 3, u.s - 1);
+          cursor = Math.max(cursor, u.e);
+        });
+        if (dur - cursor > GAP) pushGap(cursor + 3, dur);
+      });
+      // 近接する範囲をまとめる（1範囲は最長150秒）
+      raw.sort((a, b) => (a.recordingId === b.recordingId ? a.ls - b.ls : String(a.recordingId).localeCompare(String(b.recordingId))));
+      const merged = [];
+      raw.forEach(r => {
+        const last = merged[merged.length - 1];
+        if (last && last.recordingId === r.recordingId && r.ls - last.le < 8 && (Math.max(last.le, r.le) - last.ls) <= 150) {
+          last.le = Math.max(last.le, r.le);
+          last.score += r.score;
+          last.gap = last.gap && r.gap;
+        } else {
+          merged.push({ ...r });
+        }
+      });
+      merged.sort((a, b) => b.score - a.score);
+      const picked = merged.slice(0, selectedMode === 'hybrid' ? 40 : 15);
+      picked.sort((a, b) => (a.recordingId === b.recordingId ? a.ls - b.ls : String(a.recordingId).localeCompare(String(b.recordingId))));
+      return picked;
+    }
+
     async function runPostTranscription(options = {}) {
       const { resumeOnly = false, forceAll = false } = options;
       const memo = getCurrentMemo();
@@ -4662,32 +5435,63 @@
         showToast('現在このメモの文字起こし処理を実行中です');
         return;
       }
+      if (recState !== 'idle' && recordingMemoId === memo.id) {
+        showToast('このメモは録音中・保存処理中です。完了後に実行してください');
+        return;
+      }
 
       activeTranscriptionJobs.add(memo.id);
       transcribeAudioBtn.disabled = true;
       transcribeAudioBtn.innerHTML = '<span class="spinner"></span> 解析中...';
 
+      // 3つのモードを実処理として区別する
+      //   高速(gemini-3.5-flash)：標準モデルで全区間 / 精度優先(hybrid)：標準モデルで全区間→重要・不明瞭区間を上位モデルで実音声再解析 / 最高精度(gemini-2.5-pro)：上位モデルで全区間
       const selectedMode = postModelSelect.value || 'hybrid';
+      const mainTier = selectedMode === 'gemini-2.5-pro' ? 'pro' : 'standard';
       const stateKey = buildTranscriptionStateKey(memo, selectedMode);
       const pcmCache = new Map();
       const uploadCache = new Map();
+      const usedModels = new Set();
       const isFinished = c => c.status === 'done' || c.status === 'silent' || c.status === 'needs_review';
 
       try {
+        await resolveGeminiModels();
+
         let chunks = Array.isArray(memo.transcriptionChunks) ? memo.transcriptionChunks : [];
         const canReuseChunks = !forceAll
           && chunks.length > 0
           && memo.transcriptionStateKey === stateKey
           && (resumeOnly || chunks.some(c => !isFinished(c)));
 
+        let prevPost = null;
         if (!canReuseChunks) {
+          // 既存の確定版は消さない：再解析前の版を履歴へ退避し、未処理・失敗の区間は旧結果を暫定的に残す
+          if (!resumeOnly && Array.isArray(memo.postTranscripts) && memo.postTranscripts.length > 0) {
+            prevPost = JSON.parse(JSON.stringify(memo.postTranscripts));
+            memo.transcriptVersions = memo.transcriptVersions || [];
+            const top = memo.transcriptVersions[0];
+            const same = top && Array.isArray(top.utterances) && JSON.stringify(top.utterances) === JSON.stringify(prevPost);
+            if (!same) {
+              memo.transcriptVersions.unshift({
+                savedAt: new Date().toISOString(),
+                modelLabel: '再実行前の確定版',
+                utterances: JSON.parse(JSON.stringify(prevPost))
+              });
+              if (memo.transcriptVersions.length > 5) memo.transcriptVersions = memo.transcriptVersions.slice(0, 5);
+            }
+          }
           chunks = await buildChunkPlanForMemo(memo);
           memo.transcriptionChunks = chunks;
           memo.transcriptionStateKey = stateKey;
-          if (!resumeOnly) {
-            memo.postTranscripts = [];
-          }
         }
+
+        const parts = (Array.isArray(memo.audioParts) && memo.audioParts.length > 0)
+          ? [...memo.audioParts].sort((a, b) => (a.partIndex ?? 0) - (b.partIndex ?? 0))
+          : (memo.currentRecordingId ? [{
+              recordingId: memo.currentRecordingId, partIndex: 0, offsetSec: 0,
+              durationSec: Number(memo.durationSec) || 0, filename: memo.audioFilename || 'audio.webm',
+              mimeType: memo.audioMimeType || 'audio/webm'
+            }] : []);
 
         const targets = chunks.filter(c => !isFinished(c));
 
@@ -4695,170 +5499,175 @@
         const attendees = getAllAttendeeNamesFromMemo(memo);
         const glossaryPrompt = getGlossaryInstruction(memo);
         const contextPrompt = memo.meetingInfo ? `\n【会議の前提・議題】\n${memo.meetingInfo}\n` : '';
-        const attendeePrompt = attendees.length > 0 ? `\n【想定出席者（話者同定の参考）】\n${attendees.join('、')}\n` : '';
+        const attendeePrompt = attendees.length > 0 ? `\n【出席者名簿（発言内容から本人と明確に判断できる場合のみ参考にする）】\n${attendees.join('、')}\n` : '';
+        const rule = `聞き取りが曖昧・不明瞭な箇所がある場合は uncertain: true にしてください。
+無音または雑音のみの場合は utterances を空配列 [] にしてください。音量が小さい発言も省略せず、聞き取れる限り記録してください。
+金額・事業費・予算・補助金、年度・日付・工程・期限、数量・割合・面積、会社名・人名・組織名、専門用語・略称、決定事項・合意事項、否定表現（「〜ない」「〜ません」など）、担当者・役割分担は、特に正確に聞き取ってください。聞き取れない数値は推測せず uncertain: true にしてください。
+話者名は原則として「話者 1」「話者 2」の形式で、会議全体で同じ声には同じ番号を使ってください。実在の氏名は、発言の中で本人が名乗った場合や名前で呼びかけられた場合など、明確な根拠がある場合に限り使用してください（推測で実名を付けないでください）。
+${attendeePrompt}${contextPrompt}${glossaryPrompt}`;
+
+        let lastFinishedUtterances = [];
+        const partCtxCache = new Map();
+        const getPartContext = async (recId) => {
+          if (partCtxCache.has(recId)) return partCtxCache.get(recId);
+          const partMeta = parts.find(p => p.recordingId === recId) || null; // 一致するパートのみ（先頭パートで代用しない）
+          let value = { partMeta, sourceInfo: null, error: '' };
+          if (!partMeta) {
+            value.error = '録音パート情報が見つかりません';
+          } else {
+            const sourceInfo = await getAudioBlobForTranscription(partMeta, memo);
+            if (!sourceInfo || !sourceInfo.blob) value.error = '音声データが見つかりません（端末にもGoogleドライブにも取得できません）';
+            else value.sourceInfo = sourceInfo;
+          }
+          partCtxCache.set(recId, value);
+          return value;
+        };
 
         for (const chunk of targets) {
           chunk.status = 'running';
           renderChunkStatusPanel(chunks);
-          let uploadedFileName = null;
 
           try {
-            const partMeta = (memo.audioParts || []).find(p => p.recordingId === chunk.recordingId) || memo.audioParts?.[0] || {};
-            const sourceInfo = await getAudioBlobForTranscription(partMeta, memo);
-            if (!sourceInfo || !sourceInfo.blob) {
-              throw new Error('音声データが見つかりません');
+            const pc = await getPartContext(chunk.recordingId);
+            if (!pc.sourceInfo) throw new Error(pc.error || '音声データが見つかりません');
+            const partDur = Number(pc.partMeta.durationSec) || 0;
+            const partOff = Number(chunk.partOffsetSec ?? pc.partMeta.offsetSec) || 0;
+            const ctx = {
+              memo, sourceInfo: pc.sourceInfo, pcmCache, uploadCache, rule, usedModels, partDur,
+              prevContext: lastFinishedUtterances.slice(-5).map(u => `${u.speaker}: ${u.text}`).join('\n')
+            };
+            const chunkMode = chunk.mode || 'wav';
+
+            let result = await ttTranscribeRange(ctx, chunk.recordingId, chunkMode, chunk.localStartSec, chunk.localEndSec, chunk.isLastWindow !== false && chunkMode === 'file' ? chunk.isLastWindow : false, mainTier);
+            let items = result.items;
+            let note = '';
+
+            // 発言欠落の検出：音声があるのに認識量が極端に少ない区間は、上位モデルで1回だけ再解析
+            const winLen = chunk.localEndSec - chunk.localStartSec;
+            const chars = items.reduce((s, i) => s + i.text.length, 0);
+            const pcm = pcmCache.get(chunk.recordingId);
+            const activeSec = ttActiveSeconds(pcm, chunk.localStartSec, chunk.localEndSec);
+            let suspicious = false;
+            if (activeSec !== null) {
+              suspicious = activeSec >= 15 && (chars / activeSec) < 1.0;
+            } else {
+              suspicious = winLen >= 300 && (items.length === 0 || (chars / winLen) < 0.15);
             }
-
-            const partDur = Number(partMeta.durationSec) || Number(memo.durationSec) || 0;
-            let mode = chunk.mode || 'wav';
-            let sliceBlob = null;
-
-            if (mode === 'wav') {
-              const wholePart = chunk.localStartSec <= 0.5 && (!partDur || chunk.localEndSec >= partDur - 0.5);
-              if (wholePart) {
-                sliceBlob = sourceInfo.blob; // 短い単一チャンクは元データをそのまま送る（従来どおり）
-              } else {
+            if (suspicious) {
+              if (mainTier !== 'pro' && selectedMode !== 'gemini-3.5-flash') {
                 try {
-                  sliceBlob = await extractAudioSliceBlob(chunk.recordingId, sourceInfo.blob, chunk.localStartSec, chunk.localEndSec, pcmCache);
-                } catch (e) {
-                  mode = 'file'; // デコード不能（メモリ不足等）→ 全体ファイルモードで処理
-                }
+                  const retry = await ttTranscribeRange(ctx, chunk.recordingId, chunkMode, chunk.localStartSec, chunk.localEndSec, chunk.isLastWindow, 'pro');
+                  const rChars = retry.items.reduce((s, i) => s + i.text.length, 0);
+                  if (rChars > chars * 1.3) { items = retry.items; note = '上位モデルで再解析して補完'; }
+                } catch (e) { /* 再解析に失敗しても最初の結果は保持 */ }
               }
+              const newChars = items.reduce((s, i) => s + i.text.length, 0);
+              const stillSuspicious = activeSec !== null
+                ? (activeSec >= 15 && (newChars / activeSec) < 1.0)
+                : (winLen >= 300 && (items.length === 0 || (newChars / winLen) < 0.15));
+              if (stillSuspicious) note = '発言欠落の疑い（音声に対して認識量が少ない）';
             }
 
-            let audioPartObj;
-            let chunkPrompt;
-            const commonRule = `聞き取りが曖昧・不明瞭な箇所がある場合は uncertain: true にしてください。
-無音または雑音のみの場合は utterances を空配列 [] にしてください。
-${attendeePrompt}${contextPrompt}${glossaryPrompt}`;
-
-            if (mode === 'file') {
-              let up = uploadCache.get(chunk.recordingId);
-              if (!up) {
-                up = await uploadAudioViaGeminiFilesApi(sourceInfo.blob, sourceInfo.mimeType, sourceInfo.filename);
-                uploadCache.set(chunk.recordingId, up);
-              }
-              audioPartObj = { fileData: { fileUri: up.uri, mimeType: up.mimeType } };
-              const ls = Math.round(chunk.localStartSec);
-              chunkPrompt = `添付の音声ファイルのうち、ファイル先頭から ${formatSeconds(chunk.localStartSec)} 〜 ${chunk.isLastWindow ? '最後まで' : formatSeconds(chunk.localEndSec)} の区間のみを日本語で高精度に文字起こししてください。指定区間の外は出力しないでください。
-話者が変わるごとに発話を分け、タイムスタンプ（startSec / endSec）は「ファイル先頭からの絶対秒数（数値）」で付与してください。
-${commonRule}
-必ず次のJSON形式のみで出力してください:
-{
-  "utterances": [
-    { "speaker": "話者 1", "startSec": ${ls}, "endSec": ${ls + 8}, "text": "発言内容", "uncertain": false }
-  ]
-}`;
-            } else {
-              if (sliceBlob.size > INLINE_AUDIO_LIMIT_BYTES) {
-                const uploaded = await uploadAudioViaGeminiFilesApi(sliceBlob, sliceBlob.type || sourceInfo.mimeType, sourceInfo.filename);
-                audioPartObj = { fileData: { fileUri: uploaded.uri, mimeType: uploaded.mimeType } };
-                uploadedFileName = uploaded.name;
-              } else {
-                const b64 = await blobToBase64(sliceBlob);
-                const mimeForApi = normalizeAudioMimeForGemini(sliceBlob.type || sourceInfo.mimeType, sourceInfo.filename);
-                audioPartObj = { inlineData: { mimeType: mimeForApi, data: b64 } };
-              }
-              chunkPrompt = `この音声区間（全体タイムラインの ${formatSeconds(chunk.startSec)} 〜 ${formatSeconds(chunk.endSec)}）を日本語で高精度に文字起こししてください。
-話者が変わるごとに発話を分け、タイムスタンプ（この音声区間内の相対秒数 startSec / endSec）を付与してください。
-${commonRule}
-必ず次のJSON形式のみで出力してください:
-{
-  "utterances": [
-    { "speaker": "話者 1", "startSec": 0, "endSec": 8, "text": "発言内容", "uncertain": false }
-  ]
-}`;
-            }
-
-            const preferPro = selectedMode === 'gemini-2.5-pro';
-            const rawJsonText = await callGeminiGenerateContent(
-              [{ text: chunkPrompt }, audioPartObj],
-              {
-                temperature: 0.1,
-                preferPro,
-                jsonMode: true,
-                maxOutputTokens: 32768,
-                failOnMaxTokens: true,
-                timeoutMs: mode === 'file' ? 300000 : GEMINI_TIMEOUT_MS
-              }
-            );
-            const parsed = parseJsonLoose(rawJsonText);
-            const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.utterances) ? parsed.utterances : null);
-
-            if (!rawList) {
-              // 応答があるのにJSONとして読めない＝途中切れ等。無音扱いにせず失敗として再試行可能にする
-              if (String(rawJsonText || '').trim()) throw new Error('JSON解析失敗（出力が途中で切れた可能性）');
-              chunk.utterances = [];
-              chunk.status = 'silent';
-              chunk.error = '';
-            } else {
-              const partOff = Number(chunk.partOffsetSec ?? partMeta.offsetSec) || 0;
-              const mapped = [];
-              rawList.forEach((u, idx) => {
-                const fixedText = applyExactGlossaryReplacements(String(u.text || '').trim(), memo);
-                if (!fixedText || fixedText.includes('[無音]')) return;
-                const relStart = toSecFlexible(u.startSec ?? u.timestampSec, 0);
-                const relEnd = Math.max(relStart, toSecFlexible(u.endSec, relStart + 3));
-                let absStart, absEnd;
-                if (mode === 'file') {
-                  if (relStart < chunk.localStartSec - 2) return; // 窓の前（前窓と重複）
-                  if (!chunk.isLastWindow && relStart > chunk.localEndSec + 2) return; // 窓の後
-                  absStart = Math.round(partOff + relStart);
-                  absEnd = Math.round(partOff + relEnd);
-                } else {
-                  absStart = Math.round(chunk.startSec + relStart);
-                  absEnd = Math.round(chunk.startSec + relEnd);
-                }
-                mapped.push(normalizeUtteranceItem({
-                  speaker: String(u.speaker || '話者 1').trim(),
-                  text: fixedText,
-                  timestampSec: absStart,
-                  startSec: absStart,
-                  endSec: absEnd,
-                  uncertain: Boolean(u.uncertain),
-                  partIndex: chunk.partIndex
-                }, idx));
-              });
-
-              chunk.utterances = mapped;
-              chunk.status = mapped.length === 0 ? 'silent' : (mapped.some(x => x.uncertain) ? 'needs_review' : 'done');
-              chunk.error = '';
-            }
+            const mapped = ttItemsToUtterances(memo, chunk, items, partOff);
+            chunk.utterances = mapped;
+            const hasReview = mapped.some(x => x.uncertain || (x.auditFlags && x.auditFlags.length > 0));
+            chunk.status = (mapped.length === 0 && !note.startsWith('発言欠落')) ? 'silent'
+              : ((hasReview || note.startsWith('発言欠落')) ? 'needs_review' : 'done');
+            chunk.error = note.startsWith('発言欠落') ? note : '';
+            if (mapped.length > 0) lastFinishedUtterances = mapped;
           } catch (err) {
             chunk.status = 'failed';
             chunk.error = err.message || '解析エラー';
-          } finally {
-            if (uploadedFileName) await deleteGeminiFileSafe(uploadedFileName);
           }
 
           renderChunkStatusPanel(chunks);
-          rebuildPostTranscriptsFromChunks(memo, chunks);
+          rebuildPostTranscriptsFromChunks(memo, chunks, prevPost);
           markDerivedOutputsStale(memo, { merge: true, summary: true });
           await persistMemoById(memo.id, { skipSidebar: true });
           if (currentMemoId === memo.id) renderPostTranscript();
         }
 
-        rebuildPostTranscriptsFromChunks(memo, chunks);
+        // ---- 精度優先：重要・不明瞭区間／発言欠落が疑われる区間を、上位モデルで実音声から再解析 ----
+        let recheckInfo = '';
+        const allFinished = chunks.every(isFinished);
+        if (selectedMode !== 'gemini-3.5-flash' && allFinished && !activeRecheckSkip(memo)) {
+          rebuildPostTranscriptsFromChunks(memo, chunks, prevPost);
+          const editedIds = new Set((memo.postTranscripts || []).filter(u => u.isManuallyEdited).map(u => u.id));
+          const ranges = ttPickRecheckRanges(memo, chunks, parts, selectedMode);
+          let revisedTotal = 0, addedTotal = 0, done = 0;
+          for (const r of ranges) {
+            try {
+              const pc = await getPartContext(r.recordingId);
+              if (!pc.sourceInfo) continue;
+              const cov = chunks.find(c => c.recordingId === r.recordingId);
+              const mode = (cov && cov.mode) || 'wav';
+              const ctx = {
+                memo, sourceInfo: pc.sourceInfo, pcmCache, uploadCache, rule, usedModels,
+                partDur: Number(pc.partMeta.durationSec) || 0, prevContext: ''
+              };
+              const res = await ttTranscribeRange(ctx, r.recordingId, mode, r.ls, r.le, false, 'pro');
+              const partOff = Number(pc.partMeta.offsetSec) || 0;
+              const out = ttApplyRecheck(memo, chunks, partOff, r, res.items, editedIds, r.gap);
+              revisedTotal += out.revised;
+              addedTotal += out.added;
+              done++;
+            } catch (e) { /* 再解析に失敗した区間は標準モデルの結果を維持 */ }
+            renderChunkStatusPanel(chunks);
+          }
+          if (ranges.length > 0) recheckInfo = `上位モデルで ${done}/${ranges.length} 区間を再解析（相違 ${revisedTotal}件・追加 ${addedTotal}件）`;
+          if (!geminiProAvailable && ranges.length > 0) recheckInfo += '（上位(Pro)モデルが利用できないため標準モデルで再解析）';
+        }
+
+        rebuildPostTranscriptsFromChunks(memo, chunks, prevPost);
+
+        // ---- 完了状態の判定（正常完了／一部完了／失敗を区別して通知） ----
+        const total = chunks.length;
+        const failed = chunks.filter(c => c.status === 'failed').length;
+        const pending = chunks.filter(c => c.status === 'pending' || c.status === 'running').length;
+        const reviewN = chunks.filter(c => c.status === 'needs_review').length;
+        const okN = total - failed - pending;
+        const firstErr = (chunks.find(c => c.status === 'failed') || {}).error || '';
+
+        const modelNames = Array.from(usedModels);
         memo.activePostModelUsed = selectedMode === 'gemini-2.5-pro' ? 'Pro高精度' : (selectedMode === 'gemini-3.5-flash' ? 'Flash高速' : 'ハイブリッド');
-        memo.transcriptVersions = memo.transcriptVersions || [];
-        memo.transcriptVersions.unshift({
-          savedAt: new Date().toISOString(),
-          modelLabel: memo.activePostModelUsed,
-          utterances: JSON.parse(JSON.stringify(memo.postTranscripts))
-        });
-        if (memo.transcriptVersions.length > 5) memo.transcriptVersions = memo.transcriptVersions.slice(0, 5);
+        if (failed === 0 && pending === 0) {
+          memo.transcriptVersions = memo.transcriptVersions || [];
+          memo.transcriptVersions.unshift({
+            savedAt: new Date().toISOString(),
+            modelLabel: memo.activePostModelUsed,
+            modelsUsed: modelNames,
+            utterances: JSON.parse(JSON.stringify(memo.postTranscripts))
+          });
+          if (memo.transcriptVersions.length > 5) memo.transcriptVersions = memo.transcriptVersions.slice(0, 5);
+        }
 
         await persistMemoById(memo.id);
         if (currentMemoId === memo.id) {
           renderAllTranscripts();
           renderPrecisionAuditPanel(memo);
         }
-        showToast('文字起こしが完了しました');
+
+        // リアルタイム認識との発言量の比較（欠落の目安）
+        const rtChars = (memo.realtimeTranscripts || []).reduce((s, u) => s + (u.text || '').length, 0);
+        const postChars = (memo.postTranscripts || []).reduce((s, u) => s + (u.text || '').length, 0);
+        const gapNote = (rtChars >= 200 && postChars < rtChars * 0.7) ? ' ※リアルタイム認識より事後認識の発言量が少なく、欠落の可能性があります' : '';
+
+        let msg;
+        if (failed === 0 && pending === 0) {
+          msg = reviewN > 0 ? `文字起こしが完了しました（要確認の区間 ${reviewN} 件あり）` : '文字起こしが完了しました';
+        } else if (okN > 0) {
+          msg = `一部のみ完了しました（成功 ${okN}/${total}・失敗 ${failed}・未処理 ${pending}）。失敗した区間のチップをクリックすると再試行できます`;
+        } else {
+          msg = `文字起こしに失敗しました（${firstErr || 'エラー'}）`;
+        }
+        if (recheckInfo) msg += ` / ${recheckInfo}`;
+        showToast(msg + gapNote);
       } catch (err) {
         console.error('文字起こしエラー:', err);
         showToast('文字起こしエラー: ' + err.message);
       } finally {
         pcmCache.clear();
+        // File APIへアップロードした音声は、上位モデルによる再検証を含む全ての解析が終わってから削除する
         for (const up of uploadCache.values()) {
           if (up && up.name) await deleteGeminiFileSafe(up.name);
         }
@@ -4870,28 +5679,50 @@ ${commonRule}
       }
     }
 
-    // 重複除去は「直前チャンクの発話」×「現チャンク先頭のオーバーラップ区間」に限定（本物の短い相づちを消さない）
-    function rebuildPostTranscriptsFromChunks(memo, chunks) {
+    function activeRecheckSkip(memo) { return false; }
+
+    // 現在の確定版(postTranscripts)を、各チャンクの結果から再構築する。
+    //  ・手動修正した発言（isManuallyEdited）は、IDが一致する限り修正内容を保持する
+    //  ・未処理／失敗のチャンクは、fallbackPost（再実行前の確定版）の該当区間を暫定的に残す
+    //  ・重複除去は「実際に音声が重なる区間」に限り、時刻・内容・話者で照合する
+    function rebuildPostTranscriptsFromChunks(memo, chunks, fallbackPost = null) {
       const sorted = [...(chunks || [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+      const editedById = new Map();
+      (memo.postTranscripts || []).forEach(u => { if (u && u.isManuallyEdited) editedById.set(u.id, u); });
+      const isDone = c => c.status === 'done' || c.status === 'silent' || c.status === 'needs_review';
       const merged = [];
       let prevList = [];
       sorted.forEach((ch, ci) => {
-        const list = Array.isArray(ch.utterances) ? ch.utterances : [];
         const ov = ch.mode === 'file' ? LONG_WINDOW_OVERLAP_SEC : CHUNK_OVERLAP_SEC;
+        let list;
+        if (isDone(ch)) {
+          list = Array.isArray(ch.utterances) ? ch.utterances : [];
+        } else if (Array.isArray(fallbackPost)) {
+          const from = ci === 0 ? -Infinity : (Number(ch.startSec) || 0) + ov;
+          const to = ci === sorted.length - 1 ? Infinity : (Number(ch.endSec) || 0);
+          list = fallbackPost.filter(u => (Number(u.startSec) || 0) >= from && (Number(u.startSec) || 0) < to);
+        } else {
+          list = [];
+        }
         const overlapLimit = (Number(ch.startSec) || 0) + ov + 3;
         list.forEach(u => {
           const st = Number(u.startSec) || 0;
-          const isOverlapDup = ci > 0 && prevList.length > 0 && st <= overlapLimit && prevList.some(prev =>
-            Math.abs((prev.startSec || 0) - st) <= 4
-            && prev.text
-            && u.text
-            && (prev.text.includes(u.text.slice(0, 12)) || u.text.includes(prev.text.slice(0, 12)))
-          );
+          const isOverlapDup = isDone(ch) && ci > 0 && prevList.length > 0 && st <= overlapLimit && prevList.some(prev => {
+            if (Math.abs((prev.startSec || 0) - st) > 3) return false;
+            if (!prev.text || !u.text) return false;
+            const a = ttNormText(prev.text), b = ttNormText(u.text);
+            if (!a || !b) return false;
+            const similar = a === b || a.includes(b) || b.includes(a) || ttBigramDice(a, b) >= 0.85;
+            if (!similar) return false;
+            // 同一話者、または十分長い同一内容のときだけ重複とみなす（別の話者の「はい」等は残す）
+            return prev.speaker === u.speaker || Math.min(a.length, b.length) >= 8;
+          });
           if (!isOverlapDup) {
-            merged.push(normalizeUtteranceItem(u, merged.length));
+            const src = editedById.get(u.id) || u;
+            merged.push(normalizeUtteranceItem(src, merged.length));
           }
         });
-        if (list.length > 0) prevList = list;
+        if (isDone(ch) && list.length > 0) prevList = list;
       });
       merged.sort((a, b) => (a.startSec || 0) - (b.startSec || 0));
       memo.postTranscripts = merged;
@@ -5140,7 +5971,7 @@ ${sourceText}`;
 
     function renderRealtimeTranscript() {
       const memo = getCurrentMemo();
-      const list = memo?.realtimeTranscripts || [];
+      const list = (memo ? getRealtimeTargetList(memo) : null) || [];
       // 録音中は新規発話のみ追加描画（全再構築しない）。それ以外は従来どおり全描画
       const canAppend = isRecording && !!memo && rtRenderedMemoId === memo.id
         && rtRenderedCount > 0 && list.length >= rtRenderedCount
@@ -5324,7 +6155,8 @@ ${sourceText}`;
 
         const txt = document.createElement('span');
         txt.style.flex = '1';
-        txt.textContent = `${u.speaker}: ${u.text}`;
+        txt.textContent = `${u.speaker}: ${u.text}` + (u.proRevisedText ? `\n【上位モデルの聞き直し結果】${u.proRevisedText}${u.proRevisedReason ? `（${u.proRevisedReason}）` : ''}` : '');
+        if (u.proRevisedText) txt.style.whiteSpace = 'pre-wrap';
 
         const okBtn = document.createElement('button');
         okBtn.type = 'button';
@@ -6201,21 +7033,365 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
       }
     }
 
+    // ---------- 同期状態（メモ本体には持たせず、別キーで管理：保存データの互換性維持） ----------
+    const DRIVE_SYNC_MAP_KEY = 'tt_voicenote_drive_sync_v1';
+    function ttSyncMapLoad() {
+      try { return JSON.parse(localStorage.getItem(DRIVE_SYNC_MAP_KEY) || '{}') || {}; } catch (e) { return {}; }
+    }
+    function ttSyncMapSet(memoId, patch) {
+      try {
+        const m = ttSyncMapLoad();
+        m[memoId] = { ...(m[memoId] || {}), ...patch };
+        localStorage.setItem(DRIVE_SYNC_MAP_KEY, JSON.stringify(m));
+      } catch (e) {}
+    }
+
+    function ttMemoIsBusy(memoId) {
+      return (recState !== 'idle' && recordingMemoId === memoId);
+    }
+
+    async function ttDriveFetch(url, init, retries = 3) {
+      let lastErr = null;
+      for (let i = 0; i <= retries; i++) {
+        try {
+          const res = await fetch(url, init);
+          if (res.status === 429 || res.status >= 500) {
+            lastErr = new Error(`Drive応答 ${res.status}`);
+            lastErr.status = res.status;
+            await new Promise(r => setTimeout(r, 1500 * Math.pow(2, i)));
+            continue;
+          }
+          return res;
+        } catch (e) {
+          lastErr = e;
+          await new Promise(r => setTimeout(r, 1500 * Math.pow(2, i)));
+        }
+      }
+      throw lastErr || new Error('Drive通信に失敗しました');
+    }
+
+    // フォルダ内の一覧をページ送りで全件取得
+    async function ttListDriveFolder(token, folderId, extraQuery, fields) {
+      const out = [];
+      let pageToken = '';
+      for (let i = 0; i < 200; i++) {
+        const q = encodeURIComponent(`'${folderId}' in parents and trashed=false${extraQuery ? ' and ' + extraQuery : ''}`);
+        const url = `${DRIVE_API_BASE}/files?q=${q}&pageSize=200&fields=nextPageToken,files(${fields})${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+        const res = await ttDriveFetch(url, { headers: { 'Authorization': `Bearer ${token}` } });
+        if (!res.ok) throw new Error(`ドライブ一覧取得に失敗しました (${res.status})`);
+        const data = await res.json();
+        (data.files || []).forEach(f => out.push(f));
+        pageToken = data.nextPageToken || '';
+        if (!pageToken) break;
+      }
+      return out;
+    }
+
+    // メモのJSONを保存（更新日時を取得するため fields を指定）
+    async function ttUpsertMemoJson(token, folderId, fileName, objData, existingFileId) {
+      const metadata = { name: fileName, mimeType: 'application/json' };
+      if (!existingFileId) metadata.parents = [folderId];
+      const boundary = '-------TTVoiceNoteBoundary' + Date.now() + Math.random().toString(36).slice(2, 7);
+      const body =
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+        `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(objData)}\r\n` +
+        `--${boundary}--`;
+      const url = existingFileId
+        ? `${DRIVE_UPLOAD_BASE}/files/${encodeURIComponent(existingFileId)}?uploadType=multipart&fields=id,name,modifiedTime`
+        : `${DRIVE_UPLOAD_BASE}/files?uploadType=multipart&fields=id,name,modifiedTime`;
+      const res = await ttDriveFetch(url, {
+        method: existingFileId ? 'PATCH' : 'POST',
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` },
+        body
+      });
+      if (!res.ok) throw new Error(`ドライブ保存失敗 (${res.status})`);
+      return await res.json();
+    }
+
+    // 音声の同一性判定用：サイズ＋先頭/末尾のSHA-256（SubtleCrypto が無い場合はサイズのみ）
+    async function ttBlobFingerprint(blob) {
+      try {
+        const size = blob.size;
+        let hex = '';
+        if (window.crypto && crypto.subtle) {
+          const N = 256 * 1024;
+          const head = await blob.slice(0, Math.min(N, size)).arrayBuffer();
+          const tail = size > N ? await blob.slice(Math.max(0, size - N), size).arrayBuffer() : new ArrayBuffer(0);
+          const buf = new Uint8Array(head.byteLength + tail.byteLength);
+          buf.set(new Uint8Array(head), 0);
+          buf.set(new Uint8Array(tail), head.byteLength);
+          const dig = await crypto.subtle.digest('SHA-256', buf);
+          hex = Array.from(new Uint8Array(dig)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+        }
+        return `${size}:${hex}`;
+      } catch (e) {
+        return `${blob.size}:`;
+      }
+    }
+
+    function ttAudioExt(mimeType, filename) {
+      const m = String(mimeType || '').toLowerCase();
+      if (m.includes('mp4') || m.includes('m4a') || m.includes('aac')) return 'm4a';
+      if (m.includes('mpeg') || m.includes('mp3')) return 'mp3';
+      if (m.includes('wav')) return 'wav';
+      if (m.includes('ogg')) return 'ogg';
+      if (m.includes('webm')) return 'webm';
+      const fm = String(filename || '').match(/\.([a-z0-9]{2,4})$/i);
+      return fm ? fm[1].toLowerCase() : 'webm';
+    }
+
+    // 録音IDで音声ファイルを探す（appProperties → 旧命名のIDファイル名の順）
+    async function ttFindDriveAudio(token, folderId, memoId, recordingId, expectedName, knownId) {
+      if (knownId) {
+        const r = await ttDriveFetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(knownId)}?fields=id,name,trashed,appProperties`, { headers: { 'Authorization': `Bearer ${token}` } });
+        if (r.ok) {
+          const f = await r.json();
+          const ap = f.appProperties || {};
+          if (!f.trashed && (!ap.ttRecordingId || ap.ttRecordingId === recordingId) && (!ap.ttMemoId || ap.ttMemoId === memoId)) return f;
+        }
+      }
+      const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const q = encodeURIComponent(`'${folderId}' in parents and trashed=false and appProperties has { key='ttRecordingId' and value='${esc(recordingId)}' } and appProperties has { key='ttMemoId' and value='${esc(memoId)}' }`);
+      const res = await ttDriveFetch(`${DRIVE_API_BASE}/files?q=${q}&pageSize=10&fields=files(id,name)`, { headers: { 'Authorization': `Bearer ${token}` } });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.files && d.files[0]) return d.files[0];
+      }
+      const byName = await findDriveFileInFolder(token, folderId, expectedName);
+      return byName || null;
+    }
+
+    // 音声のアップロード（約20MB以下は一括、それ以上はレジューム可能な分割アップロード）
+    async function ttUploadAudioBlob(token, folderId, existingId, fileName, mimeType, blob, appProps) {
+      const metadata = { name: fileName, mimeType, appProperties: appProps };
+      if (!existingId) metadata.parents = [folderId];
+      const fields = 'id,name,modifiedTime';
+
+      const multipart = async () => {
+        const boundary = '-------TTAudioBoundary' + Date.now() + Math.random().toString(36).slice(2, 7);
+        const metaPart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`;
+        const body = new Blob([metaPart, blob, `\r\n--${boundary}--`], { type: `multipart/related; boundary=${boundary}` });
+        const url = existingId
+          ? `${DRIVE_UPLOAD_BASE}/files/${encodeURIComponent(existingId)}?uploadType=multipart&fields=${fields}`
+          : `${DRIVE_UPLOAD_BASE}/files?uploadType=multipart&fields=${fields}`;
+        const res = await ttDriveFetch(url, {
+          method: existingId ? 'PATCH' : 'POST',
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` },
+          body
+        }, 2);
+        if (!res.ok) throw new Error(`音声アップロード失敗 (${res.status})`);
+        return await res.json();
+      };
+
+      if (blob.size <= 20 * 1024 * 1024) return await multipart();
+
+      try {
+        const initUrl = existingId
+          ? `${DRIVE_UPLOAD_BASE}/files/${encodeURIComponent(existingId)}?uploadType=resumable&fields=${fields}`
+          : `${DRIVE_UPLOAD_BASE}/files?uploadType=resumable&fields=${fields}`;
+        const initRes = await ttDriveFetch(initUrl, {
+          method: existingId ? 'PATCH' : 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json; charset=UTF-8',
+            'X-Upload-Content-Type': mimeType,
+            'X-Upload-Content-Length': String(blob.size)
+          },
+          body: JSON.stringify(metadata)
+        }, 2);
+        if (!initRes.ok) throw new Error(`アップロード開始失敗 (${initRes.status})`);
+        const sessionUrl = initRes.headers.get('Location');
+        if (!sessionUrl) throw new Error('アップロードURLが取得できません');
+
+        const CH = 8 * 1024 * 1024; // 256KBの倍数
+        let offset = 0;
+        let stall = 0;
+        while (offset < blob.size) {
+          const end = Math.min(offset + CH, blob.size);
+          let res;
+          try {
+            res = await fetch(sessionUrl, {
+              method: 'PUT',
+              headers: { 'Content-Range': `bytes ${offset}-${end - 1}/${blob.size}` },
+              body: blob.slice(offset, end)
+            });
+          } catch (e) {
+            // 通信断：受信済み位置を問い合わせて再開
+            if (++stall > 5) throw e;
+            await new Promise(r => setTimeout(r, 2000 * stall));
+            const q = await fetch(sessionUrl, { method: 'PUT', headers: { 'Content-Range': `bytes */${blob.size}` } }).catch(() => null);
+            if (q && q.status === 308) {
+              const rg = q.headers.get('Range');
+              offset = rg ? (parseInt(rg.split('-')[1], 10) + 1) : 0;
+            } else if (q && (q.status === 200 || q.status === 201)) {
+              return await q.json();
+            }
+            continue;
+          }
+          if (res.status === 308) {
+            const rg = res.headers.get('Range');
+            offset = rg ? (parseInt(rg.split('-')[1], 10) + 1) : end;
+            stall = 0;
+          } else if (res.status === 200 || res.status === 201) {
+            return await res.json();
+          } else if (res.status >= 500 || res.status === 429) {
+            if (++stall > 5) throw new Error(`音声アップロード失敗 (${res.status})`);
+            await new Promise(r => setTimeout(r, 2000 * stall));
+          } else {
+            throw new Error(`音声アップロード失敗 (${res.status})`);
+          }
+        }
+        throw new Error('音声アップロードが完了しませんでした');
+      } catch (e) {
+        // 分割アップロードに失敗したら、一括アップロードを1回試す
+        return await multipart();
+      }
+    }
+
+    // 1メモ分の音声パートをドライブへ。録音ID単位で対応づけ、内容が変わっていないものは再送しない。
+    async function ttUploadMemoAudioParts(token, folderId, memo, options = {}) {
+      const result = { uploaded: 0, skipped: 0, failed: 0, missing: 0, errors: [] };
+      const parts = Array.isArray(memo.audioParts) ? memo.audioParts : [];
+      if (parts.length === 0) return result;
+      let changed = false;
+      for (const part of parts) {
+        if (!part || !part.recordingId) continue;
+        let rec = await idbGetSingleRecord('audioFiles', part.recordingId);
+        if ((!rec || !rec.blob || rec.blob.size === 0) && memoryAudioStore.has(part.recordingId)) rec = memoryAudioStore.get(part.recordingId);
+        if (!rec || !rec.blob || rec.blob.size === 0) { result.missing++; continue; }
+        try {
+          const mime = rec.mimeType || part.mimeType || 'audio/webm';
+          const fp = await ttBlobFingerprint(rec.blob);
+          if (part.driveFileId && part.uploadedHash === fp && !options.force) { result.skipped++; continue; }
+          const ext = ttAudioExt(mime, rec.filename || part.filename);
+          const fileName = `${memo.id}_${part.recordingId}.${ext}`;
+          const existing = await ttFindDriveAudio(token, folderId, memo.id, part.recordingId, fileName, part.driveFileId);
+          if (existing) {
+            // 同じ録音のファイルが既にあり、内容が同じ（サイズ一致）ならアップロードを省略
+            try {
+              const meta = await ttDriveFetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(existing.id)}?fields=id,name,size,appProperties`, { headers: { 'Authorization': `Bearer ${token}` } });
+              if (meta.ok) {
+                const mj = await meta.json();
+                if (Number(mj.size) === rec.blob.size && mj.appProperties && mj.appProperties.ttHash === fp) {
+                  part.driveFileId = existing.id; part.driveFileName = mj.name; part.uploadedHash = fp; changed = true; result.skipped++;
+                  continue;
+                }
+              }
+            } catch (e) {}
+          }
+          const up = await ttUploadAudioBlob(token, folderId, existing ? existing.id : null, fileName, mime, rec.blob, {
+            ttMemoId: String(memo.id),
+            ttRecordingId: String(part.recordingId),
+            ttPartIndex: String(part.partIndex ?? 0),
+            ttHash: fp
+          });
+          part.driveFileId = up.id;
+          part.driveFileName = up.name || fileName;
+          part.uploadedHash = fp;
+          part.size = rec.blob.size;
+          changed = true;
+          result.uploaded++;
+        } catch (e) {
+          result.failed++;
+          result.errors.push(e.message || String(e));
+        }
+      }
+      const first = parts.slice().sort((a, b) => (a.partIndex ?? 0) - (b.partIndex ?? 0))[0];
+      if (first && first.driveFileId && memo.driveAudioFileId !== first.driveFileId) {
+        memo.driveAudioFileId = first.driveFileId;
+        memo.driveAudioFileName = first.driveFileName || null;
+        changed = true;
+      }
+      if (changed) await persistMemoById(memo.id, { skipSidebar: true, touch: false });
+      return result;
+    }
+
+    async function ttFetchRemoteMemo(token, fileId) {
+      const dl = await ttDriveFetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}?alt=media`, { headers: { 'Authorization': `Bearer ${token}` } });
+      if (!dl.ok) throw new Error(`メモ取得失敗 (${dl.status})`);
+      const raw = await dl.json();
+      if (!raw || !raw.id) throw new Error('メモ形式が不正です');
+      return normalizeMemoSchema(raw);
+    }
+
     async function saveHistoryDiffToDrive() {
       await flushPendingDebouncedSaves();
       try {
         const token = await ensureGoogleAccessToken(true);
         const folderId = await getOrCreateDriveAppFolder(token);
 
-        let savedCount = 0;
-        for (const memo of memos) {
-          const jsonFileName = `${memo.id}.json`;
-          const existingJson = await findDriveFileInFolder(token, folderId, jsonFileName);
-          const cleanMemoForCloud = { ...memo };
-          await upsertJsonFileToDrive(token, folderId, jsonFileName, cleanMemoForCloud, existingJson?.id || null);
-          savedCount++;
+        const remoteFiles = await ttListDriveFolder(token, folderId, "name contains '.json'", 'id,name,modifiedTime');
+        const remoteByName = new Map(remoteFiles.map(f => [f.name, f]));
+        const syncMap = ttSyncMapLoad();
+
+        let savedCount = 0, skippedCount = 0, failedCount = 0, audioUp = 0, audioFail = 0, audioMissing = 0;
+        const conflicts = [];
+        const snapshot = [...memos];
+
+        for (const memo of snapshot) {
+          if (!memo || deletedMemoTombstones[memo.id]) continue;
+          if (ttMemoIsBusy(memo.id)) { skippedCount++; continue; }
+          try {
+            const fileName = `${memo.id}.json`;
+            const remote = remoteByName.get(fileName) || null;
+            const sync = syncMap[memo.id] || null;
+            const localChanged = !sync || sync.localUpdatedAt !== memo.updatedAt;
+            const remoteChanged = !!remote && (!sync || sync.remoteModified !== remote.modifiedTime);
+
+            if (remote && remoteChanged) {
+              // 相手側が更新されている：内容を確認し、同一なら記録だけ、違えば競合として扱う
+              const remoteMemo = await ttFetchRemoteMemo(token, remote.id);
+              const sameContent = remoteMemo.updatedAt === memo.updatedAt && (remoteMemo.saveRevision || 0) === (memo.saveRevision || 0);
+              if (sameContent) {
+                ttSyncMapSet(memo.id, { localUpdatedAt: memo.updatedAt, remoteModified: remote.modifiedTime });
+                const r = await ttUploadMemoAudioParts(token, folderId, memo);
+                audioUp += r.uploaded; audioFail += r.failed; audioMissing += r.missing;
+                skippedCount++;
+                continue;
+              }
+              const remoteNewer = new Date(remoteMemo.updatedAt || 0) > new Date(memo.updatedAt || 0);
+              if (sync ? (localChanged || remoteNewer) : true) {
+                conflicts.push({
+                  memoId: memo.id,
+                  localMemo: memo,
+                  remoteMemo,
+                  sourceLabel: 'Googleドライブとの差分',
+                  driveSync: { remoteModified: remote.modifiedTime, fileId: remote.id }
+                });
+                continue;
+              }
+            }
+
+            if (!localChanged && remote) {
+              // 変更なし：JSONは送らず、未送信の音声だけ確認
+              const r = await ttUploadMemoAudioParts(token, folderId, memo);
+              audioUp += r.uploaded; audioFail += r.failed; audioMissing += r.missing;
+              skippedCount++;
+              continue;
+            }
+
+            // 音声を先に送り、ドライブ上のファイルIDを含めた状態でメモを保存する
+            const ar = await ttUploadMemoAudioParts(token, folderId, memo);
+            audioUp += ar.uploaded; audioFail += ar.failed; audioMissing += ar.missing;
+
+            const up = await ttUpsertMemoJson(token, folderId, fileName, { ...memo }, remote ? remote.id : null);
+            ttSyncMapSet(memo.id, { localUpdatedAt: memo.updatedAt, remoteModified: up.modifiedTime || '' });
+            savedCount++;
+          } catch (e) {
+            failedCount++;
+          }
         }
-        showToast(`${savedCount}件の履歴をGoogleドライブへ保存しました`);
+
+        if (conflicts.length > 0) openConflictResolutionModal(conflicts);
+
+        const parts = [`${savedCount}件の履歴を保存`];
+        if (skippedCount) parts.push(`変更なし ${skippedCount}件`);
+        if (audioUp) parts.push(`音声 ${audioUp}件を送信`);
+        if (conflicts.length) parts.push(`競合 ${conflicts.length}件（選択してください）`);
+        if (failedCount) parts.push(`失敗 ${failedCount}件`);
+        if (audioFail) parts.push(`音声の送信失敗 ${audioFail}件`);
+        if (audioMissing) parts.push(`端末に音声が無いもの ${audioMissing}件`);
+        showToast(`Googleドライブ: ${parts.join(' / ')}`);
       } catch (err) {
         showToast('ドライブ保存エラー: ' + err.message);
       }
@@ -6226,41 +7402,63 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
         const token = await ensureGoogleAccessToken(true);
         const folderId = await getOrCreateDriveAppFolder(token);
 
-        const q = encodeURIComponent(`'${folderId}' in parents and name contains '.json' and trashed=false`);
-        const res = await fetch(`${DRIVE_API_BASE}/files?q=${q}&pageSize=100&fields=files(id,name,modifiedTime)`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (!res.ok) throw new Error('ドライブ一覧取得に失敗しました');
-        const data = await res.json();
-        const files = (data.files || []).filter(f => f.name !== DRIVE_SETTINGS_FILE && f.name.endsWith('.json'));
+        const listed = await ttListDriveFolder(token, folderId, "name contains '.json'", 'id,name,modifiedTime');
+        const files = listed.filter(f => f.name !== DRIVE_SETTINGS_FILE && f.name.endsWith('.json'));
+        const syncMap = ttSyncMapLoad();
 
-        let restoredCount = 0;
+        let restoredCount = 0, failedCount = 0, skippedBusy = 0;
+        const conflicts = [];
         for (const f of files) {
-          const dlRes = await fetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(f.id)}?alt=media`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-          });
-          if (!dlRes.ok) continue;
-          const remoteRaw = await dlRes.json();
-          if (!remoteRaw?.id || deletedMemoTombstones[remoteRaw.id]) continue;
-          const normRemote = normalizeMemoSchema(remoteRaw);
-          const localExisting = getMemoById(normRemote.id);
+          try {
+            const normRemote = await ttFetchRemoteMemo(token, f.id);
+            if (deletedMemoTombstones[normRemote.id]) continue; // 削除済みのメモは復活させない
+            if (ttMemoIsBusy(normRemote.id)) { skippedBusy++; continue; }
+            const localExisting = getMemoById(normRemote.id);
 
-          if (!localExisting) {
-            memos.push(normRemote);
-            await persistMemoById(normRemote.id, { skipSidebar: true });
-            restoredCount++;
-          } else if (new Date(normRemote.updatedAt) > new Date(localExisting.updatedAt)) {
-            const idx = memos.findIndex(m => m.id === normRemote.id);
-            if (idx >= 0) memos[idx] = normRemote;
-            await persistMemoById(normRemote.id, { skipSidebar: true });
-            restoredCount++;
+            if (!localExisting) {
+              memos.push(normRemote);
+              await persistMemoById(normRemote.id, { skipSidebar: true, touch: false });
+              ttSyncMapSet(normRemote.id, { localUpdatedAt: normRemote.updatedAt, remoteModified: f.modifiedTime });
+              restoredCount++;
+            } else if (new Date(normRemote.updatedAt) > new Date(localExisting.updatedAt)) {
+              const sync = syncMap[normRemote.id];
+              const localDirty = !sync || sync.localUpdatedAt !== localExisting.updatedAt || debouncedPersistTimers.has(localExisting.id);
+              if (localDirty && (localExisting.saveRevision || 0) > 0 && !sync) {
+                conflicts.push({ memoId: normRemote.id, localMemo: localExisting, remoteMemo: normRemote, sourceLabel: 'Googleドライブとの差分', driveSync: { remoteModified: f.modifiedTime, fileId: f.id } });
+              } else if (localDirty && sync) {
+                conflicts.push({ memoId: normRemote.id, localMemo: localExisting, remoteMemo: normRemote, sourceLabel: 'Googleドライブとの差分', driveSync: { remoteModified: f.modifiedTime, fileId: f.id } });
+              } else {
+                // 端末側に未同期の変更が無い場合のみ上書き。端末にしか無い音声情報は引き継ぐ
+                const merged = { ...normRemote };
+                const localParts = Array.isArray(localExisting.audioParts) ? localExisting.audioParts : [];
+                const remoteParts = Array.isArray(normRemote.audioParts) ? normRemote.audioParts : [];
+                if (remoteParts.length === 0 && localParts.length > 0) merged.audioParts = localParts;
+                const idx = memos.findIndex(m => m.id === normRemote.id);
+                if (idx >= 0) memos[idx] = merged;
+                await persistMemoById(normRemote.id, { skipSidebar: true, touch: false });
+                ttSyncMapSet(normRemote.id, { localUpdatedAt: merged.updatedAt, remoteModified: f.modifiedTime });
+                restoredCount++;
+              }
+            } else {
+              // 端末の方が新しい、または同じ：同期記録のみ補完
+              if (!syncMap[normRemote.id] && normRemote.updatedAt === localExisting.updatedAt) {
+                ttSyncMapSet(normRemote.id, { localUpdatedAt: localExisting.updatedAt, remoteModified: f.modifiedTime });
+              }
+            }
+          } catch (e) {
+            failedCount++;
           }
         }
 
         memos.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
         renderSidebar();
         if (currentMemoId) await selectMemo(currentMemoId);
-        showToast(`Googleドライブから${restoredCount}件の履歴を同期・復元しました`);
+        if (conflicts.length > 0) openConflictResolutionModal(conflicts);
+        let msg = `Googleドライブから${restoredCount}件の履歴を同期・復元しました`;
+        if (conflicts.length) msg += ` / 競合 ${conflicts.length}件（選択してください）`;
+        if (failedCount) msg += ` / 取得失敗 ${failedCount}件`;
+        if (skippedBusy) msg += ` / 録音中のため見送り ${skippedBusy}件`;
+        showToast(msg);
       } catch (err) {
         showToast('ドライブ復元エラー: ' + err.message);
       }
@@ -6269,58 +7467,35 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
     async function uploadCurrentAudioToDrive() {
       const memo = getCurrentMemo();
       if (!memo) return;
-      const parts = await idbLoadAudioPartsForMemo(memo);
-      if (parts.length === 0) {
+      const memoId = memo.id; // 認証中にメモを切り替えても、対象はこのメモのまま
+      const localParts = await idbLoadAudioPartsForMemo(memo);
+      if (localParts.length === 0) {
         showToast('アップロード可能な音声ファイルがありません');
+        return;
+      }
+      if (ttMemoIsBusy(memoId)) {
+        showToast('録音中・保存処理中のため、完了後に実行してください');
         return;
       }
 
       try {
         const token = await ensureGoogleAccessToken(true);
         const folderId = await getOrCreateDriveAppFolder(token);
-        const safeTitle = (memo.title || 'audio').replace(/[\\/:*?"<>|]/g, '_');
+        const target = getMemoById(memoId) || memo;
 
-        for (let i = 0; i < parts.length; i++) {
-          const p = parts[i];
-          const ext = (p.mimeType || '').includes('mp4') ? 'm4a' : ((p.mimeType || '').includes('mpeg') ? 'mp3' : 'webm');
-          const fileName = parts.length > 1 ? `${safeTitle}_part${i + 1}.${ext}` : `${safeTitle}.${ext}`;
-          const existing = await findDriveFileInFolder(token, folderId, fileName);
+        // 管理情報の無い録音（旧データ）は、端末内の音声から補完してから送る
+        const merged = mergeAudioPartsMeta(target, localParts);
+        if (merged.changed) target.audioParts = merged.parts;
 
-          const metadata = { name: fileName, mimeType: p.mimeType || 'audio/webm' };
-          if (!existing) metadata.parents = [folderId];
-
-          const boundary = '-------TTAudioBoundary' + Date.now() + '_' + i;
-          const metaPart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${p.mimeType || 'audio/webm'}\r\n\r\n`;
-          const endPart = `\r\n--${boundary}--`;
-          const bodyBlob = new Blob([metaPart, p.blob, endPart], { type: `multipart/related; boundary=${boundary}` });
-
-          const url = existing
-            ? `${DRIVE_UPLOAD_BASE}/files/${encodeURIComponent(existing.id)}?uploadType=multipart`
-            : `${DRIVE_UPLOAD_BASE}/files?uploadType=multipart`;
-          const method = existing ? 'PATCH' : 'POST';
-
-          const upRes = await fetch(url, {
-            method,
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': `multipart/related; boundary=${boundary}`
-            },
-            body: bodyBlob
-          });
-          if (!upRes.ok) throw new Error(`音声アップロード失敗 (${upRes.status})`);
-          const upJson = await upRes.json();
-          if (memo.audioParts[i]) {
-            memo.audioParts[i].driveFileId = upJson.id;
-            memo.audioParts[i].driveFileName = fileName;
-          }
-          if (i === 0) {
-            memo.driveAudioFileId = upJson.id;
-            memo.driveAudioFileName = fileName;
-          }
+        const r = await ttUploadMemoAudioParts(token, folderId, target);
+        await persistMemoById(target.id, { touch: false });
+        if (r.failed > 0) {
+          showToast(`音声 ${r.uploaded}件を保存、${r.failed}件は失敗しました（${r.errors[0] || ''}）`);
+        } else if (r.uploaded === 0 && r.skipped > 0) {
+          showToast('音声ファイルはGoogleドライブに保存済みです（変更なし）');
+        } else {
+          showToast('音声ファイルをGoogleドライブに保存しました');
         }
-
-        await persistMemoById(memo.id);
-        showToast('音声ファイルをGoogleドライブに保存しました');
       } catch (err) {
         showToast('音声ドライブ保存エラー: ' + err.message);
       }
@@ -6420,13 +7595,81 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
     }
 
     // ================= GEMINI API CALL & HELPERS =================
+    // 利用可能なGeminiモデルを確認し、標準(Flash系)と上位(Pro系)を解決する。取得できない場合は既定値のまま。
+    let geminiModelStandard = GEMINI_MODEL;
+    let geminiModelPro = GEMINI_PRO_MODEL;
+    let geminiProAvailable = false;
+    const MODEL_RESOLUTION_KEY = 'tt_voicenote_model_resolution_v1';
+
+    function ttModelVersionScore(name) {
+      const m = String(name).match(/gemini-(\d+(?:\.\d+)?)/);
+      return m ? parseFloat(m[1]) : 0;
+    }
+
+    async function resolveGeminiModels(force = false) {
+      try {
+        if (!force) {
+          const raw = localStorage.getItem(MODEL_RESOLUTION_KEY);
+          if (raw) {
+            const c = JSON.parse(raw);
+            if (c && c.standard && (Date.now() - (c.at || 0)) < 6 * 3600 * 1000 && c.key === String(settings.geminiApiKey || '').slice(-6)) {
+              geminiModelStandard = c.standard;
+              geminiModelPro = c.pro || c.standard;
+              geminiProAvailable = !!c.proAvailable;
+              activeGeminiModel = geminiModelStandard;
+              return;
+            }
+          }
+        }
+      } catch (e) {}
+      if (!settings.geminiApiKey) return;
+      try {
+        const names = [];
+        let pageToken = '';
+        for (let i = 0; i < 5; i++) {
+          const res = await fetch(`${GEMINI_BASE_URL}/models?pageSize=200${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}&key=${encodeURIComponent(settings.geminiApiKey)}`);
+          if (!res.ok) break;
+          const d = await res.json();
+          (d.models || []).forEach(m => {
+            if ((m.supportedGenerationMethods || []).includes('generateContent')) names.push(String(m.name || '').replace(/^models\//, ''));
+          });
+          pageToken = d.nextPageToken || '';
+          if (!pageToken) break;
+        }
+        // 音声入力に使えるテキスト生成モデルだけに絞る
+        const usable = names.filter(n => /^gemini-/.test(n) && !/(tts|image|embedding|imagen|veo|live|native-audio|robotics|computer-use|learnlm|aqa|gemma)/i.test(n));
+        if (usable.length === 0) return;
+        const rank = (a, b) => (ttModelVersionScore(b) - ttModelVersionScore(a))
+          || ((/preview|exp/i.test(a) ? 1 : 0) - (/preview|exp/i.test(b) ? 1 : 0));
+        let std = usable.includes(GEMINI_MODEL) ? GEMINI_MODEL : null;
+        if (!std) {
+          const flashes = usable.filter(n => /flash/i.test(n) && !/lite/i.test(n)).sort(rank);
+          std = flashes[0] || usable.sort(rank)[0];
+        }
+        const pros = usable.filter(n => /-pro/i.test(n) && !/lite/i.test(n)).sort(rank);
+        geminiModelStandard = std;
+        geminiProAvailable = pros.length > 0;
+        geminiModelPro = pros[0] || std;
+        activeGeminiModel = std;
+        localStorage.setItem(MODEL_RESOLUTION_KEY, JSON.stringify({
+          at: Date.now(), standard: std, pro: geminiModelPro, proAvailable: geminiProAvailable,
+          key: String(settings.geminiApiKey || '').slice(-6)
+        }));
+      } catch (e) {
+        // 取得できなければ既定のモデル名のまま継続
+      }
+    }
+
     async function callGeminiGenerateContent(parts, options = {}) {
       const apiKey = settings.geminiApiKey;
       if (!apiKey) throw new Error('Gemini APIキーが未設定です');
 
-      const candidates = options.preferPro
-        ? [GEMINI_PRO_MODEL, GEMINI_MODEL, GEMINI_FALLBACK_MODEL]
-        : (options.preferFast ? [GEMINI_FALLBACK_MODEL, GEMINI_MODEL] : [activeGeminiModel, GEMINI_MODEL, GEMINI_FALLBACK_MODEL]);
+      const tier = options.tier || (options.preferPro ? 'pro' : '');
+      const candidates = tier === 'pro'
+        ? [geminiModelPro, geminiModelStandard, GEMINI_FALLBACK_MODEL]
+        : (tier === 'standard'
+          ? [geminiModelStandard, GEMINI_FALLBACK_MODEL]
+          : (options.preferFast ? [GEMINI_FALLBACK_MODEL, geminiModelStandard] : [activeGeminiModel, geminiModelStandard, GEMINI_FALLBACK_MODEL]));
 
       const uniqueModels = Array.from(new Set(candidates.filter(Boolean)));
       const timeoutMs = options.timeoutMs || GEMINI_TIMEOUT_MS;
@@ -6470,16 +7713,30 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
             }
 
             const data = await res.json();
+            if (options.strict && data.promptFeedback && data.promptFeedback.blockReason) {
+              throw new Error(`AIが処理を拒否しました (${data.promptFeedback.blockReason})`);
+            }
             const cand = data.candidates?.[0];
-            if (options.failOnMaxTokens && cand?.finishReason === 'MAX_TOKENS') {
-              throw new Error('出力が上限に達して途中で切れました');
+            const finish = cand?.finishReason;
+            if (finish === 'MAX_TOKENS' && (options.failOnMaxTokens || options.strict)) {
+              const mt = new Error('出力が上限に達して途中で切れました');
+              mt.code = 'MAX_TOKENS';
+              mt.noFallback = true;
+              throw mt;
+            }
+            if (options.strict) {
+              if (!cand) throw new Error('AI応答に候補がありません');
+              if (finish && finish !== 'STOP') throw new Error(`AI処理が中断されました (${finish})`);
             }
             const text = cand?.content?.parts?.map(p => p.text || '').join('') || '';
-            if (!options.preferPro && !options.preferFast) activeGeminiModel = modelName;
+            if (options.strict && !text.trim()) throw new Error('AI応答が空でした');
+            if (!options.preferPro && !options.preferFast && !tier) activeGeminiModel = modelName;
+            if (typeof options.onModelUsed === 'function') options.onModelUsed(modelName);
             return text;
           } catch (err) {
             clearTimeout(timer);
             lastError = err;
+            if (err.noFallback) throw err;
             if (err.name === 'AbortError') {
               // タイムアウトは1回だけ再試行、それでもだめなら次モデルへ
               if (!abortRetried) { abortRetried = true; await sleep(3000); continue; }
@@ -6700,6 +7957,10 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
         : (currentMemoId ? [currentMemoId] : []);
 
       if (targetIds.length === 0) return;
+      if (recState !== 'idle' && recordingMemoId && targetIds.includes(recordingMemoId)) {
+        showToast('録音中・保存処理中のメモは削除できません。完了後に操作してください');
+        return;
+      }
       if (!confirm(`${targetIds.length}件のボイスメモを削除しますか？`)) return;
 
       for (const id of targetIds) {
@@ -6937,13 +8198,27 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
     window.resolveSingleConflict = async function (idx, choice) {
       const item = pendingConflictItems[idx];
       if (!item) return;
+      const fromDrive = !!item.driveSync;
       if (choice === 'remote' && item.remoteMemo) {
         const i = memos.findIndex(m => m.id === item.memoId);
-        if (i >= 0) memos[i] = item.remoteMemo;
-        await persistMemoById(item.memoId);
+        if (i >= 0) {
+          // 相手版を採用しても、端末にだけある音声の管理情報は失わない
+          const localParts = Array.isArray(memos[i].audioParts) ? memos[i].audioParts : [];
+          const remoteParts = Array.isArray(item.remoteMemo.audioParts) ? item.remoteMemo.audioParts : [];
+          if (remoteParts.length === 0 && localParts.length > 0) item.remoteMemo.audioParts = localParts;
+          memos[i] = item.remoteMemo;
+        }
+        await persistMemoById(item.memoId, fromDrive ? { touch: false } : {});
+        if (fromDrive) {
+          ttSyncMapSet(item.memoId, { localUpdatedAt: item.remoteMemo.updatedAt, remoteModified: item.driveSync.remoteModified });
+        }
         if (currentMemoId === item.memoId) await selectMemo(item.memoId);
       } else if (item.localMemo) {
-        await persistMemoById(item.memoId);
+        await persistMemoById(item.memoId, fromDrive ? { touch: false } : {});
+        if (fromDrive) {
+          // 端末版を採用：次回の保存で上書きできるよう、相手側の最新状態を確認済みとして記録する
+          ttSyncMapSet(item.memoId, { localUpdatedAt: '', remoteModified: item.driveSync.remoteModified });
+        }
       }
       pendingConflictItems.splice(idx, 1);
       if (pendingConflictItems.length === 0) {
@@ -7095,31 +8370,44 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
       document.getElementById('emergencyDownloadAudioBtn').onclick = () => {
         const last = emergencyUnsavedAudioList[emergencyUnsavedAudioList.length - 1];
         if (!last || !last.blob) return;
+        const ext = (last.mimeType || '').includes('mp4') ? 'm4a' : ((last.mimeType || '').includes('ogg') ? 'ogg' : 'webm');
         const url = URL.createObjectURL(last.blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `${last.memoTitle || 'emergency'}_audio.webm`;
+        a.download = `${last.memoTitle || 'emergency'}_audio.${ext}`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1500);
       };
       document.getElementById('retrySaveAudioBtn').onclick = async () => {
-        const item = emergencyUnsavedAudioList.shift();
-        renderEmergencyUnsavedBanner();
-        if (!item || !item.blob) return;
-        const memo = getMemoById(item.memoId) || getCurrentMemo();
-        if (!memo) return;
-        await idbSaveAudioFile(item.recId, memo.id, item.blob, `${memo.title}.webm`, recordingMimeType, {
-          partIndex: 0,
+        const item = emergencyUnsavedAudioList[0];
+        if (!item || !item.blob) { emergencyUnsavedAudioList.shift(); renderEmergencyUnsavedBanner(); return; }
+        const memo = getMemoById(item.memoId);
+        if (!memo) {
+          showToast('保存先のメモが見つかりません。「音声ダウンロード」で退避してください');
+          return;
+        }
+        // 録音ID・録音時間・オフセット・MIMEタイプは退避時の値で再保存する（現在の録音状態の値は使わない）
+        const result = await commitRecordedAudio(memo, {
+          recId: item.recId,
+          blob: item.blob,
+          mimeType: item.mimeType,
+          mode: item.mode,
           offsetSec: item.offsetSec,
-          durationSec: item.durSec
+          durSec: item.durSec,
+          realtimeList: item.realtimeList
         });
-        memo.hasLocalAudio = true;
-        memo.durationSec = Math.max(memo.durationSec || 0, item.durSec || 0);
-        await persistMemoById(memo.id);
-        await loadAndDisplayAudioForMemo(memo);
-        showToast('未保存の音声を端末DBへ保存しました');
+        if (result.ok) {
+          emergencyUnsavedAudioList.shift();
+          renderEmergencyUnsavedBanner();
+          await loadAndDisplayAudioForMemo(memo);
+          renderAllTranscripts();
+          syncMeetingMetaStrip(memo);
+          showToast('未保存の音声を端末DBへ保存しました');
+        } else {
+          showToast('⚠️ まだ永続保存できていません。空き容量やブラウザの保存設定を確認してください');
+        }
       };
 
       // Tabs
