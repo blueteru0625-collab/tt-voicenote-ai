@@ -4808,11 +4808,19 @@
     // 指定された録音ID(part.recordingId)と完全一致する音声だけを返す。
     // 端末に無ければ、そのパート自身のDriveファイルから取得する。取得できなければ null（別の録音で代用しない）。
     async function getAudioBlobForTranscription(part, memo) {
-      if (!part || !part.recordingId) return null;
+      if (!part) return null;
 
-      let rec = await idbGetSingleRecord('audioFiles', part.recordingId);
-      if ((!rec || !rec.blob || rec.blob.size === 0) && memoryAudioStore.has(part.recordingId)) {
+      let rec = part.recordingId ? await idbGetSingleRecord('audioFiles', part.recordingId) : null;
+      if ((!rec || !rec.blob || rec.blob.size === 0) && part.recordingId && memoryAudioStore.has(part.recordingId)) {
         rec = memoryAudioStore.get(part.recordingId);
+      }
+      // 録音が1件だけのメモ（旧データ等で録音IDの管理情報が欠けている場合）に限り、そのメモに保存された唯一の音声を使う。
+      // 録音が複数あるメモでは、別の録音で代用しない。
+      if ((!rec || !rec.blob || rec.blob.size === 0) && !(Array.isArray(memo.audioParts) && memo.audioParts.length > 1)) {
+        try {
+          const only = await idbLoadAudioPartsForMemo({ id: memo.id });
+          if (only.length === 1) rec = only[0];
+        } catch (e) {}
       }
       if (rec && rec.blob && rec.blob.size > 0) {
         return {
@@ -5487,11 +5495,12 @@ ${rule}${prevCtxText}
 
         const parts = (Array.isArray(memo.audioParts) && memo.audioParts.length > 0)
           ? [...memo.audioParts].sort((a, b) => (a.partIndex ?? 0) - (b.partIndex ?? 0))
-          : (memo.currentRecordingId ? [{
+          : [{
+              // 録音パート情報が無い旧データ：録音IDが無くても、メモに保存された唯一の音声を対象にする
               recordingId: memo.currentRecordingId, partIndex: 0, offsetSec: 0,
               durationSec: Number(memo.durationSec) || 0, filename: memo.audioFilename || 'audio.webm',
               mimeType: memo.audioMimeType || 'audio/webm'
-            }] : []);
+            }];
 
         const targets = chunks.filter(c => !isFinished(c));
 
@@ -5510,7 +5519,7 @@ ${attendeePrompt}${contextPrompt}${glossaryPrompt}`;
         const partCtxCache = new Map();
         const getPartContext = async (recId) => {
           if (partCtxCache.has(recId)) return partCtxCache.get(recId);
-          const partMeta = parts.find(p => p.recordingId === recId) || null; // 一致するパートのみ（先頭パートで代用しない）
+          const partMeta = parts.find(p => (p.recordingId || '') === (recId || '')) || null; // 一致するパートのみ（先頭パートで代用しない）
           let value = { partMeta, sourceInfo: null, error: '' };
           if (!partMeta) {
             value.error = '録音パート情報が見つかりません';
@@ -5656,7 +5665,7 @@ ${attendeePrompt}${contextPrompt}${glossaryPrompt}`;
         if (failed === 0 && pending === 0) {
           msg = reviewN > 0 ? `文字起こしが完了しました（要確認の区間 ${reviewN} 件あり）` : '文字起こしが完了しました';
         } else if (okN > 0) {
-          msg = `一部のみ完了しました（成功 ${okN}/${total}・失敗 ${failed}・未処理 ${pending}）。失敗した区間のチップをクリックすると再試行できます`;
+          msg = `一部のみ完了しました（成功 ${okN}/${total}・失敗 ${failed}・未処理 ${pending}）。失敗した区間のチップをクリックすると再試行できます${firstErr ? ` / 原因: ${firstErr}` : ''}`;
         } else {
           msg = `文字起こしに失敗しました（${firstErr || 'エラー'}）`;
         }
@@ -6127,6 +6136,7 @@ ${sourceText}`;
           failed: '失敗(再試行)'
         }[ch.status] || ch.status;
         chip.textContent = `#${ch.index + 1} (${formatSeconds(ch.startSec)}) ${statusLabel}`;
+        if (ch.error) chip.title = ch.error;
         if (ch.status === 'failed') {
           chip.onclick = () => runPostTranscription({ resumeOnly: true });
         }
@@ -7680,6 +7690,7 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
       for (const modelName of uniqueModels) {
         let attempt = 0;
         let abortRetried = false;
+        let curMaxTokens = options.maxOutputTokens || 0;
         while (true) {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -7691,7 +7702,7 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
               genConfig.responseMimeType = 'application/json';
             }
             if (options.maxOutputTokens) {
-              genConfig.maxOutputTokens = options.maxOutputTokens;
+              genConfig.maxOutputTokens = Math.min(options.maxOutputTokens, curMaxTokens);
             }
 
             const res = await fetch(`${GEMINI_BASE_URL}/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
@@ -7709,6 +7720,11 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
               const errBody = await res.text();
               const httpErr = new Error(`Gemini API (${modelName}) エラー ${res.status}: ${errBody.slice(0, 180)}`);
               httpErr.status = res.status;
+              // モデルの最大出力トークンを超える指定だった場合は、上限を下げて同じモデルで再試行する
+              if (res.status === 400 && /max.?output.?tokens|output token|max_output/i.test(errBody) && options.maxOutputTokens && curMaxTokens > 8192) {
+                curMaxTokens = 8192;
+                continue;
+              }
               throw httpErr;
             }
 
