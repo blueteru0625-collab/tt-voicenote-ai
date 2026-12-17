@@ -5229,13 +5229,50 @@ ${rule}${prevCtxText}
           throw err;
         }
 
+        // 応答の形式の揺れ（配列そのもの／別名のキー／前後の説明文／途中切れ）に対応して発言一覧を取り出す
+        let list = null;
+        let salvaged = false;
         const parsed = parseJsonLoose(rawText);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.error) {
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.error && !parsed.utterances) {
           throw new Error('AI応答がエラーを示しています');
         }
-        const list = Array.isArray(parsed) ? parsed : parsed?.utterances;
+        if (Array.isArray(parsed)) {
+          list = parsed;
+        } else if (parsed && typeof parsed === 'object') {
+          if (Array.isArray(parsed.utterances)) list = parsed.utterances;
+          else {
+            const k = Object.keys(parsed).find(key => Array.isArray(parsed[key]) && (parsed[key].length === 0 || (parsed[key][0] && typeof parsed[key][0] === 'object')));
+            if (k) list = parsed[k];
+            else if (parsed.text && (parsed.startSec !== undefined || parsed.speaker)) list = [parsed];
+          }
+        }
         if (!Array.isArray(list)) {
-          throw new Error('JSON解析失敗（必須項目 utterances がない／出力が途中で切れた可能性）');
+          const txt = String(rawText || '');
+          // 前後に説明文がある配列
+          const am = txt.match(/\[[\s\S]*\]/);
+          if (am) { try { const a = JSON.parse(am[0]); if (Array.isArray(a)) list = a; } catch (e) {} }
+          // 途中で切れた出力：完結している発言だけを救出する
+          if (!Array.isArray(list)) {
+            const objs = [];
+            const re = /\{[^{}]*"text"\s*:\s*"(?:[^"\\]|\\.)*"[^{}]*\}/g;
+            let mm;
+            while ((mm = re.exec(txt)) !== null) { try { objs.push(JSON.parse(mm[0])); } catch (e) {} }
+            if (objs.length > 0) { list = objs; salvaged = true; }
+          }
+        }
+        if (salvaged && (le - ls) > 90 && depth < 4) {
+          // 出力が不完全だったため、区間を半分にして再解析する
+          const mid = ls + (le - ls) / 2;
+          const a = await ttTranscribeRange(ctx, recId, mode, ls, mid, false, tier, depth + 1);
+          const b = await ttTranscribeRange(ctx, recId, mode, Math.max(ls, mid - 3), le, isLastWindow, tier, depth + 1);
+          return {
+            items: [...a.items.filter(x => x.start < mid), ...b.items.filter(x => x.start >= mid)],
+            invalidCount: a.invalidCount + b.invalidCount
+          };
+        }
+        if (!Array.isArray(list)) {
+          const head = String(rawText || '').replace(/\s+/g, ' ').slice(0, 80);
+          throw new Error(`JSON解析失敗（応答の先頭: ${head || '空'}）`);
         }
 
         const base = effMode === 'file' ? 0 : ls;
