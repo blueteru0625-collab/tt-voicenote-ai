@@ -2199,6 +2199,7 @@
     let recordingBaseOffsetSec = 0;
     let timerInterval = null;
     let wakeLock = null;
+    let ttTranscribingCount = 0;
 
     // Audio Visualizer
     let audioCtx = null;
@@ -5024,17 +5025,28 @@
       const normalizedMime = normalizeAudioMimeForGemini(mimeType, filename);
       const safeName = filename || `audio_${Date.now()}.${normalizedMime.includes('wav') ? 'wav' : 'mp4'}`;
 
-      const startRes = await fetch(`${GEMINI_UPLOAD_URL}?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Goog-Upload-Protocol': 'resumable',
-          'X-Goog-Upload-Command': 'start',
-          'X-Goog-Upload-Header-Content-Type': normalizedMime,
-          'X-Goog-Upload-Header-Content-Length': String(blob.size)
-        },
-        body: JSON.stringify({ file: { display_name: safeName } })
-      });
+      let startRes = null;
+      let startErr = null;
+      for (let i = 0; i < 4 && !startRes; i++) {
+        try {
+          await ttWaitOnline(30000);
+          startRes = await fetch(`${GEMINI_UPLOAD_URL}?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Goog-Upload-Protocol': 'resumable',
+              'X-Goog-Upload-Command': 'start',
+              'X-Goog-Upload-Header-Content-Type': normalizedMime,
+              'X-Goog-Upload-Header-Content-Length': String(blob.size)
+            },
+            body: JSON.stringify({ file: { display_name: safeName } })
+          });
+        } catch (e) {
+          startErr = e;
+          await new Promise(r => setTimeout(r, 2000 * (i + 1)));
+        }
+      }
+      if (!startRes) throw new Error(`音声アップロードの開始に失敗しました（${startErr?.message || '通信エラー'}）`);
 
       if (!startRes.ok) {
         const errText = await startRes.text();
@@ -5076,6 +5088,7 @@
             sent = true;
           } catch (e) {
             lastErr = e;
+            await ttWaitOnline(30000);
             if (e.status && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) throw e;
             await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
             // 受信済みサイズを確認し、既に届いていれば次へ進む
@@ -5086,7 +5099,7 @@
             } catch (e2) {}
           }
         }
-        if (!sent) throw lastErr || new Error('Files APIアップロードに失敗しました（通信エラー）');
+        if (!sent) throw new Error(`音声アップロードの送信に失敗しました（${Math.round(offset / 1048576)}MB地点／${lastErr?.message || '通信エラー'}）`);
         offset = end;
       }
       if (!fileObj?.uri) throw new Error('Files APIファイルURIが返されませんでした');
@@ -5523,6 +5536,8 @@ ${rule}${prevCtxText}
       }
 
       activeTranscriptionJobs.add(memo.id);
+      ttTranscribingCount++;
+      try { await requestWakeLock(); } catch (e) {}
       transcribeAudioBtn.disabled = true;
       transcribeAudioBtn.innerHTML = '<span class="spinner"></span> 解析中...';
 
@@ -5756,6 +5771,8 @@ ${attendeePrompt}${contextPrompt}${glossaryPrompt}`;
         }
         uploadCache.clear();
         activeTranscriptionJobs.delete(memo.id);
+        ttTranscribingCount = Math.max(0, ttTranscribingCount - 1);
+        if (ttTranscribingCount === 0 && !isRecording) { try { await releaseWakeLock(); } catch (e) {} }
         transcribeAudioBtn.disabled = false;
         transcribeAudioBtn.innerHTML = '文字起こし';
         renderSidebar();
@@ -7775,6 +7792,15 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
     }
 
     const ttNoThinkingCfg = new Set();
+    function ttWaitOnline(maxMs) {
+      return new Promise((resolve) => {
+        if (navigator.onLine !== false && document.visibilityState !== 'hidden') return resolve();
+        const t0 = Date.now();
+        const timer = setInterval(() => {
+          if ((navigator.onLine !== false && document.visibilityState !== 'hidden') || Date.now() - t0 > maxMs) { clearInterval(timer); resolve(); }
+        }, 1000);
+      });
+    }
     async function callGeminiGenerateContent(parts, options = {}) {
       const apiKey = settings.geminiApiKey;
       if (!apiKey) throw new Error('Gemini APIキーが未設定です');
@@ -7796,6 +7822,7 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
         let attempt = 0;
         let abortRetried = false;
         let curMaxTokens = options.maxOutputTokens || 0;
+        let netRetry = 0;
         while (true) {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -7874,6 +7901,18 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
               te.code = 'TIMEOUT';
               te.noFallback = true;
               throw te;
+            }
+            if (err instanceof TypeError || /failed to fetch|network|load failed/i.test(String(err.message || ''))) {
+              // 通信エラー（回線切れ・画面ロック等）：オンラインに戻るのを待って、同じモデルで数回再試行する
+              netRetry = (netRetry || 0) + 1;
+              if (netRetry <= 4) {
+                await ttWaitOnline(30000);
+                await sleep(3000 * netRetry);
+                continue;
+              }
+              const ne = new Error(`AI(${modelName})との通信に失敗しました（${err.message || '通信エラー'}）。電波状況・画面ロックをご確認ください`);
+              ne.noFallback = true;
+              throw ne;
             }
             if (err.name === 'AbortError') {
               // タイムアウトは1回だけ再試行、それでもだめなら次モデルへ
@@ -8648,7 +8687,7 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
 
       // 画面ロック等で外れたスリープ防止を、画面復帰時に再取得
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && isRecording && !isPaused) requestWakeLock();
+        if (document.visibilityState === 'visible' && ((isRecording && !isPaused) || ttTranscribingCount > 0)) requestWakeLock();
       });
     }
 
