@@ -5498,7 +5498,8 @@ ${rule}${prevCtxText}
         }
       });
       merged.sort((a, b) => b.score - a.score);
-      const picked = merged.slice(0, selectedMode === 'hybrid' ? 40 : 15);
+      const hasFileMode = (chunks || []).some(c => c.mode === 'file');
+      const picked = merged.slice(0, hasFileMode ? 8 : (selectedMode === 'hybrid' ? 40 : 15));
       picked.sort((a, b) => (a.recordingId === b.recordingId ? a.ls - b.ls : String(a.recordingId).localeCompare(String(b.recordingId))));
       return picked;
     }
@@ -6195,7 +6196,8 @@ ${sourceText}`;
       }
       chunkStatusPanel.classList.add('visible');
       const doneCount = chunks.filter(c => c.status === 'done' || c.status === 'silent' || c.status === 'needs_review').length;
-      chunkProgressSummary.textContent = `パート分割解析: ${doneCount} / ${chunks.length} 完了`;
+      const firstFail = chunks.find(c => c.status === 'failed' && c.error);
+      chunkProgressSummary.textContent = `パート分割解析: ${doneCount} / ${chunks.length} 完了` + (firstFail ? ` ／ 失敗理由: ${String(firstFail.error).slice(0, 160)}` : '');
       chunkChipGrid.innerHTML = '';
       chunks.forEach(ch => {
         const chip = document.createElement('span');
@@ -7572,12 +7574,41 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
 
         const r = await ttUploadMemoAudioParts(token, folderId, target);
         await persistMemoById(target.id, { touch: false });
+
+        // 別の端末で「履歴復元」したときにこの録音が見つかるよう、メモ情報（文字起こし・議事録・音声の所在）も一緒に保存する
+        let memoSaved = false;
+        let memoSkipReason = '';
+        try {
+          const jsonName = `${target.id}.json`;
+          const remoteJson = await findDriveFileInFolder(token, folderId, jsonName);
+          const sync = ttSyncMapLoad()[target.id] || null;
+          let remoteMod = null;
+          if (remoteJson) {
+            const mr = await ttDriveFetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(remoteJson.id)}?fields=modifiedTime`, { headers: { 'Authorization': `Bearer ${token}` } });
+            if (mr.ok) remoteMod = (await mr.json()).modifiedTime;
+          }
+          const remoteChanged = !!remoteJson && (!sync || sync.remoteModified !== remoteMod);
+          if (remoteChanged) {
+            const remoteMemo = await ttFetchRemoteMemo(token, remoteJson.id);
+            if (new Date(remoteMemo.updatedAt || 0) > new Date(target.updatedAt || 0)) {
+              memoSkipReason = 'ドライブ側のメモの方が新しいため、メモ情報は上書きしませんでした（「履歴復元」または「差分保存」で確認してください）';
+            }
+          }
+          if (!memoSkipReason) {
+            const up = await ttUpsertMemoJson(token, folderId, jsonName, { ...target }, remoteJson ? remoteJson.id : null);
+            ttSyncMapSet(target.id, { localUpdatedAt: target.updatedAt, remoteModified: up.modifiedTime || '' });
+            memoSaved = true;
+          }
+        } catch (e) {
+          memoSkipReason = 'メモ情報の保存に失敗しました。「差分保存」を実行してください';
+        }
+
         if (r.failed > 0) {
           showToast(`音声 ${r.uploaded}件を保存、${r.failed}件は失敗しました（${r.errors[0] || ''}）`);
         } else if (r.uploaded === 0 && r.skipped > 0) {
-          showToast('音声ファイルはGoogleドライブに保存済みです（変更なし）');
+          showToast('音声ファイルはGoogleドライブに保存済みです' + (memoSaved ? '（メモ情報も保存しました）' : '') + (memoSkipReason ? ` / ${memoSkipReason}` : ''));
         } else {
-          showToast('音声ファイルをGoogleドライブに保存しました');
+          showToast('音声ファイルをGoogleドライブに保存しました' + (memoSaved ? '（メモ情報も保存しました）' : '') + (memoSkipReason ? ` / ${memoSkipReason}` : ''));
         }
       } catch (err) {
         showToast('音声ドライブ保存エラー: ' + err.message);
@@ -7757,7 +7788,7 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
 
       const uniqueModels = Array.from(new Set(candidates.filter(Boolean)));
       const timeoutMs = options.timeoutMs || GEMINI_TIMEOUT_MS;
-      const backoffMs = [5000, 15000, 45000];
+      const backoffMs = [5000, 15000, 45000, 60000];
       const sleep = ms => new Promise(r => setTimeout(r, ms));
       let lastError = null;
 
@@ -7798,6 +7829,8 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
               const errBody = await res.text();
               const httpErr = new Error(`Gemini API (${modelName}) エラー ${res.status}: ${errBody.slice(0, 180)}`);
               httpErr.status = res.status;
+              const rd = errBody.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+              if (rd) httpErr.retryAfterMs = Math.ceil(parseFloat(rd[1]) * 1000);
               if (res.status === 400 && /thinking/i.test(errBody) && genConfig.thinkingConfig) {
                 ttNoThinkingCfg.add(modelName);
                 continue;
@@ -7850,7 +7883,7 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
             const st = err.status || 0;
             // 429 / 500 / 503 は同じモデルで待ってから再試行（5→15→45秒）
             if ((st === 429 || st === 500 || st === 503) && attempt < backoffMs.length) {
-              await sleep(backoffMs[attempt++]);
+              await sleep(Math.min(90000, Math.max(backoffMs[attempt++], (err.retryAfterMs || 0) + 1000)));
               continue;
             }
             break;
