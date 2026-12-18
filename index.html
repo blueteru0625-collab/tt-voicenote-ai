@@ -4798,7 +4798,7 @@
       return /iPhone|iPad|iPod/i.test(ua) || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
     }
     function getLongThresholdSec() { return isLowMemoryDevice() ? 900 : LONG_AUDIO_THRESHOLD_SEC; }
-    function getLongWindowSec() { return isLowMemoryDevice() ? 600 : LONG_WINDOW_SEC; }
+    function getLongWindowSec() { return isLowMemoryDevice() ? 420 : 600; }
 
     function buildTranscriptionStateKey(memo, mode) {
       const partSig = (memo.audioParts || []).map(p => `${p.recordingId}:${p.size}:${p.offsetSec}:${p.durationSec}`).join('|');
@@ -5044,23 +5044,51 @@
       const uploadUrl = startRes.headers.get('X-Goog-Upload-URL');
       if (!uploadUrl) throw new Error('Files APIアップロードURLが取得できませんでした');
 
-      const uploadRes = await fetch(uploadUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Length': String(blob.size),
-          'X-Goog-Upload-Offset': '0',
-          'X-Goog-Upload-Command': 'upload, finalize'
-        },
-        body: blob
-      });
-
-      if (!uploadRes.ok) {
-        const errText = await uploadRes.text();
-        throw new Error(`Files APIアップロード失敗 (${uploadRes.status}): ${errText}`);
+      // 8MBごとに分割して送信し、通信が途切れても該当部分だけ再送する（モバイル回線での大容量一括送信の失敗対策）
+      const CH = 8 * 1024 * 1024;
+      let offset = 0;
+      let fileObj = null;
+      while (offset < blob.size) {
+        const end = Math.min(offset + CH, blob.size);
+        const isLast = end >= blob.size;
+        let sent = false;
+        let lastErr = null;
+        for (let attempt = 0; attempt < 5 && !sent; attempt++) {
+          try {
+            const upRes = await fetch(uploadUrl, {
+              method: 'POST',
+              headers: {
+                'X-Goog-Upload-Offset': String(offset),
+                'X-Goog-Upload-Command': isLast ? 'upload, finalize' : 'upload'
+              },
+              body: blob.slice(offset, end)
+            });
+            if (!upRes.ok) {
+              const errText = await upRes.text();
+              const he = new Error(`Files APIアップロード失敗 (${upRes.status}): ${errText.slice(0, 120)}`);
+              he.status = upRes.status;
+              throw he;
+            }
+            if (isLast) {
+              const data = await upRes.json();
+              fileObj = data.file || data;
+            }
+            sent = true;
+          } catch (e) {
+            lastErr = e;
+            if (e.status && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) throw e;
+            await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
+            // 受信済みサイズを確認し、既に届いていれば次へ進む
+            try {
+              const q = await fetch(uploadUrl, { method: 'POST', headers: { 'X-Goog-Upload-Command': 'query' } });
+              const got = Number(q.headers.get('X-Goog-Upload-Size-Received'));
+              if (!isLast && got === end) sent = true;
+            } catch (e2) {}
+          }
+        }
+        if (!sent) throw lastErr || new Error('Files APIアップロードに失敗しました（通信エラー）');
+        offset = end;
       }
-
-      const data = await uploadRes.json();
-      const fileObj = data.file || data;
       if (!fileObj?.uri) throw new Error('Files APIファイルURIが返されませんでした');
 
       let state = fileObj.state || 'ACTIVE';
@@ -5172,9 +5200,15 @@
         }
         if (effMode === 'file') {
           let up = uploadCache.get(recId);
+          if (up && up.failed) throw up.err; // この実行中に失敗済み：窓ごとに再アップロードして待たされるのを避ける
           if (!up) {
-            up = await uploadAudioViaGeminiFilesApi(sourceInfo.blob, sourceInfo.mimeType, sourceInfo.filename);
-            uploadCache.set(recId, up);
+            try {
+              up = await uploadAudioViaGeminiFilesApi(sourceInfo.blob, sourceInfo.mimeType, sourceInfo.filename);
+              uploadCache.set(recId, up);
+            } catch (e) {
+              uploadCache.set(recId, { failed: true, err: e });
+              throw e;
+            }
           }
           audioPartObj = { fileData: { fileUri: up.uri, mimeType: up.mimeType } };
         }
@@ -5212,12 +5246,14 @@ ${rule}${prevCtxText}
             jsonMode: true,
             maxOutputTokens: 32768,
             strict: true,
-            timeoutMs: effMode === 'file' ? 300000 : GEMINI_TIMEOUT_MS,
+            lowThinking: true,
+            noAbortRetry: true,
+            timeoutMs: effMode === 'file' ? 240000 : 150000,
             onModelUsed: (m) => usedModels.add(m)
           });
         } catch (err) {
           // 出力が途中で切れた場合は、解析対象区間を半分に短縮して再実行する
-          if (err && err.code === 'MAX_TOKENS' && (le - ls) > 90 && depth < 4) {
+          if (err && (err.code === 'MAX_TOKENS' || err.code === 'TIMEOUT') && (le - ls) > 90 && depth < 4) {
             const mid = ls + (le - ls) / 2;
             const a = await ttTranscribeRange(ctx, recId, mode, ls, mid, false, tier, depth + 1);
             const b = await ttTranscribeRange(ctx, recId, mode, Math.max(ls, mid - 3), le, isLastWindow, tier, depth + 1);
@@ -7707,6 +7743,7 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
       }
     }
 
+    const ttNoThinkingCfg = new Set();
     async function callGeminiGenerateContent(parts, options = {}) {
       const apiKey = settings.geminiApiKey;
       if (!apiKey) throw new Error('Gemini APIキーが未設定です');
@@ -7741,6 +7778,10 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
             if (options.maxOutputTokens) {
               genConfig.maxOutputTokens = Math.min(options.maxOutputTokens, curMaxTokens);
             }
+            // 文字起こしでは長い「思考」は不要で、時間超過の原因になるため抑える（非対応のモデルでは自動で外す）
+            if (options.lowThinking && /flash/i.test(modelName) && !ttNoThinkingCfg.has(modelName)) {
+              genConfig.thinkingConfig = /gemini-2\.5/i.test(modelName) ? { thinkingBudget: 0 } : { thinkingLevel: 'low' };
+            }
 
             const res = await fetch(`${GEMINI_BASE_URL}/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
               method: 'POST',
@@ -7757,6 +7798,10 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
               const errBody = await res.text();
               const httpErr = new Error(`Gemini API (${modelName}) エラー ${res.status}: ${errBody.slice(0, 180)}`);
               httpErr.status = res.status;
+              if (res.status === 400 && /thinking/i.test(errBody) && genConfig.thinkingConfig) {
+                ttNoThinkingCfg.add(modelName);
+                continue;
+              }
               // モデルの最大出力トークンを超える指定だった場合は、上限を下げて同じモデルで再試行する
               if (res.status === 400 && /max.?output.?tokens|output token|max_output/i.test(errBody) && options.maxOutputTokens && curMaxTokens > 8192) {
                 curMaxTokens = 8192;
@@ -7790,6 +7835,13 @@ ${combinedText ? `\n【資料テキスト】\n${combinedText.slice(0, 25000)}` :
             clearTimeout(timer);
             lastError = err;
             if (err.noFallback) throw err;
+            if (err.name === 'AbortError' && options.noAbortRetry) {
+              // 時間内に応答が得られない：同じ長さで再試行せず、呼び出し側が区間を短くして再解析する
+              const te = new Error('AIの応答がタイムアウトしました');
+              te.code = 'TIMEOUT';
+              te.noFallback = true;
+              throw te;
+            }
             if (err.name === 'AbortError') {
               // タイムアウトは1回だけ再試行、それでもだめなら次モデルへ
               if (!abortRetried) { abortRetried = true; await sleep(3000); continue; }
